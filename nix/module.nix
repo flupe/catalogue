@@ -59,6 +59,16 @@ in
         description = "Name of this site for the provider.";
       };
 
+      groupsClaim = mkOption {
+        type = types.str;
+        default = "groups";
+        example = "catalogue_groups";
+        description = ''
+          The claim where the provider puts the groups of each person. With another one
+          than `groups`, the scope `groups` isn't requested.
+        '';
+      };
+
       clientSecretFile = mkOption {
         # Not `types.path`, which would accept a file that ends up in the store.
         type = types.pathWith {
@@ -98,6 +108,8 @@ in
             cfg.oidc.issuer
             "--client-id"
             cfg.oidc.clientId
+            "--groups-claim"
+            cfg.oidc.groupsClaim
           ]
           + " --db %S/catalogue/catalogue.db --client-secret-file %d/client-secret";
         LoadCredential = "client-secret:${cfg.oidc.clientSecretFile}";

@@ -42,6 +42,11 @@ struct Options {
     #[arg(long, value_name = "FILE", requires = "issuer")]
     client_secret_file: Option<PathBuf>,
 
+    /// The claim where the provider puts the groups of each person. With another one than
+    /// `groups`, the scope `groups` isn't requested.
+    #[arg(long, value_name = "NAME", default_value = "groups")]
+    groups_claim: String,
+
     /// Name of a user, to be logged in as them without a password. Only accepted on a
     /// local address.
     #[arg(long, value_name = "NAME", value_parser = user, conflicts_with = "issuer")]
@@ -87,6 +92,7 @@ impl Options {
             issuer: issuer.clone(),
             client_id: ClientId::new(self.client_id.clone()),
             client_secret: ClientSecret::new(secret.trim().to_owned()),
+            groups_claim: self.groups_claim.clone(),
         }))
     }
 }

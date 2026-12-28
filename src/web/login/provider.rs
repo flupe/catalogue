@@ -1,6 +1,6 @@
 //! What we say to the provider, following OpenID Connect.
 
-use std::{sync::Arc, time::Duration};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use anyhow::{Context, bail, ensure};
 use openidconnect::{
@@ -27,7 +27,12 @@ pub struct Config {
     pub issuer: IssuerUrl,
     pub client_id: ClientId,
     pub client_secret: ClientSecret,
+    /// The field where the provider puts the groups of someone. `groups` is the usual one.
+    pub groups_claim: String,
 }
+
+/// The usual field for groups, and the scope to ask for it.
+const GROUPS: &str = "groups";
 
 /// The provider, seen from our site.
 #[derive(Clone)]
@@ -67,14 +72,21 @@ pub struct Callback {
     error_description: Option<String>,
 }
 
-/// What we want to know about the user, besides the standard fields.
+/// What the provider says about the user, besides the standard fields.
 #[derive(Debug, Serialize, Deserialize)]
-struct Groups {
-    #[serde(default)]
-    groups: Vec<String>,
-}
+struct OtherClaims(HashMap<String, serde_json::Value>);
 
-impl AdditionalClaims for Groups {}
+impl AdditionalClaims for OtherClaims {}
+
+impl OtherClaims {
+    /// Nobody has to be in a group, so the field can be missing.
+    fn groups(&self, claim: &str) -> anyhow::Result<Vec<String>> {
+        let Some(groups) = self.0.get(claim) else {
+            return Ok(vec![]);
+        };
+        Vec::deserialize(groups).with_context(|| format!("{claim:?} isn't a list of names"))
+    }
+}
 
 /// Our side of the protocol, once we know the addresses of the provider.
 type Client = CoreClient<
@@ -106,6 +118,7 @@ impl Provider {
             issuer,
             client_id,
             client_secret,
+            ..
         } = &*self.config;
         let provider = CoreProviderMetadata::discover_async(issuer.clone(), &self.http)
             .await
@@ -132,6 +145,9 @@ impl Provider {
         let offline = Scope::new("offline_access".into());
         let known = provider.scopes_supported().into_iter().flatten();
         let offline = known.filter(|scope| **scope == offline).take(1).cloned();
+        // Another field comes from the configuration of the provider, not from a scope.
+        let is_usual = self.config.groups_claim == GROUPS;
+        let groups = is_usual.then(|| Scope::new(GROUPS.into()));
         let (address, state, nonce) = client
             .authorize_url(
                 AuthenticationFlow::<CoreResponseType>::AuthorizationCode,
@@ -139,7 +155,7 @@ impl Provider {
                 Nonce::new_random,
             )
             .add_scope(Scope::new("profile".into()))
-            .add_scope(Scope::new("groups".into()))
+            .add_scopes(groups)
             .add_scopes(offline)
             .set_pkce_challenge(challenge)
             .url();
@@ -217,7 +233,7 @@ impl Provider {
     ) -> anyhow::Result<Identity> {
         // The id token can also contain the name and groups, but providers don't all
         // put them there.
-        let user: UserInfoClaims<Groups, CoreGenderClaim> = client
+        let user: UserInfoClaims<OtherClaims, CoreGenderClaim> = client
             .user_info(tokens.access_token().clone(), subject)?
             .request_async(&self.http)
             .await
@@ -230,7 +246,7 @@ impl Provider {
             bail!("this isn't a user");
         };
         let mut groups = Vec::new();
-        for group in &user.additional_claims().groups {
+        for group in user.additional_claims().groups(&self.config.groups_claim)? {
             match format!("@{group}").parse() {
                 Ok(person @ Person::Group(_)) => groups.push(person),
                 // Some characters aren't possible in names.

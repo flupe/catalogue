@@ -20,8 +20,9 @@
       nixosModules.default = ./nix/module.nix;
 
       checks = forAllSystems (pkgs: {
-        # In a virtual machine, with Authelia: `nix flake check`
-        login = pkgs.testers.runNixOSTest ./nix/test.nix;
+        # In virtual machines: `nix flake check`
+        authelia = pkgs.testers.runNixOSTest ./nix/tests/authelia.nix;
+        kanidm = pkgs.testers.runNixOSTest ./nix/tests/kanidm.nix;
       });
 
       devShells = forAllSystems (pkgs: {

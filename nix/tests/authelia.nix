@@ -2,17 +2,6 @@
 { pkgs, ... }:
 
 let
-  # An authority, and a certificate for both sites.
-  certificate = pkgs.runCommand "certificate" { nativeBuildInputs = [ pkgs.openssl ]; } ''
-    mkdir $out
-    new() { openssl req -x509 -newkey rsa:2048 -nodes -days 36500 "$@"; }
-    new -subj "/CN=Test authority" -keyout ca-key.pem -out $out/ca.pem
-    new -subj /CN=example.org -CA $out/ca.pem -CAkey ca-key.pem \
-      -addext basicConstraints=critical,CA:FALSE \
-      -addext subjectAltName=DNS:catalogue.example.org,DNS:auth.example.org \
-      -keyout $out/key.pem -out $out/cert.pem
-  '';
-
   # Its module refuses those in the store.
   forAuthelia =
     file:
@@ -22,46 +11,17 @@ let
       mode = "0400";
     };
   secret = forAuthelia { text = "not-a-secret-because-this-is-only-a-test"; };
-
-  proxy = port: {
-    forceSSL = true;
-    sslCertificate = "${certificate}/cert.pem";
-    sslCertificateKey = "${certificate}/key.pem";
-    locations."/".proxyPass = "http://127.0.0.1:${toString port}";
-  };
 in
 {
-  name = "catalogue-login";
+  name = "catalogue-authelia";
 
   nodes.machine =
-    { config, ... }:
+    { certificate, ... }:
     {
-      imports = [ ./module.nix ];
+      imports = [ ./common.nix ];
 
-      environment.systemPackages = [ pkgs.sqlite ];
-
-      services.catalogue = {
-        enable = true;
-        url = "https://catalogue.example.org";
-        oidc.issuer = "https://auth.example.org";
-        oidc.clientSecretFile = "/etc/catalogue-secret";
-      };
-      environment.etc.catalogue-secret = {
-        text = "shared-with-authelia";
-        mode = "0400"; # only root
-      };
-
-      services.nginx = {
-        enable = true;
-        recommendedProxySettings = true;
-        virtualHosts."catalogue.example.org" = proxy config.services.catalogue.port;
-        virtualHosts."auth.example.org" = proxy 9091;
-      };
-      networking.hosts."127.0.0.1" = [
-        "catalogue.example.org"
-        "auth.example.org"
-      ];
-      security.pki.certificateFiles = [ "${certificate}/ca.pem" ];
+      services.catalogue.oidc.issuer = "https://auth.example.org";
+      services.nginx.virtualHosts."auth.example.org".locations."/".proxyPass = "http://127.0.0.1:9091";
 
       services.authelia.instances.main = {
         enable = true;
@@ -86,8 +46,8 @@ in
           identity_providers.oidc.clients = [
             {
               client_id = "catalogue";
-              # of "shared-with-authelia"
-              client_secret = "$pbkdf2-sha512$310000$8kgnvpcuKVWrEJ7cepjF/w$VoAm0.Ocu/1cZXSohrQLPM83FpXHlioV.nzAVEpf0KveqE22j6fM7iCzZHqvQ769FSb3dh7MdyQQJugpH41p5Q";
+              # of "shared-with-the-provider"
+              client_secret = "$pbkdf2-sha512$310000$/9cP4jmiWhgU.9ebBtQOHQ$yBmpWRteUpDW2rYdn4wGuf0eQD9BuKLvgm/ZQydw1PwJm2Tu3njYEkq4d9v6By5tovKHcFYEAwuEzx6QejPG0w";
               redirect_uris = [ "https://catalogue.example.org/auth/callback" ];
               scopes = [
                 "openid"

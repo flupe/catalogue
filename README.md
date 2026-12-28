@@ -377,8 +377,9 @@ Then in `configuration.nix`:
 }
 ```
 
-- The other options are `package`, `listenAddress`, `port` (8080 by default) and
-  `oidc.clientId` (`catalogue` by default). They are in `nix/module.nix`.
+- The other options are `package`, `listenAddress`, `port` (8080 by default),
+  `oidc.clientId` (`catalogue` by default) and `oidc.groupsClaim` (`groups` by
+  default). They are in `nix/module.nix`.
 - This was tested with NixOS 26.11. The Rust of an older one may be too old.
 - Without flakes, import `nix/module.nix` directly.
 - The secret must not be in the Nix store, which everyone can read. Tools like
@@ -388,7 +389,103 @@ Then in `configuration.nix`:
 - Tables are updated when a new version starts, and there is no way back: make a
   copy first, as described below.
 
-The provider must know the site. With Authelia, also on NixOS:
+The provider must know the site too: see below for [Kanidm](#with-kanidm) and
+[Authelia](#with-authelia), and [Login](#login) for what others need.
+`nix flake check` tries both in virtual machines: it installs the site with
+nginx and the provider, logs in, and changes groups.
+
+### With Kanidm
+
+As `idm_admin`, or someone else who can manage applications:
+
+    kanidm group create catalogue_users
+    kanidm group add-members catalogue_users lucas
+
+    kanidm system oauth2 create catalogue Catalogue \
+      https://catalogue.example.org
+    kanidm system oauth2 add-redirect-url catalogue \
+      https://catalogue.example.org/auth/callback
+    kanidm system oauth2 prefer-short-username catalogue
+    kanidm system oauth2 update-scope-map catalogue catalogue_users \
+      openid profile
+
+    # For each group that the site should know:
+    kanidm system oauth2 update-claim-map catalogue catalogue_groups \
+      cinema cinema
+
+    # The secret, for `clientSecretFile`:
+    kanidm system oauth2 show-basic-secret catalogue
+
+And for the site:
+
+```nix
+services.catalogue.oidc = {
+  issuer = "https://auth.example.org/oauth2/openid/catalogue";
+  groupsClaim = "catalogue_groups";
+  clientSecretFile = "/run/secrets/catalogue";
+};
+```
+
+- The issuer ends with the name of the application, which is also
+  `oidc.clientId`.
+- Only the members of `catalogue_users` can log in.
+- **Use `prefer-short-username` before the first login.** Without it, names have
+  a domain, like `~lucas@auth.example.org`. Changing it later makes everyone
+  somebody new, who doesn't own what they had.
+- `update-claim-map` takes the name of a group in Kanidm, then its name on the
+  site. The site doesn't see the other groups. Without `groupsClaim`, it would
+  ask for the scope `groups`, where Kanidm puts all of them, each one twice: as
+  an identifier, and as a name with a domain.
+- There is no need for `offline_access`: Kanidm always gives a refresh token. It
+  works for 16 hours, and is replaced each time the site uses it. So someone who
+  doesn't come back for 16 hours must log in again. For 7 days, like our
+  sessions:
+
+      kanidm system oauth2 set-refresh-token-expiry catalogue 604800
+
+- Someone who logs out of Kanidm is also logged out of the site, at most 15
+  minutes later.
+
+On NixOS, the server of Kanidm can do most of this by itself:
+
+```nix
+{ pkgs, ... }:
+{
+  services.kanidm = {
+    # To choose the secret of the site, rather than let Kanidm do it.
+    package = pkgs.kanidmWithSecretProvisioning_1_12;
+
+    provision = {
+      enable = true;
+      groups.catalogue_users.members = [ "lucas" ];
+      groups.cinema.members = [ "lucas" ];
+
+      systems.oauth2.catalogue = {
+        displayName = "Catalogue";
+        originUrl = "https://catalogue.example.org/auth/callback";
+        originLanding = "https://catalogue.example.org";
+        basicSecretFile = "/run/secrets/catalogue";
+        preferShortUsername = true;
+        scopeMaps.catalogue_users = [ "openid" "profile" ];
+        claimMaps.catalogue_groups.valuesByGroup = {
+          cinema = [ "cinema" ];
+        };
+      };
+    };
+  };
+}
+```
+
+- The user `kanidm` must be able to read `basicSecretFile`. If the site is on
+  the same machine, both can use the same file.
+- The members of these groups are set again each time Kanidm starts. To manage
+  them with the command `kanidm` instead, add `overwriteMembers = false` to each
+  group.
+- There is no option for `set-refresh-token-expiry`: use the command, once.
+
+### With Authelia
+
+On NixOS:
 
 ```nix
 services.authelia.instances.main.settings.identity_providers.oidc.clients = [{
@@ -402,10 +499,9 @@ services.authelia.instances.main.settings.identity_providers.oidc.clients = [{
 }];
 ```
 
-This command prints the secret, for `clientSecretFile`, and its hash.
+This command prints the secret, for `clientSecretFile`, and its hash. The issuer
+is the address of Authelia, like `https://auth.example.org`.
 Because of `offline_access`, Authelia asks people if they agree at each login.
-`nix flake check` tries all this in a virtual machine: it installs the site with
-nginx and Authelia, and logs in.
 
 ### Backups
 
@@ -508,6 +604,10 @@ allow the scopes `openid`, `profile` and `groups`. Then:
 
 Everyone that the provider accepts can log in, for 7 days. Their name is the
 `preferred_username` given by the provider, and their groups are its `groups`.
+If it puts them elsewhere, say where with `--groups-claim`; then the site
+doesn't ask for the scope `groups`. A group whose name has spaces, or one of
+`/:()"`, is ignored, and the log says so.
+
 Users must not be able to choose their own `preferred_username`, or they could
 take the name of someone else.
 
@@ -564,7 +664,7 @@ From the core to the pages:
 - `src/main.rs`: the options, and starting the server
 - `src/sample.sql`: the made-up catalogue
 - `static/`: the style and the JavaScript
-- `flake.nix` and `nix/`: the package, the service for NixOS, and its test
+- `flake.nix` and `nix/`: the package, the service for NixOS, and its tests
 
 Commands:
 
