@@ -181,6 +181,9 @@ body > header {
   .bubble { font-size: .875em }
 }
 
+/* On the home page, the title of each home: a slash follows it, like in names */
+h2.owner::after { content: "/"; color: var(--muted) }
+
 /* On the home page, what is inside each home, drawn like a tree */
 .in-home {
   margin-left: 1.5em;
