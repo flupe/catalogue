@@ -154,10 +154,8 @@ impl<'a> ObjectForm<'a> {
                 input id="url" name="url" type="url" value=(self.fields.url) required
                     placeholder="https://";
             }))
-            div.row {
-                (self.title())
-                (self.tags("Tags", "Separated by commas."))
-            }
+            (self.title())
+            (self.tags("Tags", "Separated by commas."))
         }
     }
 

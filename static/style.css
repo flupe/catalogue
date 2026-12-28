@@ -434,7 +434,6 @@ summary { cursor: pointer; color: var(--muted) }
     gap: 0 1.5em;
 
     > * { flex: 1 1 16em }
-    > .error { margin-top: 0 }
   }
 
   .columns + .actions { margin-top: 0 }
