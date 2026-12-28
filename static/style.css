@@ -8,6 +8,8 @@
   --line:      light-dark(#ccc,    #46464c);
   --soft:      light-dark(#f2f2f2, #26262a); /* bubbles, buttons */
   --hover:     light-dark(#e6e6e6, #34343a);
+  --side:      light-dark(#f5f5f5, #111113); /* behind the tree */
+  --side-line: light-dark(#c9c9c9, #38383f); /* between the tree and the page */
   --selected:  light-dark(#fff2cf, #4a3e1c);
   --link:      light-dark(#1f5fa8, #8fbcf0);
   --focus:     light-dark(#e0a800, #d9ae3c);
@@ -19,6 +21,7 @@
   --users:     light-dark(#0b6b7a, #72cbd8);
   --public:    light-dark(#2b742f, #8fd08f);
 
+  --side-border: 4px solid var(--side-line);
   --round: 15px; /* the corners of fields and boxes */
 }
 
@@ -30,15 +33,16 @@ body, input, textarea, select, button { font: 16px/1.5 monospace }
 body {
   display: grid;
   grid-template-columns: clamp(8em, var(--tree-width, 19em), 50vw) minmax(0, 1fr);
-  gap: 1.5em 2.5em;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 1em;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+  margin: 0;
   background: var(--page);
   color: var(--text);
 }
 
 body > header, header + main { grid-column: 1 / -1 }
+
+main { max-width: 1240px; padding: 1.5em }
 
 main > :first-child { margin-top: 0 }
 
@@ -136,6 +140,7 @@ body > header {
   flex-wrap: wrap;
   align-items: center;
   gap: 1em 1.5em;
+  padding: 1em 1.5em;
 
   #logo {
     font-weight: bold;
@@ -193,31 +198,45 @@ body > header {
   .bubble { font-size: .875em }
 }
 
-/* The hierarchy. An item is a line, and if it contains others, a <details>. */
+/* The hierarchy. An item is a row, and if it contains others, a <details>. */
 #tree {
   position: sticky;
-  top: 1em;
+  isolation: isolate;
+  top: 0;
   align-self: start;
-  max-height: calc(100vh - 8em); /* it fits under the header */
+  max-height: calc(100vh - 5em); /* it fits under the header */
+  padding: 1em 0;
+  border-right: var(--side-border); /* the rows stop there */
   overflow: hidden auto;
 
   ul { list-style: none; margin: 0; padding: 0 }
+  > ul { padding-left: 1.5em }
   > ul > li + li { margin-top: .75em }
 
-  div, summary { display: flex; position: relative; padding-left: 1em; color: inherit }
+  div, summary { display: flex; position: relative; color: inherit }
+
+  /* the background of a row, as wide as the tree whatever its depth */
+  div::before, summary::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 -100vw;
+  }
+  :is(div, summary):hover::before { background: var(--hover) }
+  :is(div, summary):has([aria-current])::before { background: var(--selected) }
 
   a {
     display: flex;
+    flex: 1;
     align-items: center;
     gap: .5em;
+    position: relative; /* above the background */
     min-width: 0;
-    padding: .1em .4em;
-    border-radius: 8px;
+    padding: .1em .75em .1em 0;
+    outline-offset: -2px;
     text-decoration: none;
 
     &:not(.owner) { color: inherit }
-    &:hover { background: var(--soft) }
-    &[aria-current] { background: var(--selected); font-weight: bold }
+    &[aria-current] { font-weight: bold }
 
     span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   }
@@ -232,91 +251,97 @@ body > header {
   }
 
   /* a slash after the homes, like in names */
-  > ul > li > div::after, > ul > li > details > summary::after {
+  > ul > li > div > a::after, > ul > li > details > summary > a::after {
     content: "/";
-    padding: .1em 0;
-    margin-left: -.3em;
+    margin-left: -.5em;
     color: var(--muted);
   }
 
   /* only the homes are bold */
   li li .owner:not([aria-current]) { font-weight: normal }
 
-  /* the arrow to fold or unfold */
+  /* the arrow to fold or unfold, on the line that comes from the parent */
+  summary { cursor: pointer }
   summary::marker { content: "" }
-  summary::before {
+  summary::after {
     content: "";
     position: absolute;
-    left: .2em;
+    z-index: 2;
+    left: -.95em;
     top: .5em;
     width: .5em;
     height: .7em;
     background: var(--muted);
     clip-path: polygon(0 0, 100% 50%, 0 100%);
   }
-  details[open] > summary::before { rotate: 90deg }
-  summary:hover::before { background: var(--text) }
+  details[open] > summary::after { rotate: 90deg }
+  summary:hover::after { background: var(--text) }
 
-  /* the branches, from under the arrow of the parent */
-  li li { position: relative; padding-left: 1.2em }
+  /* the lines, from under the start of the parent's title */
+  li li { position: relative; padding-left: 1.1em }
 
-  li li::before {
+  li li::before, li li::after {
     content: "";
     position: absolute;
-    left: .45em;
+    z-index: 1;
+    left: .4em;
     top: 0;
-    width: .75em;
-    height: .85em;
-    border: solid var(--line);
-    border-width: 0 0 1px 1px;
+    border: 0 solid var(--line);
+    pointer-events: none;
   }
 
-  /* up to the title, when there is no arrow */
-  li li:has(> div)::before { width: 1.7em }
+  /* to the title, or only to the arrow */
+  li li::before { width: .5em; height: .85em; border-width: 0 0 1px 1px }
+  li li:has(> details)::before { width: 0; border-bottom: 0 }
 
-  /* the last one ends with a round corner */
-  li li:last-child::before { border-bottom-left-radius: 6px }
-
-  /* the trunk, down to the next one */
-  li li:not(:last-child)::after {
-    content: "";
-    position: absolute;
-    left: .45em;
-    top: 0;
-    bottom: 0;
-    border-left: 1px solid var(--line);
-  }
+  /* down to the next one */
+  li li:not(:last-child)::after { bottom: 0; border-left-width: 1px }
 }
 
-/* Between the tree and the page: tree.js adds it, to change the width of the tree */
 #tree { grid-area: 2 / 1 }
 #tree ~ main { grid-area: 2 / 2 }
 
+/* Behind the tree, down to the bottom of the page */
+body:has(> #tree)::before {
+  content: "";
+  grid-area: 2 / 1;
+  background: var(--side);
+  border-right: var(--side-border);
+}
+
+/* On that border: tree.js adds it, to change the width of the tree */
 #resizer {
   grid-area: 2 / 1;
   justify-self: end;
-  width: 1.5em;
-  margin-right: -2em; /* in the middle of the gap */
+  z-index: 1;
+  width: 12px; /* easier to catch than the border */
+  margin-right: -4px;
+  border: solid transparent;
+  border-width: 0 4px;
+  background-clip: padding-box;
   cursor: col-resize;
   touch-action: none;
-  background: linear-gradient(var(--hover), var(--hover)) center / 1px 100% no-repeat;
 
-  &:hover, &:active { background-image: linear-gradient(var(--muted), var(--muted)) }
+  &:hover, &:active { background-color: var(--muted) }
 }
 
 /* Medium screens: no room for both */
 @media (max-width: 50em) {
-  body { grid-template-columns: minmax(0, 1fr) }
+  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start }
+  body:has(> #tree)::before { display: none }
 
   #tree {
     position: static;
     max-height: none;
+    border: 0;
+    background: var(--side);
 
     &:not(.on-phones) { display: none }
   }
 
   #tree ~ main { grid-area: auto }
   #resizer { display: none }
+  body > header, main { padding: 1em }
 }
 
 /* What contains an object: its tags, those it inherits, and queries */
