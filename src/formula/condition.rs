@@ -65,18 +65,31 @@ impl Condition {
         })
     }
 
+    /// What is before the `:`.
+    pub fn field(&self) -> &'static str {
+        match self {
+            Self::Under(_) => "under",
+            Self::Child(_) => "child",
+            Self::Kind(_) => "kind",
+            Self::Url(_) => "url",
+            Self::Before(_) => "before",
+            Self::After(_) => "after",
+            Self::CreatedBy(_) => "created-by",
+            Self::OwnedBy(_) => "owned-by",
+            Self::ReadableBy(_) => "readable-by",
+        }
+    }
+
     /// `name` gives the full name of a tag or query.
     pub(super) fn write(&self, name: &impl Fn(Id) -> String) -> String {
+        let field = self.field();
         match self {
-            Self::Under(id) => format!("under:{}", name(*id)),
-            Self::Child(id) => format!("child:{}", name(*id)),
-            Self::Kind(kind) => format!("kind:{kind}"),
-            Self::Url(prefix) => format!("url:{prefix}"),
-            Self::Before(when) => format!("before:{when}"),
-            Self::After(when) => format!("after:{when}"),
-            Self::CreatedBy(user) => format!("created-by:~{user}"),
-            Self::OwnedBy(person) => format!("owned-by:{person}"),
-            Self::ReadableBy(person) => format!("readable-by:{person}"),
+            Self::Under(id) | Self::Child(id) => format!("{field}:{}", name(*id)),
+            Self::Kind(kind) => format!("{field}:{kind}"),
+            Self::Url(prefix) => format!("{field}:{prefix}"),
+            Self::Before(when) | Self::After(when) => format!("{field}:{when}"),
+            Self::CreatedBy(user) => format!("{field}:~{user}"),
+            Self::OwnedBy(person) | Self::ReadableBy(person) => format!("{field}:{person}"),
         }
     }
 }

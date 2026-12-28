@@ -5,7 +5,9 @@ use std::iter;
 use maud::{Html, html};
 
 use super::{
-    Page, creator, full_name,
+    Page, creator,
+    formula::formula as pretty,
+    full_name,
     icon::icon,
     link, list,
     markdown::markdown,
@@ -295,9 +297,9 @@ fn query(viewer: &Viewer, formula: &Formula, open: bool) -> Result<Html> {
     let Displayed { text, is_complete } = viewer.display(formula)?;
     Ok(html! {
         @if is_complete {
-            p {
-                code { (text) }
-                @if viewer.person.is_user() { " " a href=(address::search(&text)) { "Search" } }
+            div.query-formula {
+                (pretty(viewer, formula)?)
+                @if viewer.person.is_user() { a href=(address::search(&text)) { "Search" } }
             }
         } @else {
             p.info { "Its formula mentions things that you can't see." }

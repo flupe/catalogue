@@ -154,6 +154,46 @@ button.main {
   stroke-width: 1.3;
   stroke-linecap: round;
   stroke-linejoin: round;
+
+  &.bookmark { color: var(--bookmark) }
+  &.tag      { color: var(--tag) }
+  &.query    { color: var(--query) }
+}
+
+/* The formula of a query, and a link to search for it */
+.query-formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .5em 1.5em;
+  margin: 1em 0;
+
+  &:has(.formula > div) { display: block } /* the link is under a formula on several lines */
+}
+
+.formula {
+  line-height: 1.9; /* the bubbles don't touch each other */
+
+  .field { color: var(--muted) }
+  .operator { font-weight: bold }
+  .nested { padding-left: 2ch }
+  .condition { display: inline-block } /* on one line, if it fits */
+
+  .icon { margin-right: .3em; vertical-align: -.125em }
+
+  .bubble, .kind { line-height: 1.5; font-size: .875em }
+  .bubble a { color: inherit }
+
+  /* a box like the ones of the icons beside titles */
+  .kind {
+    display: inline-block;
+    padding: 0 .5em;
+    border-radius: 6px;
+
+    &.bookmark { background: color-mix(in srgb, var(--bookmark) 15%, transparent) }
+    &.tag      { background: color-mix(in srgb, var(--tag) 15%, transparent) }
+    &.query    { background: color-mix(in srgb, var(--query) 15%, transparent) }
+  }
 }
 
 /* The title of an object, with its icon in a box on the first line */
@@ -168,9 +208,6 @@ button.main {
     border-radius: 6px;
     background: color-mix(in srgb, currentColor 15%, transparent);
   }
-  .bookmark { color: var(--bookmark) }
-  .tag      { color: var(--tag) }
-  .query    { color: var(--query) }
 }
 
 /* Header, with the same columns as the page: the logo is above the tree, and the search
