@@ -45,34 +45,45 @@ pub fn object(
         id: entry.id,
         via: trail.back_to(entry.id),
     };
+    let Inclusions {
+        tags,
+        inherited,
+        queries,
+    } = viewer.inclusions(place.id)?;
     let contents = html! {
-        (breadcrumb(&steps, &trail, object))
-        @if let Content::Bookmark { url } = &object.content {
-            p.address {
-                @if is_web(url.as_str()) {
-                    a href=(url) rel="noreferrer" { (url) }
-                } @else {
-                    (url)
+        div.object {
+            div {
+                (breadcrumb(&steps, &trail, object))
+                @if let Content::Bookmark { url } = &object.content {
+                    p.address {
+                        @if is_web(url.as_str()) {
+                            a href=(url) rel="noreferrer" { (url) }
+                        } @else {
+                            (url)
+                        }
+                    }
+                }
+                h1 { (object.title) }
+                (tagged_with(viewer, place, &trail, &tags))
+            }
+            (details(viewer, object, &trail, &inherited, &queries))
+            div {
+                (description(object))
+                @match &object.content {
+                    Content::Bookmark { .. } => {}
+                    Content::Tag { .. } => (inside(viewer, place, &trail, direct, page)?),
+                    Content::Query { formula, open, .. } => {
+                        (query(viewer, formula, *open)?)
+                        (inside(viewer, place, &trail, direct, page)?)
+                    }
+                }
+                @if viewer.can_change(object) {
+                    p { a.button href=(address::object_action(place, "edit")) { "Edit" } }
+                }
+                @if let Content::Bookmark { url } = &object.content {
+                    (versions(viewer, entry.id, url.as_str())?)
                 }
             }
-        }
-        h1 { (object.title) }
-        (details(viewer, object))
-        (inclusions(viewer, place, &trail)?)
-        (description(object))
-        @match &object.content {
-            Content::Bookmark { .. } => {}
-            Content::Tag { .. } => (inside(viewer, place, &trail, direct, page)?),
-            Content::Query { formula, open, .. } => {
-                (query(viewer, formula, *open)?)
-                (inside(viewer, place, &trail, direct, page)?)
-            }
-        }
-        @if viewer.can_change(object) {
-            p { a.button href=(address::object_action(place, "edit")) { "Edit" } }
-        }
-        @if let Content::Bookmark { url } = &object.content {
-            (versions(viewer, entry.id, url.as_str())?)
         }
     };
     // Bookmarks aren't in the tree, but the tag or query before them is.
@@ -83,9 +94,26 @@ pub fn object(
     Ok(Page::new(&object.title, contents).at(folders))
 }
 
-/// What an object is, and where it comes from. This is in the right column, if there
-/// is room.
-fn details(viewer: &Viewer, object: &Object) -> Html {
+/// What an object is, where it comes from, the tags that it inherits and the queries
+/// that it matches. This is in the right column, if there is room.
+fn details(
+    viewer: &Viewer,
+    object: &Object,
+    trail: &Trail,
+    inherited: &[Inherited],
+    queries: &[Entry],
+) -> Html {
+    let inherited = (inherited.iter())
+        // They contain almost everything.
+        .filter(|inherited| !inherited.tag.object.is_home())
+        .map(|Inherited { tag, through }| {
+            let name = html! { span.bubble { (full_name(&tag.object)) } };
+            contained_in(tag, trail, &format!("through {through}"), name)
+        });
+    let queries = queries.iter().map(|query| {
+        let name = html! { span.bubble { (full_name(&query.object)) } };
+        contained_in(query, trail, "", name)
+    });
     html! {
         dl.details {
             div { dt { "Kind" } dd { (object.kind()) } }
@@ -99,6 +127,8 @@ fn details(viewer: &Viewer, object: &Object) -> Html {
             @if viewer.can_change(object) {
                 div { dt { "Visible to" } dd { (readers(object)) } }
             }
+            (first_ones("Also in", inherited.collect()))
+            (first_ones("Matches", queries.collect()))
         }
     }
 }
@@ -157,30 +187,13 @@ fn breadcrumb(steps: &[Entry], trail: &Trail, current: &Object) -> Html {
     }
 }
 
-/// The tags of an object, which can be changed from there, then the tags that it
-/// inherits and the queries that it matches.
-fn inclusions(viewer: &Viewer, place: &Place, trail: &Trail) -> Result<Html> {
-    let Inclusions {
-        tags,
-        mut inherited,
-        queries,
-    } = viewer.inclusions(place.id)?;
-    // They contain almost everything.
-    inherited.retain(|inherited| !inherited.tag.object.is_home());
-    let inherited = inherited.iter().map(|Inherited { tag, through }| {
-        let name = html! { span.bubble { (full_name(&tag.object)) } };
-        contained_in(tag, trail, &format!("through {through}"), name)
-    });
-    let queries = queries.iter().map(|query| {
-        let name = html! { span.bubble { (full_name(&query.object)) } };
-        contained_in(query, trail, "", name)
-    });
-    let has_first_line = !tags.is_empty() || viewer.person.is_user();
-    Ok(html! {
-        @if has_first_line {
+/// The tags of an object, which can be changed from there.
+fn tagged_with(viewer: &Viewer, place: &Place, trail: &Trail, tags: &[Entry]) -> Html {
+    html! {
+        @if !tags.is_empty() || viewer.person.is_user() {
             div.tags {
-                "In:"
-                @for tag in &tags {
+                "Tagged with:"
+                @for tag in tags {
                     (contained_in(tag, trail, "", html! {
                         @if viewer.can_change(&tag.object) {
                             form.bubble action=(address::object_action(place, "untag")) method="post" {
@@ -196,9 +209,7 @@ fn inclusions(viewer: &Viewer, place: &Place, trail: &Trail) -> Result<Html> {
                 @if viewer.person.is_user() { (forms::add_tags(place)) }
             }
         }
-        (first_ones(if has_first_line { "Also in:" } else { "In:" }, inherited.collect()))
-        (first_ones("Matches:", queries.collect()))
-    })
+    }
 }
 
 /// Something that contains the object: its title, then its name.
@@ -212,17 +223,23 @@ fn contained_in(entry: &Entry, trail: &Trail, explanation: &str, name: Html) -> 
 /// How many inherited tags, and queries, are visible at first.
 const FIRST_ONES: usize = 10;
 
-/// A line that can be unfolded if it's long, or nothing if it's empty.
+/// A list among the details, that can be unfolded if it's long, or nothing if it's
+/// empty.
 fn first_ones(label: &str, items: Vec<Html>) -> Html {
     let (first, others) = items.split_at(items.len().min(FIRST_ONES));
     html! {
         @if !first.is_empty() {
-            div.tags { (label) @for item in first { (item) } }
-        }
-        @if !others.is_empty() {
-            details {
-                summary { "and " (others.len()) " more" }
-                div.tags { @for item in others { (item) } }
+            div.containers {
+                dt { (label) }
+                dd {
+                    @for item in first { (item) }
+                    @if !others.is_empty() {
+                        details {
+                            summary { "and " (others.len()) " more" }
+                            @for item in others { (item) }
+                        }
+                    }
+                }
             }
         }
     }
@@ -249,7 +266,7 @@ fn versions(viewer: &Viewer, id: Id, url: &str) -> Result<Html> {
                         (origin(&entry.object))
                         @if !tags.is_empty() {
                             div.tags {
-                                "In:"
+                                "Tagged with:"
                                 @for tag in &tags {
                                     (contained_in(tag, trail, "", html! {
                                         span.bubble { (full_name(&tag.object)) }

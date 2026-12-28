@@ -47,7 +47,7 @@ body > header { grid-column: 1 / -1 }
 
 main { grid-area: 2 / 2; position: relative; padding: 1.5em; container-type: inline-size }
 
-#page > :first-child { margin-top: 0 }
+#page > :first-child, .object > :first-child > :first-child { margin-top: 0 }
 
 /* Text */
 main { overflow-wrap: anywhere }
@@ -321,10 +321,9 @@ body > header {
 
 /* The main column. On its right, there is another one for the details of an object, or
    for the end of a form. */
-#page { position: relative }
 #page + .resizer { display: none } /* without the right column */
 
-/* What an object is: on one line under its title, or in the right column */
+/* What an object is, and what contains it: under its tags, or in the right column */
 .details {
   display: flex;
   flex-wrap: wrap;
@@ -332,9 +331,11 @@ body > header {
   margin: .5em 0 1em;
   font-size: .875em;
 
-  div { display: flex; flex-wrap: wrap; gap: 0 .5em }
-  dt { color: var(--muted) }
+  > div { display: flex; gap: 0 .5em }
+  > .containers { flex-basis: 100% } /* on its own line */
+  dt { flex: none; color: var(--muted) }
   dd { margin: 0 }
+  .tagged { margin-bottom: .25em }
 }
 
 @container (min-width: 54em) {
@@ -348,18 +349,28 @@ body > header {
     inset: 0 auto 0 calc(2.25rem + var(--page-size) - 5px);
   }
 
+  /* The title and tags, then the rest under them, and the details on the right of both */
+  .object {
+    display: grid;
+    grid-template-columns: var(--page-size) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 0 1.5rem;
+    width: 100cqw;
+
+    /* the margin of what follows is enough */
+    > :first-child > :last-child { margin-bottom: 0 }
+  }
+
   .details {
-    position: absolute;
-    top: 0;
-    left: calc(100% + 1.5rem);
-    width: calc(100cqw - var(--page-size) - 1.5rem); /* all the rest */
+    grid-area: 1 / 2 / 3;
+    align-self: start;
     margin: 0;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;
     gap: .5em 1em;
 
-    div { display: contents }
+    > div { display: contents }
   }
 }
 
@@ -430,7 +441,15 @@ body:has(> #tree)::before {
   .description > :last-child { margin-bottom: 0 }
 }
 
-/* What contains an object: its tags, those it inherits, and queries */
+/* Something that contains an object: a title, then its name */
+.tagged {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .5em;
+}
+
+/* The tags of an object */
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -438,18 +457,8 @@ body:has(> #tree)::before {
   gap: .5em .75em;
   margin: 1em 0;
 
-  + .tags, + details { margin-top: -.5em }
-
-  /* a title, then its name */
-  .tagged {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 .5em;
-
-    /* a comma, right after the bubble */
-    &:not(:last-of-type)::after { content: ","; margin-left: -.4em }
-  }
+  /* a comma, right after the bubble */
+  .tagged:not(:last-of-type)::after { content: ","; margin-left: -.4em }
 
   .bubble { font-size: .875em }
 
