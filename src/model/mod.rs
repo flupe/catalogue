@@ -92,6 +92,11 @@ pub enum Content {
 }
 
 impl Object {
+    /// Is it where the things of its owner start? See [`Key::home`].
+    pub fn is_home(&self) -> bool {
+        matches!(&self.content, Content::Tag { key } if *key == Key::home())
+    }
+
     pub fn kind(&self) -> Kind {
         match self.content {
             Content::Bookmark { .. } => Kind::Bookmark,

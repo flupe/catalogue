@@ -36,6 +36,11 @@ pub fn search_page(formula: &str, page: usize) -> String {
     with_parameters("/search", &[("q", formula), ("page", &page.to_string())])
 }
 
+/// One page of what isn't in one's home.
+pub fn not_filed(page: usize) -> String {
+    with_parameters("/not-filed", &[("page", &page.to_string())])
+}
+
 /// The form to save a search.
 pub fn new_query(formula: &str) -> String {
     with_parameters("/add/query", &[("formula", formula)])

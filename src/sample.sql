@@ -9,7 +9,12 @@ INSERT INTO object (id, kind, title, owner, creator, created, key) VALUES
   (4, 'tag', 'Movies', 'public', 'peio', '2026-01-01', 'movies'),
   (5, 'tag', 'Peio''s favourite movies', '~peio', 'peio', '2026-01-01', 'movies'),
   (6, 'tag', 'To watch together', '@cinema', 'lucas', '2026-01-01', 'to-watch'),
-  (7, 'tag', 'Gift ideas', '~lucas', 'lucas', '2026-01-01', 'gifts');
+  (7, 'tag', 'Gift ideas', '~lucas', 'lucas', '2026-01-01', 'gifts'),
+  (30, 'tag', 'public', 'public', 'lucas', '2026-01-01', 'home'),
+  (31, 'tag', 'users', 'users', 'lucas', '2026-01-01', 'home'),
+  (32, 'tag', '@cinema', '@cinema', 'lucas', '2026-01-01', 'home'),
+  (33, 'tag', '~lucas', '~lucas', 'lucas', '2026-01-01', 'home'),
+  (34, 'tag', '~peio', '~peio', 'peio', '2026-01-01', 'home');
 
 INSERT INTO object (id, kind, title, owner, creator, created, url) VALUES
   (10, 'bookmark', 'SQLite query planner', 'public', 'lucas', '2026-01-10',
@@ -55,7 +60,7 @@ INSERT INTO object (id, kind, title, owner, creator, created, key, formula, open
 
 INSERT INTO reader (object, person) VALUES
   (5, 'public'), (13, 'public'), (17, 'public'), (24, 'public'),
-  (25, 'public');
+  (25, 'public'), (34, 'public');
 
 INSERT INTO tagging (tag, target, creator, created) VALUES
   (1, 2, 'lucas', '2026-01-02'), (2, 3, 'lucas', '2026-01-02'),
@@ -63,4 +68,8 @@ INSERT INTO tagging (tag, target, creator, created) VALUES
   (4, 12, 'peio', '2026-05-01'), (4, 5, 'peio', '2026-01-02'),
   (4, 21, 'lucas', '2026-01-02'), (4, 22, 'peio', '2026-01-02'),
   (5, 13, 'peio', '2026-06-01'), (6, 14, 'lucas', '2026-07-01'),
-  (7, 16, 'lucas', '2026-01-02'), (7, 17, 'lucas', '2026-01-02');
+  (7, 16, 'lucas', '2026-01-02'), (7, 17, 'lucas', '2026-01-02'),
+  (30, 1, 'lucas', '2026-01-02'), (30, 4, 'lucas', '2026-01-02'),
+  (30, 20, 'lucas', '2026-01-02'), (32, 6, 'lucas', '2026-01-02'),
+  (33, 7, 'lucas', '2026-01-02'), (33, 24, 'lucas', '2026-01-02'),
+  (34, 5, 'peio', '2026-01-02');

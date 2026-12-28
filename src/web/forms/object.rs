@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     editor::Editor,
-    model::{Kind, Person},
+    model::{Kind, Object, Person},
     web::{address, pages::Page, place::Place},
 };
 
@@ -23,7 +23,21 @@ pub struct ObjectForm<'a> {
 #[derive(Clone, Copy)]
 pub enum Purpose<'a> {
     New,
-    Edit(&'a Place),
+    /// A home can't be deleted, and keeps its name and owner.
+    Edit {
+        place: &'a Place,
+        is_home: bool,
+    },
+}
+
+impl<'a> Purpose<'a> {
+    /// `old` is the object before the change.
+    pub fn edit(place: &'a Place, old: &Object) -> Self {
+        Self::Edit {
+            place,
+            is_home: old.is_home(),
+        }
+    }
 }
 
 impl<'a> ObjectForm<'a> {
@@ -58,7 +72,9 @@ impl<'a> ObjectForm<'a> {
             (Purpose::New, Kind::Bookmark) => ("Add a bookmark", "/add".to_owned(), "Add"),
             (Purpose::New, Kind::Tag) => ("New tag", "/add/tag".to_owned(), "Create"),
             (Purpose::New, Kind::Query) => ("New query", "/add/query".to_owned(), "Create"),
-            (Purpose::Edit(place), _) => ("Edit", address::object_action(place, "edit"), "Save"),
+            (Purpose::Edit { place, .. }, _) => {
+                ("Edit", address::object_action(place, "edit"), "Save")
+            }
         };
         let contents = html! {
             h1 { (heading) }
@@ -82,7 +98,11 @@ impl<'a> ObjectForm<'a> {
                         "\n" (self.fields.description)
                     }
                 }))
-                (owner(editor, self.fields))
+                @if self.is_home() {
+                    input type="hidden" name="owner" value=(self.fields.owner);
+                } @else {
+                    (owner(editor, self.fields))
+                }
                 (readers(self.fields))
                 div.actions {
                     button.main name="do" value=(Button::Save) { (submit) }
@@ -92,14 +112,18 @@ impl<'a> ObjectForm<'a> {
                             button name="do" value=(Button::Preview) formnovalidate { "Preview" }
                         }
                         Purpose::New => {}
-                        Purpose::Edit(place) => a href=(address::object(place)) { "Cancel" }
+                        Purpose::Edit { place, .. } => a href=(address::object(place)) { "Cancel" }
                     }
                 }
             }
             @if let Some(results) = &self.preview { h2 { "Preview" } (results) }
-            @if let Purpose::Edit(place) = self.purpose { (delete(place)) }
+            @if let Purpose::Edit { place, is_home: false } = self.purpose { (delete(place)) }
         };
         Page::new(heading, contents)
+    }
+
+    fn is_home(&self) -> bool {
+        matches!(self.purpose, Purpose::Edit { is_home: true, .. })
     }
 
     // The next three return the fields that only some kinds have.
@@ -119,7 +143,7 @@ impl<'a> ObjectForm<'a> {
         html! {
             (self.title())
             (self.key())
-            (self.tags("Inside", "Tags that contain this one, separated by commas."))
+            (self.inside())
         }
     }
 
@@ -132,6 +156,7 @@ impl<'a> ObjectForm<'a> {
                 })))
             (self.title())
             (self.key())
+            (self.inside())
             div.field {
                 label {
                     input type="checkbox" name="open" value="true" checked[self.fields.open];
@@ -150,8 +175,17 @@ impl<'a> ObjectForm<'a> {
     }
 
     fn key(&self) -> Html {
+        if self.is_home() {
+            return html! { input type="hidden" name="key" value=(self.fields.key); };
+        }
         let input = text("key", &self.fields.key);
         field("key", "Name", "Used in searches, like under:movies.", input)
+    }
+
+    fn inside(&self) -> Html {
+        let help = "Tags that contain it, separated by commas. Your own home is \"home\", and \
+                    the one that everyone shares is \"public/home\".";
+        self.tags("Inside", help)
     }
 
     /// Only for something new. Later, this is done from its page.

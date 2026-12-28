@@ -29,8 +29,8 @@ use tower_sessions::{
 use tower_sessions_rusqlite_store::{RusqliteStore, tokio_rusqlite};
 use url::Url;
 
-use super::{Site, database::Database, visitor::Visitor};
-use crate::store;
+use super::{Site, add_homes, database::Database, visitor::Visitor};
+use crate::{model::Person, store};
 pub use provider::Config;
 use provider::{Attempt, Callback, Identity, Provider};
 
@@ -49,12 +49,15 @@ pub struct User {
 }
 
 impl Login {
-    /// Finds who has logged in, and saves their groups.
+    /// Finds who has logged in, saves their groups, and creates the missing homes.
     async fn finish(&self, attempt: Attempt, callback: Callback) -> anyhow::Result<User> {
         let Identity { name, groups } = self.provider.finish(attempt, callback).await?;
         let user = User { name: name.clone() };
         self.db
-            .write(move |db| anyhow::Ok(store::set_groups(db, &name, &groups)?))
+            .write(move |db| {
+                store::set_groups(db, &name, &groups)?;
+                add_homes(db, Person::User(name))
+            })
             .await?;
         Ok(user)
     }

@@ -9,7 +9,7 @@ use rusqlite::{ErrorCode, params_from_iter};
 use crate::{
     error::{Error, Result},
     formula::Formula,
-    model::{Content, Id, Key, Kind, Object, Person},
+    model::{Content, Id, Key, Kind, Name, Object, Person},
     store::{self, Entry},
     viewer::Viewer,
 };
@@ -55,6 +55,29 @@ impl<'a> Editor<'a> {
         }
     }
 
+    /// Creates the homes of this person and of their groups, if they don't exist. Only
+    /// their owners can see them, until they decide otherwise.
+    pub fn add_homes(&self) -> Result<()> {
+        for owner in self.viewer.identities() {
+            let name = Name {
+                owner: Some(owner.clone()),
+                key: Key::home(),
+            };
+            if self.viewer.find(&name)?.is_none() {
+                self.add(&Object {
+                    title: owner.to_string(),
+                    description: String::new(),
+                    owner: owner.clone(),
+                    readers: vec![],
+                    creator: self.name.to_owned(),
+                    created: self.viewer.today,
+                    content: Content::Tag { key: Key::home() },
+                })?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn add(&self, object: &Object) -> Result<Id> {
         self.check(object)?;
         let id = store::add(self.viewer.db, object).map_err(|e| name_taken(e, object))?;
@@ -65,6 +88,11 @@ impl<'a> Editor<'a> {
     /// Replaces everything in an object, except its kind, creator and date.
     pub fn replace(&self, id: Id, new: &Object) -> Result<()> {
         let old = self.owned(id)?.object;
+        if old.is_home() && !(new.is_home() && new.owner == old.owner) {
+            return Err(Error::Invalid(
+                "a home can't change its name or owner".into(),
+            ));
+        }
         self.check(new)?;
         store::replace(self.viewer.db, id, new).map_err(|e| name_taken(e, new))?;
         // A query can already be broken, and must stay possible to rename.
@@ -84,6 +112,11 @@ impl<'a> Editor<'a> {
         {
             return Err(Error::Invalid(
                 "the address must start with http:// or https://".into(),
+            ));
+        }
+        if object.kind() == Kind::Query && object.key() == Some(&Key::home()) {
+            return Err(Error::Invalid(
+                "the name \"home\" is reserved for a tag".into(),
             ));
         }
         if !self.viewer.can_change(object) {
@@ -150,7 +183,9 @@ impl<'a> Editor<'a> {
     /// Moves something to the trash, where it no longer exists for anyone. Its
     /// taggings are kept, and come back with it.
     pub fn delete(&self, id: Id) -> Result<()> {
-        self.owned(id)?;
+        if self.owned(id)?.object.is_home() {
+            return Err(Error::Invalid("a home can't be deleted".into()));
+        }
         store::set_trashed(self.viewer.db, id, true)?;
         Ok(())
     }

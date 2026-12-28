@@ -12,14 +12,34 @@ use super::{
     address,
     place::{Place, Trail},
 };
-use crate::{editor::Editor, error::Result, model::Content, store::Entry, viewer::Viewer};
+use crate::{
+    editor::Editor,
+    engine::Answer,
+    error::Result,
+    formula::{Condition, Formula},
+    model::Content,
+    store::Entry,
+    viewer::Viewer,
+};
 pub use layout::{Header, Page};
 pub use object::object;
 pub use search::{answer, search, syntax_error};
 
+/// More than this is only on the page of the home.
+const MAX_IN_HOME: usize = 30;
+
 pub fn home(viewer: &Viewer) -> Result<Page> {
+    let homes = viewer.homes()?;
+    let mut contents = vec![];
+    for home in &homes {
+        contents.push(in_home(viewer, home)?);
+    }
+    let not_filed = viewer.not_filed()?.results.len();
     let contents = html! {
-        (section("Tags", &Trail::default(), &viewer.top_tags()?))
+        @for home in &contents { (home) }
+        @if not_filed > 0 {
+            p { a href=(address::not_filed(1)) { "Not filed (" (not_filed) ")" } }
+        }
         (section("Latest bookmarks", &Trail::default(), &viewer.latest_bookmarks(20)?))
         p {
             a href=(address::search("kind:bookmark")) { "All bookmarks" }
@@ -27,6 +47,42 @@ pub fn home(viewer: &Viewer) -> Result<Page> {
         }
     };
     Ok(Page::new("Home", contents))
+}
+
+/// What is directly inside a home, or nothing if it's empty, unless it's one's own.
+fn in_home(viewer: &Viewer, home: &Entry) -> Result<Html> {
+    let inside = Formula::Is(Condition::Child(home.id));
+    let inside = viewer.search(&inside)?.unwrap_or_default().results;
+    let shown = viewer.sorted(&inside, 0, MAX_IN_HOME)?;
+    let is_own = home.object.owner == viewer.person && viewer.person.is_user();
+    let trail = [home.id].into_iter().collect();
+    Ok(html! {
+        @if is_own || !shown.is_empty() {
+            h2 { (link(home, Trail::default())) }
+            @if shown.is_empty() {
+                p.info {
+                    "This is your home. To see tags, queries or bookmarks here, tag them with "
+                    code { "home" } "."
+                }
+            }
+            (list(&trail, &shown))
+            @if inside.len() > shown.len() {
+                p.info { "and " (inside.len() - shown.len()) " others" }
+            }
+        }
+    })
+}
+
+/// What belongs to the person, but can't be reached from their home.
+pub fn not_filed(viewer: &Viewer, page: usize) -> Result<Page> {
+    let answer = viewer.not_filed()?;
+    let contents = html! {
+        h1 { "Not filed" }
+        p.info { "What you own, but can't be reached from your home." }
+        @if answer == Answer::default() { p.info { "Nothing here." } }
+        (results::results(viewer, &answer, page, address::not_filed)?)
+    };
+    Ok(Page::new("Not filed", contents))
 }
 
 /// What the person can restore.

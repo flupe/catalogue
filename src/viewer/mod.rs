@@ -3,8 +3,6 @@
 //! Pages must read everything through [`Viewer`], which leaves out what the person
 //! can't read. Nothing they can't see should appear, not even in a count.
 
-mod roots;
-
 use std::{
     cell::Cell,
     collections::{BTreeSet, HashMap},
@@ -15,8 +13,8 @@ use rusqlite::{Result, ToSql, Transaction, params_from_iter};
 
 use crate::{
     engine::{self, Answer},
-    formula::{Formula, SyntaxError},
-    model::{Id, Name, Object, Person},
+    formula::{Condition, Formula, SyntaxError},
+    model::{Id, Key, Name, Object, Person},
     store::{self, Entry},
 };
 
@@ -123,22 +121,43 @@ impl<'a> Viewer<'a> {
             .collect()
     }
 
-    /// Where to start browsing. See `roots.rs`.
-    pub fn top_tags(&self) -> Result<Vec<Entry>> {
-        let tags = self.select("kind = 'tag' ORDER BY title COLLATE NOCASE, id", &[])?;
-        let ids: Vec<Id> = tags.iter().map(|tag| tag.id).collect();
-        let taggings: Vec<(Id, Id)> = self
-            .db
-            .prepare_cached(
-                "SELECT tag, target FROM tagging JOIN object ON id = target WHERE kind = 'tag'",
-            )?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<Result<_>>()?;
-        let roots = roots::roots(&ids, &taggings);
-        Ok(tags
-            .into_iter()
-            .filter(|tag| roots.contains(&tag.id))
-            .collect())
+    /// The homes, where browsing starts: one's own, those of one's groups, then those
+    /// of others.
+    pub fn homes(&self) -> Result<Vec<Entry>> {
+        let mut homes = self.select(
+            "kind = 'tag' AND key = ? ORDER BY title COLLATE NOCASE, id",
+            &[&Key::home()],
+        )?;
+        homes.sort_by_key(|home| {
+            let mut identities = self.identities.iter();
+            let position = identities.position(|person| *person == home.object.owner);
+            position.unwrap_or(usize::MAX)
+        });
+        Ok(homes)
+    }
+
+    /// This person's own home. Visitors have none.
+    pub fn own_home(&self) -> Result<Option<Id>> {
+        if !self.person.is_user() {
+            return Ok(None);
+        }
+        let own = self.select(
+            "kind = 'tag' AND key = ? AND owner = ?",
+            &[&Key::home(), &self.person],
+        )?;
+        Ok(own.first().map(|home| home.id))
+    }
+
+    /// What belongs to this person, but isn't in their home, at any depth.
+    pub fn not_filed(&self) -> Result<Answer> {
+        let Some(home) = self.own_home()? else {
+            return Ok(Answer::default());
+        };
+        let mine = Formula::Is(Condition::OwnedBy(self.person.clone()));
+        let filed = Formula::Is(Condition::Under(home));
+        let mut answer = self.search(&mine.and(filed.negate()))?.unwrap_or_default();
+        answer.results.retain(|id| *id != home);
+        Ok(answer)
     }
 
     /// The tag or query with this name. A short name means one's own, or else a

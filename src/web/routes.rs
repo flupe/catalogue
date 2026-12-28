@@ -20,7 +20,7 @@ use super::{
 };
 use crate::{
     error::Error,
-    model::{Id, Kind},
+    model::{Id, Key, Kind},
 };
 
 pub fn routes() -> Router<Arc<Site>> {
@@ -30,6 +30,7 @@ pub fn routes() -> Router<Arc<Site>> {
         .route("/add", adding(Kind::Bookmark))
         .route("/add/tag", adding(Kind::Tag))
         .route("/add/query", adding(Kind::Query))
+        .route("/not-filed", get(not_filed))
         .route("/trash", get(trash))
         .route("/o/{id}", get(object))
         .route("/o/{id}/edit", get(edit_form).post(edit))
@@ -39,7 +40,7 @@ pub fn routes() -> Router<Arc<Site>> {
         .route("/o/{id}/restore", post(restore))
         .route("/style.css", get(style))
         .route("/app.js", get(script))
-        .fallback(not_found)
+        .fallback(no_page)
 }
 
 /// What can follow the `?` in the address of a page.
@@ -80,19 +81,33 @@ async fn search(
         .await
 }
 
+async fn not_filed(
+    visitor: Visitor,
+    Query(Parameters { page, .. }): Query<Parameters>,
+) -> Response {
+    visitor
+        .show_to_user(move |editor| pages::not_filed(editor.viewer, page))
+        .await
+}
+
 async fn trash(visitor: Visitor) -> Response {
     visitor.show_to_user(pages::trash).await
 }
 
-async fn not_found(visitor: Visitor) -> Response {
+async fn no_page(visitor: Visitor) -> Response {
     visitor.failed(&Error::NotFound)
 }
 
 /// The form to add something, and what it does.
 fn adding(kind: Kind) -> MethodRouter<Arc<Site>> {
-    let form = async move |visitor: Visitor, Query(fields): Query<Fields>| {
+    let form = async move |visitor: Visitor, Query(mut fields): Query<Fields>| {
         visitor
             .show_to_user(move |editor| {
+                // Bookmarks rather go in a more precise tag.
+                let suggest_home = kind != Kind::Bookmark && fields.tags.is_empty();
+                if suggest_home && editor.viewer.own_home()?.is_some() {
+                    fields.tags = Key::home().to_string();
+                }
                 Ok(ObjectForm::new(Purpose::New, kind, &fields).page(editor))
             })
             .await
@@ -116,7 +131,10 @@ async fn edit_form(visitor: Visitor, place: Place) -> Response {
         .show_to_user(move |editor| {
             let object = editor.owned(place.id)?.object;
             let fields = Fields::of_object(editor.viewer, &object)?;
-            Ok(ObjectForm::new(Purpose::Edit(&place), object.kind(), &fields).page(editor))
+            Ok(
+                ObjectForm::new(Purpose::edit(&place, &object), object.kind(), &fields)
+                    .page(editor),
+            )
         })
         .await
 }

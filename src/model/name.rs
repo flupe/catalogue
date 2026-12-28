@@ -16,6 +16,14 @@ pub struct Key(String);
 #[error("invalid name {0:?}: only letters, digits, and - _ . # are possible")]
 pub struct InvalidKey(String);
 
+impl Key {
+    /// The name of the tag where the things of each person or group start. The site
+    /// creates it, and shows what it contains on the home page.
+    pub fn home() -> Self {
+        Self("home".to_owned())
+    }
+}
+
 impl FromStr for Key {
     type Err = InvalidKey;
 

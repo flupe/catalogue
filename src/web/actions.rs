@@ -101,7 +101,7 @@ pub fn edit(editor: &Editor, place: &Place, fields: &Fields) -> Outcome {
         Ok(place.clone())
     };
     finish(save(), |problem| {
-        let form = ObjectForm::new(Purpose::Edit(place), old.kind(), fields);
+        let form = ObjectForm::new(Purpose::edit(place, &old), old.kind(), fields);
         form.with_problem(problem).page(editor)
     })
 }

@@ -155,6 +155,22 @@ Rules:
   `public/sci-fi` under `~peio/movies`, any signed-in user can make things
   appear under `~peio/movies`.
 
+### Homes
+
+The hierarchy of each owner starts at their home: the tag `~lucas/home` for
+Lucas, `@cinema/home` for a group, `users/home` and `public/home`.
+
+- They are ordinary tags, which the site recognises by their key. Only tags can
+  use it.
+- When someone logs in, the site creates their home and those of their groups,
+  if they are missing. Only their owner can see them, unless they add readers.
+- A home can't be deleted, and keeps its key and owner.
+- The home page shows what is directly inside each home that you can see: yours,
+  then those of your groups, then those of others.
+- It also has a link to what you own but isn't in your home, at any depth. For
+  bookmarks only, this is the same as searching for
+  `kind:bookmark owned-by:me not under:home`.
+
 ### Queries
 
 - A query runs with the permissions of its owner, then its results are filtered
@@ -302,8 +318,17 @@ To see each change as soon as a file is saved, install `watchexec` and run:
       cargo run -- --livereload --viewer lucas
 
 This rebuilds and restarts the server, then the open pages reload themselves.
-The made-up catalogue also starts again from its original state. To keep
-changes, add `--db dev.db`.
+
+### Keeping a test catalogue
+
+The made-up catalogue starts again from its original state with the server. To
+keep your changes, use a file:
+
+    cargo run -- --viewer lucas --db dev.db
+
+It is created if needed, with only the homes in it. Git ignores it, and
+deleting `dev.db*` starts again. This also works with `watchexec`, and with the
+login below: people then stay logged in when the server restarts.
 
 ### Login
 

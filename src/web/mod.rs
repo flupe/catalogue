@@ -23,9 +23,11 @@ use axum::{
     middleware,
     response::Response,
 };
+use jiff::ZonedDateTime;
+use rusqlite::Transaction;
 use tower_http::csrf::CsrfLayer;
 
-use crate::{model::Person, store::Pool};
+use crate::{editor::Editor, model::Person, store::Pool, viewer::Viewer};
 use database::Database;
 pub use livereload::with_livereload;
 pub use login::Config as LoginConfig;
@@ -51,7 +53,13 @@ pub async fn router(pool: Pool, file: Option<&Path>, access: Access) -> anyhow::
     let db = Database::new(pool);
     let routes = routes::routes();
     let (routes, default_viewer, can_login) = match access {
-        Access::Always(person) => (routes, person, false),
+        Access::Always(person) => {
+            if person.is_user() {
+                let user = person.clone();
+                db.write(move |db| add_homes(db, user)).await?;
+            }
+            (routes, person, false)
+        }
         Access::Login(config) => {
             let routes = login::add_to(routes, config, db.clone(), file).await?;
             (routes, Person::Public, true)
@@ -67,6 +75,13 @@ pub async fn router(pool: Pool, file: Option<&Path>, access: Access) -> anyhow::
         .layer(CsrfLayer::new())
         .layer(middleware::map_response(add_headers))
         .with_state(Arc::new(site)))
+}
+
+/// See [`Editor::add_homes`].
+fn add_homes(db: &Transaction, user: Person) -> anyhow::Result<()> {
+    let viewer = Viewer::new(db, user, ZonedDateTime::now().date())?;
+    Editor::new(&viewer)?.add_homes()?;
+    Ok(())
 }
 
 /// Limits what a page can do, in case a user manages to write HTML in one.
