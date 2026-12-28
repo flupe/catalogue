@@ -32,17 +32,19 @@ body, input, textarea, select, button { font: 16px/1.5 monospace }
 /* The header, then the tree on the left and the page on the right */
 body {
   display: grid;
-  grid-template-columns: clamp(8em, var(--tree-width, 19em), 50vw) minmax(0, 1fr);
+  --side-width: clamp(8rem, var(--tree-width, 19rem), 50vw); /* of the tree, and of the details */
+  grid-template-columns: var(--side-width) minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   min-height: 100vh;
-  margin: 0;
+  max-width: 98rem; /* 60 for the page, if the sides have their usual width */
+  margin: 0 auto;
   background: var(--page);
   color: var(--text);
 }
 
 body > header, header + main { grid-column: 1 / -1 }
 
-main { max-width: 1240px; padding: 1.5em }
+main { padding: 1.5em }
 
 #page > :first-child { margin-top: 0 }
 
@@ -299,11 +301,11 @@ body > header {
 }
 
 #tree { grid-area: 2 / 1 }
-#tree ~ main { grid-area: 2 / 2; max-width: none; container-type: inline-size }
+#tree ~ main { grid-area: 2 / 2; container-type: inline-size }
 
 /* The main column. On its right, there is another one for the details of an object,
    empty on the other pages. */
-#tree ~ main #page { position: relative; max-width: 60em }
+#tree ~ main #page { position: relative }
 
 /* What an object is: on one line under its title, or in the right column */
 .details {
@@ -319,18 +321,21 @@ body > header {
 }
 
 @container (min-width: 54em) {
-  #page { margin-right: 17em }
+  /* as wide as the tree, unless that leaves too little for the page */
+  #page { --details-width: min(var(--side-width), 35cqw); margin-right: var(--details-width) }
 
   .details {
     position: absolute;
     top: 0;
-    left: calc(100% + 2.5rem);
-    width: 14.5rem;
+    left: calc(100% + 1.5rem);
+    width: calc(var(--details-width) - 1.5rem);
     margin: 0;
-    flex-direction: column;
-    gap: 1em;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: .5em 1em;
 
-    div { flex-direction: column }
+    div { display: contents }
   }
 }
 
