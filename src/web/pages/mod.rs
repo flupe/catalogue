@@ -45,12 +45,14 @@ pub fn home(viewer: &Viewer) -> Result<Page> {
             }
         }
         (section("Latest bookmarks", &Trail::default(), &viewer.latest_bookmarks(20)?))
-        p {
-            a href=(address::search("kind:bookmark")) { "All bookmarks" }
-            @if not_filed > 0 {
-                ", " a href=(address::not_filed(1)) { "Not filed (" (not_filed) ")" }
+        @if viewer.person.is_user() {
+            p {
+                a href=(address::search("kind:bookmark")) { "All bookmarks" }
+                @if not_filed > 0 {
+                    ", " a href=(address::not_filed(1)) { "Not filed (" (not_filed) ")" }
+                }
+                ", " a href="/trash" { "Trash" }
             }
-            @if viewer.person.is_user() { ", " a href="/trash" { "Trash" } }
         }
     };
     Ok(Page::new("Home", contents).with_tree_on_phones())

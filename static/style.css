@@ -147,6 +147,8 @@ body > header {
     input { padding: .75em 1em }
   }
 
+  #login { margin-left: auto }
+
   nav { display: contents }
 
   #account { display: flex; align-items: center; gap: 1em }
@@ -535,7 +537,6 @@ summary { cursor: pointer; color: var(--muted) }
 
     #account, #login { grid-area: 1 / 2 / auto / -1; justify-self: end }
     #search { grid-area: 2 / 1 / auto / 3 }
-    #search:last-child, #search:has(+ #login) { grid-column-end: -1 }
   }
 
   /* large enough for a finger */

@@ -101,10 +101,12 @@ impl Visitor {
         let header = self.header.clone();
         let work = move |db: &Transaction| {
             let viewer = Viewer::new(db, header.person.clone(), ZonedDateTime::now().date())?;
-            let suggestions = Suggestions::new(&viewer)?;
             let page = page(&viewer)?;
             let tree = (page.path.as_ref()).map(|path| pages::tree(&viewer, path));
-            Ok(page.render(&header, Some((&suggestions, tree.transpose()?))))
+            let tree = tree.transpose()?;
+            let suggestions = (viewer.person.is_user()).then(|| Suggestions::new(&viewer));
+            let suggestions = suggestions.transpose()?;
+            Ok(page.render(&header, suggestions.as_ref(), tree.as_ref()))
         };
         match self.site.db.read(work).await {
             Ok(html) => (status, html).into_response(),
@@ -163,6 +165,6 @@ impl Visitor {
     /// A page with only a sentence. It doesn't need the database, which may be what
     /// failed.
     pub fn message(&self, status: StatusCode, text: &str) -> Response {
-        (status, Page::message(text).render(&self.header, None)).into_response()
+        (status, Page::message(text).render(&self.header, None, None)).into_response()
     }
 }

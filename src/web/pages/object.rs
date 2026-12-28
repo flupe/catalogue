@@ -190,7 +190,10 @@ fn query(viewer: &Viewer, formula: &Formula, open: bool) -> Result<Html> {
     let Displayed { text, is_complete } = viewer.display(formula)?;
     Ok(html! {
         @if is_complete {
-            p { code { (text) } " " a href=(address::search(&text)) { "Search" } }
+            p {
+                code { (text) }
+                @if viewer.person.is_user() { " " a href=(address::search(&text)) { "Search" } }
+            }
         } @else {
             p.info { "Its formula mentions things that you can't see." }
         }

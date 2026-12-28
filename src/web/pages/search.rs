@@ -20,9 +20,7 @@ pub fn search(viewer: &Viewer, text: &str, page: usize) -> Result<Page> {
     let contents = match viewer.parse(text)? {
         Err(error) => html! { div.warning { (syntax_error(text, &error)) } },
         Ok(formula) => html! {
-            @if viewer.person.is_user() {
-                p { a href=(address::new_query(text)) { "Save as a query" } }
-            }
+            p { a href=(address::new_query(text)) { "Save as a query" } }
             (answer(viewer, text, &formula, page)?)
         },
     };

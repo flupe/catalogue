@@ -68,8 +68,14 @@ impl Page {
         Self::new(text, html! { p { (text) } })
     }
 
-    /// The whole page. The suggestions are missing if something went wrong.
-    pub fn render(&self, header: &Header, sides: Option<(&Suggestions, Option<Html>)>) -> Html {
+    /// The whole page. The suggestions are only for those who can type
+    /// something, and are missing if something went wrong.
+    pub fn render(
+        &self,
+        header: &Header,
+        suggestions: Option<&Suggestions>,
+        tree: Option<&Html>,
+    ) -> Html {
         html! {
             (DOCTYPE)
             html lang="en" {
@@ -80,7 +86,7 @@ impl Page {
                     meta name="color-scheme" content="light dark";
                     title { (self.title) " - catalogue" }
                     link rel="stylesheet" href=(STYLE.address());
-                    @if let Some((suggestions, _)) = &sides {
+                    @if let Some(suggestions) = suggestions {
                         (suggestions.render())
                         script src=(APP.address()) defer {}
                     }
@@ -88,16 +94,18 @@ impl Page {
                 body {
                     header {
                         a id="logo" href="/" { "catalogue" }
-                        form id="search" action="/search" {
-                            div.complete {
-                                input type="search" name="q" value=(self.search)
-                                    aria-label="Search" placeholder="under:movies after:30d"
-                                    data-complete="query" autocomplete="off" spellcheck="false";
+                        @if header.person.is_user() {
+                            form id="search" action="/search" {
+                                div.complete {
+                                    input type="search" name="q" value=(self.search)
+                                        aria-label="Search" placeholder="under:movies after:30d"
+                                        data-complete="query" autocomplete="off" spellcheck="false";
+                                }
                             }
                         }
                         (account(header))
                     }
-                    @if let Some((_, Some(tree))) = &sides {
+                    @if let Some(tree) = tree {
                         nav id="tree" class=[self.tree_on_phones.then_some("on-phones")] aria-label="Hierarchy" {
                             (tree)
                         }

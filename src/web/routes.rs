@@ -73,12 +73,13 @@ async fn object(
         .await
 }
 
+/// Not for anonymous visitors: anyone could keep the server busy with slow formulas.
 async fn search(
     visitor: Visitor,
     Query(Parameters { q, page, .. }): Query<Parameters>,
 ) -> Response {
     visitor
-        .show(move |viewer| pages::search(viewer, &q, page))
+        .show_to_user(move |editor| pages::search(editor.viewer, &q, page))
         .await
 }
 

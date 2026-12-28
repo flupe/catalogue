@@ -265,8 +265,10 @@ created-by:me after:30d
 
 ### Search page
 
-- A search is an unsaved query, which runs as the current user (or as `public`
-  for visitors). It can be saved as a query.
+- A search is an unsaved query, which runs as the current user. It can be saved
+  as a query.
+- Anonymous visitors can't search, since anyone could keep the server busy with
+  slow formulas. They can still browse, and see the results of saved queries.
 - The interface can offer controls that modify the formula, e.g. a select box
   for `kind:`.
 
