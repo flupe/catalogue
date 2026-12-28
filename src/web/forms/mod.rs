@@ -21,7 +21,7 @@ pub use read::{Failure, Problem, Tags};
 /// On the page of each object.
 pub fn add_tags(id: Id) -> Html {
     html! {
-        form action=(address::object_action(id, "tag")) method="post" {
+        form.add action=(address::object_action(id, "tag")) method="post" {
             (completed(html! {
                 input name="tags" data-complete="tag" autocomplete="off" spellcheck="false"
                     aria-label="Add tags" placeholder="tag" required;
@@ -41,7 +41,7 @@ pub fn add_tags_again(entry: &Entry, typed: &str, problem: &Problem) -> Page {
             (default_button())
             (tags("Tags", "", typed, Some(problem)))
             div.actions {
-                button name="do" value=(Button::Save) { "Tag" }
+                button.main name="do" value=(Button::Save) { "Tag" }
                 a href=(address::object(entry.id)) { "Cancel" }
             }
         }
@@ -62,10 +62,12 @@ pub fn already_there(fields: &Fields, existing: &[Entry]) -> Page {
             ] {
                 input type="hidden" name=(name) value=(value);
             }
-            ul {
+            ul.entries {
                 @for entry in existing {
                     li {
-                        (link(entry)) " " span.info { "by ~" (entry.object.creator) } " "
+                        span {
+                            (link(entry)) " " span.info { "by ~" (entry.object.creator) }
+                        }
                         @if !fields.tags.trim().is_empty() {
                             button name="do" value=(Button::AddTagsTo(entry.id)) {
                                 "Add my tags to it"

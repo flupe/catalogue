@@ -85,7 +85,7 @@ impl<'a> ObjectForm<'a> {
                 (owner(editor, self.fields))
                 (readers(self.fields))
                 div.actions {
-                    button name="do" value=(Button::Save) { (submit) }
+                    button.main name="do" value=(Button::Save) { (submit) }
                     @match self.purpose {
                         // Before having chosen a title and a name
                         Purpose::New if self.kind == Kind::Query => {

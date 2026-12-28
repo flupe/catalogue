@@ -42,7 +42,7 @@ pub fn object(viewer: &Viewer, entry: &Entry, page: usize) -> Result<Page> {
             }
         }
         @if viewer.can_change(object) {
-            p { a href=(address::object_action(entry.id, "edit")) { "Edit" } }
+            p { a.button href=(address::object_action(entry.id, "edit")) { "Edit" } }
         }
     };
     Ok(Page::new(&object.title, contents))
@@ -56,13 +56,13 @@ fn tags(viewer: &Viewer, id: Id) -> Result<Html> {
             @if !tags.is_empty() { "In:" }
             @for tag in &tags {
                 @if viewer.can_change(&tag.object) {
-                    form action=(address::object_action(id, "untag")) method="post" {
+                    form.bubble action=(address::object_action(id, "untag")) method="post" {
                         (link(tag))
                         button.remove name="tag" value=(tag.id)
                             aria-label=(format!("Remove from {}", tag.object.title)) { "×" }
                     }
                 } @else {
-                    (link(tag))
+                    span.bubble { (link(tag)) }
                 }
             }
             @if viewer.person.is_user() { (forms::add_tags(id)) }

@@ -40,7 +40,7 @@ pub fn results(
         (section("Queries", of_kind(Kind::Query)))
         (section("Bookmarks", of_kind(Kind::Bookmark)))
         @if pages > 1 {
-            nav {
+            nav.pages {
                 @if page > 1 { a href=(address(page - 1)) { "Previous" } }
                 "Page " (page) " of " (pages)
                 @if page < pages { a href=(address(page + 1)) { "Next" } }

@@ -45,7 +45,9 @@ impl Page {
                 head {
                     meta charset="utf-8";
                     meta name="viewport" content="width=device-width, initial-scale=1";
-                    title { (self.title) " - Catalogue" }
+                    // Before the style is there, so that dark mode doesn't start with a flash.
+                    meta name="color-scheme" content="light dark";
+                    title { (self.title) " - catalogue" }
                     link rel="stylesheet" href="/style.css";
                     @if let Some(suggestions) = suggestions {
                         (suggestions.render())
@@ -54,14 +56,13 @@ impl Page {
                 }
                 body {
                     header {
-                        a href="/" { "Catalogue" }
-                        form action="/search" {
+                        a id="logo" href="/" { "catalogue" }
+                        form id="search" action="/search" {
                             div.complete {
                                 input type="search" name="q" value=(self.search)
                                     aria-label="Search" placeholder="under:movies after:30d"
                                     data-complete="query" autocomplete="off" spellcheck="false";
                             }
-                            button { "Search" }
                         }
                         (account(header))
                     }
@@ -85,9 +86,9 @@ fn account(header: &Header) -> Html {
     html! {
         @if let Person::User(name) = &header.person {
             nav {
-                a href="/add" { "Add" }
+                a.button id="add" href="/add" { "Add" }
                 @if header.can_login {
-                    form.account action="/logout" method="post" {
+                    form id="account" action="/logout" method="post" {
                         span { (name) }
                         button { "Log out" }
                     }
@@ -96,7 +97,7 @@ fn account(header: &Header) -> Html {
                 }
             }
         } @else if header.can_login {
-            a href=(address::login(&header.address)) { "Log in" }
+            a.button id="login" href=(address::login(&header.address)) { "Log in" }
         }
     }
 }

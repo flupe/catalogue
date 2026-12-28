@@ -31,15 +31,15 @@ pub fn trash(editor: &Editor) -> Result<Page> {
     let contents = html! {
         h1 { "Trash" }
         @if entries.is_empty() { p.info { "Nothing here." } }
-        ul {
+        ul.entries {
             @for entry in &entries {
                 li {
+                    span {
+                        (entry.object.title) " "
+                        span.info { "owned by " (entry.object.owner) }
+                    }
                     form action=(address::object_action(entry.id, "restore")) method="post" {
                         button { "Restore" }
-                        span {
-                            (entry.object.title) " "
-                            span.info { "owned by " (entry.object.owner) }
-                        }
                     }
                 }
             }
@@ -54,7 +54,7 @@ pub fn section<'a>(heading: &str, entries: impl IntoIterator<Item = &'a Entry>) 
     html! {
         @if entries.peek().is_some() {
             h2 { (heading) }
-            ul { @for entry in entries { li { (link(entry)) " " (summary(entry)) } } }
+            ul.entries { @for entry in entries { li { (link(entry)) " " (summary(entry)) } } }
         }
     }
 }
@@ -66,13 +66,11 @@ pub fn link(entry: &Entry) -> Html {
 fn summary(entry: &Entry) -> Html {
     let object = &entry.object;
     html! {
-        span.info {
-            @match &object.content {
-                Content::Bookmark { url } => {
-                    (url.host_str().unwrap_or_default()) ", " (object.created)
-                }
-                _ => (object.full_name().unwrap_or_default()),
-            }
+        @match &object.content {
+            Content::Bookmark { url } => span.info {
+                (url.host_str().unwrap_or_default()) ", " (object.created)
+            },
+            _ => span.bubble { (object.full_name().unwrap_or_default()) },
         }
     }
 }
