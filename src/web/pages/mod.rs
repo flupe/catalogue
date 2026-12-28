@@ -141,17 +141,21 @@ pub fn link(entry: &Entry, via: Trail) -> Html {
     html! { a href=(address::object(&place)) { (entry.object.title) } }
 }
 
-/// Like `public/movies`, with a color that depends on the owner. Nothing for bookmarks.
+/// The classes that give a text the color of an owner.
+fn owner_color(owner: &Person) -> &'static str {
+    match owner {
+        Person::User(_) => "owner user",
+        Person::Group(_) => "owner group",
+        Person::SignedUsers => "owner users",
+        Person::Public => "owner public",
+    }
+}
+
+/// Like `public/movies`, with the color of the owner. Nothing for bookmarks.
 fn full_name(object: &Object) -> Html {
-    let kind = match object.owner {
-        Person::User(_) => "user",
-        Person::Group(_) => "group",
-        Person::SignedUsers => "users",
-        Person::Public => "public",
-    };
     html! {
         @if let Some(key) = object.key() {
-            span class={ "owner " (kind) } { (object.owner) "/" } (key)
+            span class=(owner_color(&object.owner)) { (object.owner) "/" } (key)
         }
     }
 }

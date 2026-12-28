@@ -106,7 +106,7 @@ button.main {
   background: var(--soft);
 }
 
-/* The owner in a full name, like public/movies */
+/* The owner in a full name, like public/movies, or a tag shown by its title */
 .owner {
   font-weight: bold;
 

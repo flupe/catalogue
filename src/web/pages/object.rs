@@ -5,6 +5,7 @@ use maud::{Html, html};
 use super::{
     Page, full_name, link, list,
     markdown::markdown,
+    owner_color,
     results::{broken, one_page, undecided},
     section,
 };
@@ -100,14 +101,17 @@ fn tags(viewer: &Viewer, place: &Place, trail: &Trail) -> Result<Html> {
         div.tags {
             @if !tags.is_empty() { "In:" }
             @for tag in &tags {
+                @let color = owner_color(&tag.object.owner);
+                @let name = tag.object.full_name();
                 @if viewer.can_change(&tag.object) {
-                    form.bubble action=(address::object_action(place, "untag")) method="post" {
+                    form class={ "bubble " (color) } title=[name] action=(address::object_action(place, "untag"))
+                        method="post" {
                         (link(tag, trail.back_to(tag.id)))
                         button.remove name="tag" value=(tag.id)
                             aria-label=(format!("Remove from {}", tag.object.title)) { "×" }
                     }
                 } @else {
-                    span.bubble { (link(tag, trail.back_to(tag.id))) }
+                    span class={ "bubble " (color) } title=[name] { (link(tag, trail.back_to(tag.id))) }
                 }
             }
             @if viewer.person.is_user() { (forms::add_tags(place)) }
