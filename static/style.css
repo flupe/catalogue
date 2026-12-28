@@ -221,6 +221,7 @@ body > header {
   margin-left: 1rem;
   padding: 1em 0;
   border-right: 1px solid var(--side-line); /* the rows stop there */
+  border-radius: 6px 0 0 6px;
   overflow: hidden auto;
 
   ul { list-style: none; margin: 0; padding: 0 }
@@ -369,6 +370,7 @@ body:has(> #tree)::before {
   background: var(--side);
   margin: 0 0 1rem 1rem;
   border-right: 1px solid var(--side-line);
+  border-radius: 6px 0 0 6px;
 }
 
 /* What changes the width of a column: columns.js adds them. The one of the tree is on its
@@ -404,6 +406,7 @@ body:has(> #tree)::before {
     max-height: none;
     margin: 0;
     border: 0;
+    border-radius: 0;
     background: var(--side);
 
     &:not(.on-phones) { display: none }
