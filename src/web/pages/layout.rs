@@ -94,15 +94,17 @@ impl Page {
                 body {
                     header {
                         a id="logo" href="/" { "catalogue" }
-                        (search(header, &self.search))
-                        (account(header))
+                        div id="bar" {
+                            (search(header, &self.search))
+                            (account(header))
+                        }
                     }
                     @if let Some(tree) = tree {
                         nav id="tree" class=[self.tree_on_phones.then_some("on-phones")] aria-label="Hierarchy" {
                             (tree)
                         }
-                        script src=(TREE.address()) {}
                     }
+                    script src=(TREE.address()) {}
                     main { div #page { (self.contents) } }
                 }
             }

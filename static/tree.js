@@ -1,6 +1,10 @@
 // Remembers which folders of the tree are open, its width, and how far it was scrolled.
 // This runs before the page is displayed, so that nothing moves.
-{
+const setWidth = width => document.body.style.setProperty("--tree-width", width)
+// also without a tree, since the header has the same columns
+setWidth(localStorage.getItem("tree-width") ?? "")
+
+if (document.querySelector("#tree")) {
   const tree = document.querySelector("#tree")
   const open = JSON.parse(localStorage.getItem("open-folders") ?? "{}") // by path
   const save = () => localStorage.setItem("open-folders", JSON.stringify(open))
@@ -30,9 +34,6 @@
 
   // the line on its right, to change its width: a double click restores the first one
   const resizer = document.createElement("div")
-  const setWidth = width => document.body.style.setProperty("--tree-width", width)
-  const width = localStorage.getItem("tree-width")
-  if (width) setWidth(width)
 
   resizer.id = "resizer"
   resizer.title = "Drag to resize"

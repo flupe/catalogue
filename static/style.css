@@ -32,19 +32,18 @@ body, input, textarea, select, button { font: 16px/1.5 monospace }
 /* The header, then the tree on the left and the page on the right */
 body {
   display: grid;
-  --side-width: clamp(8rem, var(--tree-width, 19rem), 50vw); /* of the tree, and of the details */
-  grid-template-columns: var(--side-width) minmax(0, 1fr);
+  --columns: clamp(8rem, var(--tree-width, 19rem), 50vw) minmax(0, 1fr);
+  grid-template-columns: var(--columns);
   grid-template-rows: auto 1fr;
   min-height: 100vh;
-  max-width: 98rem; /* 60 for the page, if the sides have their usual width */
-  margin: 0 auto;
+  margin: 0;
   background: var(--page);
   color: var(--text);
 }
 
-body > header, header + main { grid-column: 1 / -1 }
+body > header, main { grid-column: 1 / -1 }
 
-main { padding: 1.5em }
+main { max-width: 1240px; padding: 1.5em }
 
 #page > :first-child { margin-top: 0 }
 
@@ -136,15 +135,24 @@ button.main {
   a { color: inherit }
 }
 
-/* Header, with the search field */
+/* Header, with the same columns as the page: the logo is above the tree, and the search
+   field above the main column */
 body > header {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: var(--columns);
   align-items: center;
-  gap: 1em 1.5em;
-  padding: 1em 1.5em;
+  padding: 1em 0;
+
+  #bar {
+    display: flex;
+    align-items: center;
+    gap: 1.5em;
+    padding: 0 1.5em;
+    container-type: inline-size;
+  }
 
   #logo {
+    padding-left: 1.5rem;
     font-weight: bold;
     text-decoration: none;
     color: inherit;
@@ -301,11 +309,11 @@ body > header {
 }
 
 #tree { grid-area: 2 / 1 }
-#tree ~ main { grid-area: 2 / 2; container-type: inline-size }
+#tree ~ main { grid-area: 2 / 2; max-width: none; container-type: inline-size }
 
 /* The main column. On its right, there is another one for the details of an object,
    empty on the other pages. */
-#tree ~ main #page { position: relative }
+#tree ~ main #page { position: relative; max-width: 60rem }
 
 /* What an object is: on one line under its title, or in the right column */
 .details {
@@ -321,14 +329,14 @@ body > header {
 }
 
 @container (min-width: 54em) {
-  /* as wide as the tree, unless that leaves too little for the page */
-  #page { --details-width: min(var(--side-width), 35cqw); margin-right: var(--details-width) }
+  #page { margin-right: 18rem }
+  body > header #search { flex: none; width: min(60rem, 100cqw - 18rem) }
 
   .details {
     position: absolute;
     top: 0;
     left: calc(100% + 1.5rem);
-    width: calc(var(--details-width) - 1.5rem);
+    width: 16.5rem;
     margin: 0;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -366,6 +374,9 @@ body:has(> #tree)::before {
 /* Medium screens: no room for both */
 @media (max-width: 50em) {
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start }
+  body > header { grid-template-columns: auto 1fr }
+  body > header #logo { padding: 0 }
+  body > header #bar { padding-right: 0 }
   body:has(> #tree)::before { display: none }
 
   #tree {
@@ -611,6 +622,7 @@ summary { cursor: pointer; color: var(--muted) }
     grid-template-columns: auto 1fr auto;
     gap: 1em .75em;
 
+    #bar { display: contents }
     #account, #login { grid-area: 1 / 2 / auto / -1; justify-self: end }
     #search { grid-area: 2 / 1 / auto / 3 }
     #search:last-child, #search:has(+ #login) { grid-column-end: -1 }
