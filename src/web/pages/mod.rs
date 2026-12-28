@@ -68,15 +68,17 @@ fn in_home(viewer: &Viewer, home: &Entry) -> Result<Html> {
             h2 class=(owner_color(&home.object.owner)) {
                 a href=(address::object(&home.id.into())) { (title) }
             }
-            @if shown.is_empty() {
-                p.info {
-                    "This is your home. To see tags, queries or bookmarks here, tag them with "
-                    code { "home" } "."
+            div.in-home {
+                @if shown.is_empty() {
+                    p.info {
+                        "This is your home. To see tags, queries or bookmarks here, tag them with "
+                        code { "home" } "."
+                    }
                 }
-            }
-            (list(&trail, &shown))
-            @if inside.len() > shown.len() {
-                p.info { "and " (inside.len() - shown.len()) " others" }
+                (list(&trail, &shown))
+                @if inside.len() > shown.len() {
+                    p.info { "and " (inside.len() - shown.len()) " others" }
+                }
             }
         }
     })

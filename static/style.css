@@ -181,6 +181,9 @@ body > header {
   .bubble { font-size: .875em }
 }
 
+/* On the home page, what is inside each home */
+.in-home { margin-left: 1.5em }
+
 /* The tags of an object */
 .tags {
   display: flex;
