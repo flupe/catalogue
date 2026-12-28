@@ -41,7 +41,7 @@
   }
   if (tree) tree.after(resizer("tree-width", tree, treeContent))
 
-  // the style stops it where the details need the room
+  // the style stops it where the header needs the room
   addEventListener("DOMContentLoaded", () => {
     const page = document.querySelector("#page")
     page.after(resizer("page-width", page, () => Infinity))

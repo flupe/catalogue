@@ -55,39 +55,46 @@ pub fn object(
         queries,
     } = viewer.inclusions(place.id)?;
     let contents = html! {
-        div.object {
-            div {
-                (breadcrumb(&steps, &trail, object))
-                @if let Content::Bookmark { url } = &object.content {
-                    p.address {
-                        @if is_web(url.as_str()) {
-                            a href=(url) rel="noreferrer" { (url) }
-                        } @else {
-                            (url)
-                        }
-                    }
-                }
-                h1.with-icon { (icon(object.kind())) span { (object.title) } }
-                (tagged_with(viewer, place, &trail, &tags)?)
-            }
-            (details(viewer, object, &trail, &inherited, &queries)?)
-            div {
-                (description(object))
-                @match &object.content {
-                    Content::Bookmark { .. } => {}
-                    Content::Tag { .. } => (inside(viewer, place, &trail, direct, page)?),
-                    Content::Query { formula, open, .. } => {
-                        (query(viewer, formula, *open)?)
-                        (inside(viewer, place, &trail, direct, page)?)
-                    }
-                }
-                @if viewer.can_change(object) {
-                    p { a.button href=(address::object_action(place, "edit")) { "Edit" } }
-                }
-                @if let Content::Bookmark { url } = &object.content {
-                    (versions(viewer, entry.id, url.as_str())?)
+        (breadcrumb(&steps, &trail, object))
+        @if let Content::Bookmark { url } = &object.content {
+            p.address {
+                @if is_web(url.as_str()) {
+                    a href=(url) rel="noreferrer" { (url) }
+                } @else {
+                    (url)
                 }
             }
+        }
+        h1.with-icon {
+            (icon(object.kind()))
+            span {
+                (object.title)
+                @if object.key().is_some() { " " span.bubble { (full_name(viewer, object)?) } }
+            }
+        }
+        p.info {
+            (origin(viewer, object)?)
+            // As in the form, which only they can open.
+            @if viewer.can_change(object) { ", visible to " (readers(viewer, object)?) }
+        }
+        dl.properties {
+            (tagged_with(viewer, place, &trail, &tags)?)
+            (also_in(viewer, &trail, &inherited)?)
+            (matches(viewer, &trail, &queries)?)
+            @if let Content::Query { formula, open, .. } = &object.content {
+                (query(viewer, formula, *open)?)
+            }
+        }
+        (description(object))
+        @match object.kind() {
+            Kind::Bookmark => {}
+            Kind::Tag | Kind::Query => (inside(viewer, place, &trail, direct, page)?),
+        }
+        @if viewer.can_change(object) {
+            p { a.button href=(address::object_action(place, "edit")) { "Edit" } }
+        }
+        @if let Content::Bookmark { url } = &object.content {
+            (versions(viewer, entry.id, url.as_str())?)
         }
     };
     // Bookmarks aren't in the tree, but the tag or query before them is.
@@ -98,47 +105,11 @@ pub fn object(
     Ok(Page::new(&object.title, contents).at(folders))
 }
 
-/// What an object is, where it comes from, the tags that it inherits and the queries
-/// that it matches. This is in the right column, if there is room.
-fn details(
-    viewer: &Viewer,
-    object: &Object,
-    trail: &Trail,
-    inherited: &[Inherited],
-    queries: &[Entry],
-) -> Result<Html> {
-    let inherited = (inherited.iter())
-        // They contain almost everything.
-        .filter(|inherited| !inherited.tag.object.is_home())
-        .map(|Inherited { tag, through }| {
-            let name = html! { span.bubble { (full_name(viewer, &tag.object)?) } };
-            Ok(contained_in(
-                tag,
-                trail,
-                &format!("through {through}"),
-                name,
-            ))
-        });
-    let queries = queries.iter().map(|query| {
-        let name = html! { span.bubble { (full_name(viewer, &query.object)?) } };
-        Ok(contained_in(query, trail, "", name))
-    });
+/// Who an object belongs to, and where it comes from.
+fn origin(viewer: &Viewer, object: &Object) -> Result<Html> {
     Ok(html! {
-        dl.details {
-            div { dt { "Kind" } dd { (object.kind()) } }
-            @if object.key().is_some() {
-                div { dt { "Name" } dd { span.bubble { (full_name(viewer, object)?) } } }
-            }
-            div { dt { "Owner" } dd { (person(viewer, &object.owner)?) } }
-            div { dt { "Added by" } dd { (creator(viewer, object)?) } }
-            div { dt { "Added on" } dd { (object.created) } }
-            // As in the form, which only they can open.
-            @if viewer.can_change(object) {
-                div { dt { "Visible to" } dd { (readers(viewer, object)?) } }
-            }
-            (first_ones("Also in", inherited.collect::<Result<_>>()?))
-            (first_ones("Matches", queries.collect::<Result<_>>()?))
-        }
+        "Owned by " (person(viewer, &object.owner)?)
+        ", added by " (creator(viewer, object)?) " on " (object.created)
     })
 }
 
@@ -155,18 +126,6 @@ fn readers(viewer: &Viewer, object: &Object) -> Result<Html> {
         } @else {
             "its owner"
             @for reader in &object.readers { ", " (person(viewer, reader)?) }
-        }
-    })
-}
-
-/// The same in one sentence, for the other versions of a bookmark.
-fn origin(viewer: &Viewer, object: &Object) -> Result<Html> {
-    Ok(html! {
-        p.info {
-            (object.kind())
-            @if object.key().is_some() { " " span.bubble { (full_name(viewer, object)?) } }
-            ", owned by " (person(viewer, &object.owner)?)
-            ", added by " (creator(viewer, object)?) " on " (object.created)
         }
     })
 }
@@ -202,8 +161,8 @@ fn breadcrumb(steps: &[Entry], trail: &Trail, current: &Object) -> Html {
 fn tagged_with(viewer: &Viewer, place: &Place, trail: &Trail, tags: &[Entry]) -> Result<Html> {
     Ok(html! {
         @if !tags.is_empty() || viewer.person.is_user() {
-            div.tags {
-                "Tagged with:"
+            dt { "Tagged with:" }
+            dd.tags {
                 @for tag in tags {
                     (contained_in(tag, trail, "", html! {
                         @if viewer.can_change(&tag.object) {
@@ -223,6 +182,32 @@ fn tagged_with(viewer: &Viewer, place: &Place, trail: &Trail, tags: &[Entry]) ->
     })
 }
 
+/// The tags that an object inherits.
+fn also_in(viewer: &Viewer, trail: &Trail, inherited: &[Inherited]) -> Result<Html> {
+    let tags = (inherited.iter())
+        // They contain almost everything.
+        .filter(|inherited| !inherited.tag.object.is_home())
+        .map(|Inherited { tag, through }| {
+            let name = html! { span.bubble { (full_name(viewer, &tag.object)?) } };
+            Ok(contained_in(
+                tag,
+                trail,
+                &format!("through {through}"),
+                name,
+            ))
+        });
+    Ok(first_ones("Also in:", tags.collect::<Result<_>>()?))
+}
+
+/// The queries that an object matches.
+fn matches(viewer: &Viewer, trail: &Trail, queries: &[Entry]) -> Result<Html> {
+    let queries = queries.iter().map(|query| {
+        let name = html! { span.bubble { (full_name(viewer, &query.object)?) } };
+        Ok(contained_in(query, trail, "", name))
+    });
+    Ok(first_ones("Matches:", queries.collect::<Result<_>>()?))
+}
+
 /// Something that contains the object: its title, then its name.
 fn contained_in(entry: &Entry, trail: &Trail, explanation: &str, name: Html) -> Html {
     let explanation = Some(explanation).filter(|text| !text.is_empty());
@@ -234,21 +219,18 @@ fn contained_in(entry: &Entry, trail: &Trail, explanation: &str, name: Html) -> 
 /// How many inherited tags, and queries, are visible at first.
 const FIRST_ONES: usize = 10;
 
-/// A list among the details, that can be unfolded if it's long, or nothing if it's
-/// empty.
+/// A list that can be unfolded if it's long, or nothing if it's empty.
 fn first_ones(label: &str, items: Vec<Html>) -> Html {
     let (first, others) = items.split_at(items.len().min(FIRST_ONES));
     html! {
         @if !first.is_empty() {
-            div.containers {
-                dt { (label) }
-                dd {
-                    @for item in first { (item) }
-                    @if !others.is_empty() {
-                        details {
-                            summary { "and " (others.len()) " more" }
-                            @for item in others { (item) }
-                        }
+            dt { (label) }
+            dd {
+                div.tags { @for item in first { (item) } }
+                @if !others.is_empty() {
+                    details {
+                        summary { "and " (others.len()) " more" }
+                        div.tags { @for item in others { (item) } }
                     }
                 }
             }
@@ -274,10 +256,10 @@ fn versions(viewer: &Viewer, id: Id, url: &str) -> Result<Html> {
                 @for (entry, tags) in versions {
                     article {
                         h3 { (link(entry, trail.clone())) }
-                        (origin(viewer, &entry.object)?)
+                        p.info { (origin(viewer, &entry.object)?) }
                         @if !tags.is_empty() {
                             div.tags {
-                                "Tagged with:"
+                                span { "Tagged with:" }
                                 @for tag in &tags {
                                     (contained_in(tag, trail, "", html! {
                                         span.bubble { (full_name(viewer, &tag.object)?) }
@@ -296,17 +278,19 @@ fn versions(viewer: &Viewer, id: Id, url: &str) -> Result<Html> {
 fn query(viewer: &Viewer, formula: &Formula, open: bool) -> Result<Html> {
     let Displayed { text, is_complete } = viewer.display(formula)?;
     Ok(html! {
-        @if is_complete {
-            div.query-formula {
-                span { "Formula:" }
-                (pretty(viewer, formula)?)
-                @if viewer.person.is_user() { a href=(address::search(&text)) { "Search" } }
+        dt.formula-label { "Formula:" }
+        dd {
+            @if is_complete {
+                div.with-search {
+                    (pretty(viewer, formula)?)
+                    @if viewer.person.is_user() { a href=(address::search(&text)) { "Search" } }
+                }
+            } @else {
+                p.info { "It mentions things that you can't see." }
             }
-        } @else {
-            p.info { "Its formula mentions things that you can't see." }
-        }
-        @if open {
-            p.info { "Open: its results also belong to its tags." }
+            @if open {
+                p.info { "Open: its results also belong to its tags." }
+            }
         }
     })
 }

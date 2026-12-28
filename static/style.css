@@ -38,10 +38,9 @@ body {
   display: grid;
   /* the tree has a margin of 1rem on its left */
   --columns: calc(1rem + clamp(8rem, var(--tree-width, 19rem), 50vw)) minmax(0, 1fr);
-  /* leaves at least 16.5rem to the right column, after a gap of 1.5rem */
+  /* The page and the search field above it. This leaves 18rem to what is on the right of
+     the search field. */
   --page-size: min(max(20rem, var(--page-width, 60rem)), 100cqw - 18rem);
-  /* the page, then the right column, which takes the rest but isn't too wide */
-  --page-columns: var(--page-size) minmax(0, 24rem);
   grid-template-columns: var(--columns);
   grid-template-rows: auto 1fr;
   min-height: 100vh;
@@ -54,7 +53,7 @@ body > header { grid-column: 1 / -1 }
 
 main { grid-area: 2 / 2; position: relative; padding: 1.5em; container-type: inline-size }
 
-#page > :first-child, .object > :first-child > :first-child { margin-top: 0 }
+#page > :first-child { margin-top: 0 }
 
 /* Text */
 main { overflow-wrap: anywhere }
@@ -163,22 +162,25 @@ button.main {
 }
 
 /* The formula of a query in a box like a field, and a link to search for it */
-.query-formula {
+.with-search {
   display: flex;
   flex-wrap: wrap;
-  align-items: start;
   gap: 0 .75em;
-  margin: .75em 0;
-  line-height: 1.9; /* the bubbles of the formula don't touch each other */
+}
 
-  /* level with the first line in the box */
-  > :not(.formula) { padding: .25em 0; margin-top: 1px }
+/* level with the first line in the box, which has a border */
+.formula-label, .with-search > a {
+  align-self: start;
+  padding: .25em 0;
+  margin-top: 1px;
+  line-height: 1.9;
 }
 
 .formula {
   /* all the width that is left, or its own line if that's too narrow */
   flex: 1;
   min-width: min(20em, 100%);
+  line-height: 1.9; /* the bubbles don't touch each other */
   padding: .25em 1em;
   border: 1px solid var(--line);
   border-radius: var(--round);
@@ -210,7 +212,7 @@ button.main {
   }
 }
 
-/* The title of an object, with its icon in a box on the first line */
+/* The title of an object, with its icon in a box on the first line, then its name */
 .with-icon {
   display: flex;
   gap: .5em;
@@ -222,6 +224,8 @@ button.main {
     border-radius: 6px;
     background: color-mix(in srgb, currentColor 15%, transparent);
   }
+
+  .bubble { font-size: .875rem; font-weight: normal; vertical-align: .2em }
 }
 
 /* Header, with the same columns as the page: the logo is above the tree, and the search
@@ -399,59 +403,42 @@ body > header {
 
 #tree { grid-area: 2 / 1 }
 
-/* The main column. On its right, there is another one for the details of an object, or
-   for the end of a form. */
-#page + .resizer { display: none } /* without the right column */
-
-/* What an object is, and what contains it: under its tags, or in the right column */
-.details {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .25em 1.5em;
-  margin: .5em 0 1em;
-  font-size: .875em;
-
-  > div { display: flex; gap: 0 .5em }
-  > .containers { flex-basis: 100% } /* on its own line */
-  dt { flex: none; color: var(--muted) }
-  dd { margin: 0 }
-  .tagged { margin-bottom: .25em }
-}
+/* The page, as wide as the search field if there is enough room */
+#page + .resizer { display: none }
 
 @container (min-width: 54em) {
   #page { width: var(--page-size) }
   body > header #search { flex: none; width: var(--page-size) }
 
-  /* in the middle of the gap, down to the bottom */
+  /* a bit after the page, down to the bottom */
   #page + .resizer {
     display: block;
     position: absolute;
     inset: 0 auto 0 calc(2.25rem + var(--page-size) - 5px);
   }
+}
 
-  /* The title and tags, then the rest under them, and the details on the right of both */
-  .object {
-    display: grid;
-    grid-template-columns: var(--page-columns);
-    grid-template-rows: auto 1fr;
-    gap: 0 1.5rem;
-    width: 100cqw;
+/* What an object is in and, for a query, its formula: labels, then values */
+.properties {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: .6em .75em;
+  margin: 1em 0;
 
-    /* the margin of what follows is enough */
-    > :first-child > :last-child { margin-bottom: 0 }
-  }
+  &:empty { display: none }
+  dt { color: var(--muted) }
+  dd { margin: 0 }
+  .tags { margin: 0 }
+  details { margin-top: .5em }
+  details .tags { margin-top: .5em }
+  .info { margin: .5em 0 0 }
+}
 
-  .details {
-    grid-area: 1 / 2 / 3;
-    align-self: start;
-    margin: 0;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
-    gap: .5em 1em;
-
-    > div { display: contents }
-  }
+/* Labels above */
+@container (max-width: 34em) {
+  .properties { grid-template-columns: minmax(0, 1fr); gap: .25em }
+  .properties dd + dt { margin-top: .5em }
 }
 
 /* Behind the tree, down to the bottom of the page */
@@ -540,6 +527,7 @@ body:has(> #tree)::before {
   /* a comma, right after the bubble */
   .tagged:not(:last-of-type)::after { content: ","; margin-left: -.4em }
 
+  > span { color: var(--muted) } /* the label */
   .bubble { font-size: .875em }
 
   .remove {
@@ -625,16 +613,6 @@ summary { cursor: pointer; color: var(--muted) }
 
   .field { margin: 0 0 1.5em; padding: 0; border: 0; min-width: 0 }
 
-  /* the same columns as the page */
-  @container (min-width: 54em) {
-    .columns {
-      display: grid;
-      grid-template-columns: var(--page-columns);
-      gap: 0 1.5rem;
-      width: 100cqw;
-    }
-  }
-
   /* side by side if they fit, and otherwise each on its line */
   .row {
     display: flex;
@@ -643,8 +621,6 @@ summary { cursor: pointer; color: var(--muted) }
 
     > * { flex: 1 1 16em }
   }
-
-  .columns + .actions { margin-top: 0 }
 
   .field:not(fieldset) > label, legend {
     display: block;

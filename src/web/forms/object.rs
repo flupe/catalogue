@@ -101,28 +101,24 @@ impl<'a> ObjectForm<'a> {
             (message(self.problem.as_ref()))
             form.fields action=(action) method="post" {
                 (default_button())
-                div.columns {
-                    div {
-                        @match self.kind {
-                            Kind::Bookmark => (self.bookmark()),
-                            Kind::Tag => (self.tag()),
-                            Kind::Query => (self.query()),
-                        }
-                        (field("description", "Description", "In Markdown.", html! {
-                            // The first line break is ignored by browsers.
-                            textarea id="description" name="description" {
-                                "\n" (self.fields.description)
-                            }
-                        }))
+                @match self.kind {
+                    Kind::Bookmark => (self.bookmark()),
+                    Kind::Tag => (self.tag()),
+                    Kind::Query => (self.query()),
+                }
+                (field("description", "Description", "In Markdown.", html! {
+                    // The first line break is ignored by browsers.
+                    textarea id="description" name="description" {
+                        "\n" (self.fields.description)
                     }
-                    div {
-                        @if self.is_home() {
-                            input type="hidden" name="owner" value=(self.fields.owner);
-                        } @else {
-                            (owner(editor, self.fields))
-                        }
-                        (readers(self.fields))
+                }))
+                div.row {
+                    @if self.is_home() {
+                        input type="hidden" name="owner" value=(self.fields.owner);
+                    } @else {
+                        (owner(editor, self.fields))
                     }
+                    (readers(self.fields))
                 }
                 div.actions {
                     button.main name="do" value=(Button::Save) { (submit) }
