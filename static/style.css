@@ -40,6 +40,8 @@ body {
   --columns: calc(1rem + clamp(8rem, var(--tree-width, 19rem), 50vw)) minmax(0, 1fr);
   /* leaves at least 16.5rem to the right column, after a gap of 1.5rem */
   --page-size: min(max(20rem, var(--page-width, 60rem)), 100cqw - 18rem);
+  /* the page, then the right column, which takes the rest but isn't too wide */
+  --page-columns: var(--page-size) minmax(0, 24rem);
   grid-template-columns: var(--columns);
   grid-template-rows: auto 1fr;
   min-height: 100vh;
@@ -430,7 +432,7 @@ body > header {
   /* The title and tags, then the rest under them, and the details on the right of both */
   .object {
     display: grid;
-    grid-template-columns: var(--page-size) minmax(0, 1fr);
+    grid-template-columns: var(--page-columns);
     grid-template-rows: auto 1fr;
     gap: 0 1.5rem;
     width: 100cqw;
@@ -627,7 +629,7 @@ summary { cursor: pointer; color: var(--muted) }
   @container (min-width: 54em) {
     .columns {
       display: grid;
-      grid-template-columns: var(--page-size) minmax(0, 1fr);
+      grid-template-columns: var(--page-columns);
       gap: 0 1.5rem;
       width: 100cqw;
     }
