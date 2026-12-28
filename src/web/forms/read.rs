@@ -22,7 +22,7 @@ pub enum Problem {
 }
 
 impl Problem {
-    fn new(message: impl fmt::Display) -> Self {
+    pub fn new(message: impl fmt::Display) -> Self {
         Self::Other(html! { (message.to_string()) })
     }
 
@@ -151,7 +151,7 @@ impl Fields {
         }
     }
 
-    fn readers(&self) -> Read<Vec<Person>> {
+    pub fn readers(&self) -> Read<Vec<Person>> {
         let mut people = self.people.split_whitespace();
         match self.see {
             See::People => people

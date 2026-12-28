@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::{
     Router,
-    extract::{Form, Path, Query},
+    extract::{DefaultBodyLimit, Form, Multipart, Path, Query},
     response::Response,
     routing::{MethodRouter, get, post},
 };
@@ -13,15 +13,20 @@ use serde::Deserialize;
 use super::{
     Site, actions,
     files::{APP, STYLE, TREE, TREE_WIDTH},
-    forms::{Button, Fields, ObjectForm, Purpose},
+    forms::{self, Button, Fields, ImportForm, ObjectForm, Purpose},
     pages,
     place::Place,
     visitor::Visitor,
 };
 use crate::{
     error::Error,
+    import,
     model::{Id, Key, Kind},
 };
+
+/// How many bytes a file of bookmarks can have. The icons of the sites are in it, so it
+/// can be large.
+const MAX_IMPORT: usize = 100 << 20;
 
 pub fn routes() -> Router<Arc<Site>> {
     Router::new()
@@ -30,6 +35,16 @@ pub fn routes() -> Router<Arc<Site>> {
         .route("/add", adding(Kind::Bookmark))
         .route("/add/tag", adding(Kind::Tag))
         .route("/add/query", adding(Kind::Query))
+        .route(
+            "/import",
+            get(import_form)
+                .post(import_file)
+                .layer(DefaultBodyLimit::max(MAX_IMPORT)),
+        )
+        .route(
+            "/import/save",
+            post(save_import).layer(DefaultBodyLimit::max(MAX_IMPORT)),
+        )
         .route("/not-filed", get(not_filed))
         .route("/trash", get(trash))
         .route("/o/{id}", get(object))
@@ -130,6 +145,44 @@ fn adding(kind: Kind) -> MethodRouter<Arc<Site>> {
         }
     };
     get(form).post(add)
+}
+
+async fn import_form(visitor: Visitor) -> Response {
+    visitor.show_to_user(|_| Ok(forms::import_file(None))).await
+}
+
+/// Shows what is in the file, without saving anything.
+async fn import_file(visitor: Visitor, mut form: Multipart) -> Response {
+    // Don't receive large files from anyone.
+    if !visitor.is_user() {
+        return import_form(visitor).await;
+    }
+    let file = match form.next_field().await {
+        Ok(Some(field)) => field.bytes().await,
+        Ok(None) => Ok(Default::default()),
+        Err(error) => Err(error),
+    };
+    visitor
+        .show_to_user(move |editor| {
+            let Ok(file) = file else {
+                let problem = "This file couldn't be received. It may be too large.";
+                return Ok(forms::import_file(Some(problem)));
+            };
+            let found = import::read(&String::from_utf8_lossy(&file));
+            if found.is_empty() {
+                let problem = "There is no bookmark in this file. It should be the HTML file that \
+                               a browser exports.";
+                return Ok(forms::import_file(Some(problem)));
+            }
+            ImportForm::new(&found).page(editor, None)
+        })
+        .await
+}
+
+async fn save_import(visitor: Visitor, Form(form): Form<ImportForm>) -> Response {
+    visitor
+        .change(move |editor| actions::import(editor, &form))
+        .await
 }
 
 async fn edit_form(visitor: Visitor, place: Place) -> Response {

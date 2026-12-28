@@ -74,6 +74,11 @@ impl FromRequestParts<Arc<Site>> for Visitor {
 }
 
 impl Visitor {
+    /// Are they logged in?
+    pub fn is_user(&self) -> bool {
+        self.header.person.is_user()
+    }
+
     /// Answers with a page, made from what this person can see.
     pub async fn show(
         &self,

@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 
 use super::{
     address,
-    forms::{self, Button, Failure, Fields, ObjectForm, Problem, Purpose, Tags},
+    forms::{self, Button, Failure, Fields, ImportForm, ObjectForm, Problem, Purpose, Tags},
     pages::{self, Page},
     place::Place,
 };
@@ -120,6 +120,18 @@ pub fn edit(editor: &Editor, place: &Place, fields: &Fields) -> Outcome {
         let form = ObjectForm::new(Purpose::edit(place, old), old.kind(), fields);
         form.with_problem(problem).page(editor)
     })
+}
+
+/// Goes to the tag that contains the bookmarks.
+pub fn import(editor: &Editor, form: &ImportForm) -> Outcome {
+    match form.save(editor) {
+        Ok(tag) => Ok(address::object(&tag.into())),
+        Err(Failure::Error(error)) => Err(Stop::Error(error)),
+        Err(Failure::Problem(problem)) => {
+            let page = form.page(editor, Some(&problem))?;
+            Err(Stop::Page(StatusCode::BAD_REQUEST, page))
+        }
+    }
 }
 
 pub fn delete(editor: &Editor, id: Id) -> Outcome {

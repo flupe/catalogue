@@ -318,6 +318,21 @@ on any page opens the form in a new tab, filled with its address and title. It's
 a bookmarklet: a bookmark with a small script instead of an address. A few sites
 prevent it from opening a tab.
 
+## Importing bookmarks
+
+The page "Add a bookmark" has a link to import those of a browser, from the HTML
+file that all browsers can export. It first shows what the file contains, then:
+
+- Everything goes in a tag, `imported` by default. Only you can see it, unless
+  you decide otherwise.
+- Folders become tags, inside each other as they were. A tag that you already
+  have with the same name is used, and stays where it is. If two folders have
+  the same name, the second is named after the folder that contains it, like
+  `work-news`.
+- Bookmarks keep their date, and their tags if the file has them.
+- An address that you can already see isn't added again: it's only tagged. So
+  importing a newer file only adds what is new.
+
 ## Deployment
 
 On NixOS, with flakes:
@@ -535,6 +550,7 @@ From the core to the pages:
   read what
 - `src/engine/`: finds the results of queries, by translating them to SQL
 - `src/viewer/`: what someone can see. Pages read everything through it.
+- `src/import/`: adds the bookmarks exported by a browser
 - `src/editor.rs`: what someone can change. All changes go through it.
 - `src/web/`: the site
   - `routes.rs`: what answers each address
@@ -552,8 +568,8 @@ From the core to the pages:
 
 Commands:
 
-- `cargo test`: run the tests. They only cover formulas, queries, and who can
-  change what, on purpose.
+- `cargo test`: run the tests. They only cover formulas, queries, imports,
+  and who can change what, on purpose.
 - `cargo clippy --all-targets`: check the code
 - `cargo fmt`: format it
 - `nix develop`: a shell with all these tools

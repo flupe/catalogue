@@ -94,7 +94,8 @@ impl<'a> ObjectForm<'a> {
             @if matches!(self.purpose, Purpose::New) && self.kind == Kind::Bookmark {
                 p.info {
                     "Or create a " a href="/add/tag" { "tag" }
-                    " or a " a href="/add/query" { "query" } "."
+                    " or a " a href="/add/query" { "query" }
+                    ", or " a href="/import" { "import" } " the bookmarks of your browser."
                 }
             }
             @if let Some(site_url) = &self.bookmarklet_to { (bookmarklet(site_url)) }
@@ -239,7 +240,7 @@ fn owner(editor: &Editor, fields: &Fields) -> Html {
     field("owner", "Owner", "Who can change or delete it.", select)
 }
 
-fn readers(fields: &Fields) -> Html {
+pub fn readers(fields: &Fields) -> Html {
     let options = [
         (See::Owner, "Only its owner"),
         (See::Signed, "Everyone signed in"),

@@ -2,6 +2,7 @@
 //! `actions.rs`.
 
 mod fields;
+mod import;
 mod inputs;
 mod object;
 mod read;
@@ -15,6 +16,7 @@ use super::{
 };
 use crate::{error::Result, store::Entry, viewer::Viewer};
 pub use fields::{Button, Fields, See};
+pub use import::{ImportForm, import_file};
 use inputs::{completed, default_button, message, tags};
 pub use object::{ObjectForm, Purpose};
 pub use read::{Failure, Problem, Tags};
