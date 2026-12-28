@@ -298,6 +298,7 @@ fn query(viewer: &Viewer, formula: &Formula, open: bool) -> Result<Html> {
     Ok(html! {
         @if is_complete {
             div.query-formula {
+                span { "Formula:" }
                 (pretty(viewer, formula)?)
                 @if viewer.person.is_user() { a href=(address::search(&text)) { "Search" } }
             }

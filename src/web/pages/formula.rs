@@ -22,7 +22,7 @@ pub fn formula(viewer: &Viewer, formula: &Formula) -> Result<Html> {
         mentions.extend(viewer.get(id)?.map(|entry| (id, entry)));
     }
     let writer = Writer { viewer, mentions };
-    Ok(html! { div.formula { (writer.write(formula)?) } })
+    Ok(html! { div.formula { (writer.write(formula, "")?) } })
 }
 
 struct Writer<'a> {
@@ -32,40 +32,47 @@ struct Writer<'a> {
 }
 
 impl Writer<'_> {
-    fn write(&self, formula: &Formula) -> Result<Html> {
+    /// `end` is the parentheses to close after the formula. They stay with its last
+    /// condition, so that they are never alone on a line.
+    fn write(&self, formula: &Formula, end: &str) -> Result<Html> {
         let operator = match formula {
-            Expr::Is(condition) => return self.condition(condition),
+            Expr::Is(condition) => return self.condition(condition, end),
             Expr::Not(a) => {
-                return Ok(html! { span.operator { "not" } " " (self.inside(formula, a)?) });
+                return Ok(html! { span.operator { "not" } " " (self.inside(formula, a, end)?) });
             }
             Expr::And(..) => "and",
             Expr::Or(..) => "or",
         };
+        let operands = operands(formula);
+        let last = operands.len() - 1;
         Ok(html! {
-            @for (i, operand) in operands(formula).into_iter().enumerate() {
+            @for (i, operand) in operands.into_iter().enumerate() {
                 @if i > 0 { " " }
                 // The style breaks long lines between these.
                 span.part {
                     @if i > 0 { span.operator { (operator) } " " }
-                    (self.inside(formula, operand)?)
+                    (self.inside(formula, operand, if i == last { end } else { "" })?)
                 }
             }
         })
     }
 
     /// Writes a part of `parent`, with parentheses if it needs them.
-    fn inside(&self, parent: &Formula, part: &Formula) -> Result<Html> {
-        let text = self.write(part)?;
+    fn inside(&self, parent: &Formula, part: &Formula, end: &str) -> Result<Html> {
         let needs_parentheses = match (parent, part) {
             (_, Expr::Is(_) | Expr::Not(_)) | (Expr::Or(..), Expr::And(..)) => false,
             (_, Expr::And(..) | Expr::Or(..)) => true,
         };
         Ok(html! {
-            @if needs_parentheses { "(" (text) ")" } @else { (text) }
+            @if needs_parentheses {
+                "(" (self.write(part, &format!("){end}"))?)
+            } @else {
+                (self.write(part, end)?)
+            }
         })
     }
 
-    fn condition(&self, condition: &Condition) -> Result<Html> {
+    fn condition(&self, condition: &Condition, end: &str) -> Result<Html> {
         Ok(html! {
             span.condition {
                 span.field { (condition.field()) ":" }
@@ -77,6 +84,7 @@ impl Writer<'_> {
                     Condition::CreatedBy(user) => (self.person(&Person::User(user.clone()))?),
                     Condition::OwnedBy(person) | Condition::ReadableBy(person) => (self.person(person)?),
                 }
+                (end)
             }
         })
     }
