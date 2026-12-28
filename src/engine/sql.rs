@@ -104,7 +104,8 @@ impl<'a> Sql<'a> {
         let readable = self.readable(&query.identities);
         let formula = self.formula(query, &query.formula, source)?;
         Ok(format!(
-            "SELECT id FROM object WHERE {readable} AND {formula}"
+            "SELECT id FROM object WHERE {readable} AND {formula}{}",
+            self.among("object.id")
         ))
     }
 
@@ -160,12 +161,19 @@ impl<'a> Sql<'a> {
         Ok(format!("object.{column} {}", self.param(value)))
     }
 
+    /// What to add to a condition, to only consider the objects of [`Search::among`].
+    fn among(&self, id: &str) -> String {
+        let among = self.search.among.as_ref();
+        among.map_or(String::new(), |ids| format!(" AND {id} IN ({ids})"))
+    }
+
     /// Selects what a tag or query directly contains.
     fn children(&self, id: Id, source: Source) -> String {
         if self.search.queries.contains(id) {
             source.results(id)
         } else {
-            format!("SELECT target FROM tagging WHERE tag = {id}")
+            let among = self.among("target");
+            format!("SELECT target FROM tagging WHERE tag = {id}{among}")
         }
     }
 
@@ -186,7 +194,8 @@ impl<'a> Sql<'a> {
             children,
             format!(
                 "SELECT tagging.target FROM {name} CROSS JOIN object USING (id) \
-                 CROSS JOIN tagging ON tagging.tag = object.id WHERE {readable}"
+                 CROSS JOIN tagging ON tagging.tag = object.id WHERE {readable}{}",
+                self.among("tagging.target")
             ),
         ];
         let met = query.met_under(start);

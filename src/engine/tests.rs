@@ -310,3 +310,84 @@ fn loops_are_only_suspected_where_they_can_be() {
     w.put("tags", "movies");
     assert!(may_loop("under:movies"));
 }
+
+/// A generator of numbers, always the same ones: xorshift.
+struct Random(u64);
+
+impl Random {
+    fn below(&mut self, max: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % max as u64) as usize
+    }
+
+    fn pick<'a>(&mut self, from: &[&'a str]) -> &'a str {
+        from[self.below(from.len())]
+    }
+
+    fn formula(&mut self, depth: usize) -> String {
+        match self.below(if depth == 0 { 6 } else { 10 }) {
+            0..3 => format!("under:{}", self.pick(&CONTAINERS)),
+            3..5 => format!("child:{}", self.pick(&CONTAINERS)),
+            5 => self
+                .pick(&["kind:bookmark", "kind:tag", "url:alien.org"])
+                .into(),
+            6..8 => format!("not ({})", self.formula(depth - 1)),
+            n => {
+                let operator = if n == 8 { "and" } else { "or" };
+                let (a, b) = (self.formula(depth - 1), self.formula(depth - 1));
+                format!("({a}) {operator} ({b})")
+            }
+        }
+    }
+}
+
+const PEOPLE: [&str; 3] = ["public", "~lucas", "~peio"];
+const QUERIES: [&str; 4] = ["q1", "q2", "q3", "q4"];
+const CONTAINERS: [&str; 7] = ["movies", "t1", "t2", "q1", "q2", "q3", "q4"];
+
+/// Only looking at an object and what is above it gives the same as looking at
+/// everything, even with loops, contradictions, and things that some can't see.
+#[test]
+fn search_among_is_exact() {
+    let mut undecided = 0;
+    for seed in 1..=60 {
+        let mut random = Random(0x9E37_79B9_7F4A_7C15_u64.wrapping_mul(seed));
+        let world = World::new();
+        for tag in ["t1", "t2"] {
+            world.tag(random.pick(&PEOPLE), tag, &[]);
+        }
+        for query in QUERIES {
+            world.query(random.pick(&PEOPLE), query, "kind:tag");
+        }
+        for query in QUERIES {
+            world.set(query, &random.formula(2));
+            if random.below(3) > 0 {
+                world.run("UPDATE object SET open = 1 WHERE title = ?", query);
+            }
+        }
+        for _ in 0..10 {
+            let target = random.pick(&[&CONTAINERS[..], &["alien", "brazil"]].concat());
+            world.put(target, random.pick(&["movies", "t1", "t2"]));
+        }
+
+        let db = world.0.unchecked_transaction().unwrap();
+        let (today, person) = (date(2026, 1, 1), random.pick(&PEOPLE).parse().unwrap());
+        for title in CONTAINERS.iter().chain(&["alien", "brazil", "casablanca"]) {
+            let above = all_above(&db, world.id(title)).unwrap();
+            for query in QUERIES {
+                let formula = Formula::Is(Condition::Child(world.id(query)));
+                let fast = search_among(&db, today, &person, &formula, &above).unwrap();
+                let mut full = search(&db, today, &person, &formula).unwrap();
+                if let Some(answer) = &mut full {
+                    answer.results.retain(|id| above.contains(id));
+                    answer.undecided.retain(|id| above.contains(id));
+                    undecided += answer.undecided.len();
+                }
+                assert_eq!(fast, full, "{query} for {title}, with the seed {seed}");
+            }
+        }
+    }
+    assert!(undecided > 0, "contradictions must be tested too");
+}

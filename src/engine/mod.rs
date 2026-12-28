@@ -15,6 +15,8 @@ mod sql;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeSet;
+
 use jiff::civil::Date;
 use rusqlite::{Result, Transaction};
 
@@ -38,6 +40,8 @@ struct Search<'a> {
     /// For conditions like `after:30d`.
     today: Date,
     queries: &'a Queries,
+    /// If there are any, the only objects to consider, as a list in SQL.
+    among: Option<String>,
 }
 
 /// What satisfies a formula, among what `person` can read. Returns `None` if the
@@ -52,6 +56,47 @@ pub fn search(
     person: &Person,
     formula: &Formula,
 ) -> Result<Option<Answer>> {
+    run(db, today, person, formula, None)
+}
+
+/// The same as [`search`], but only finds the results that are in `among`. This is much
+/// faster if there are few.
+///
+/// It must also contain all that may be above them: [`all_above`] does this. Whether
+/// something is a result never depends on the rest of the catalogue, so the rest is
+/// ignored from the start, including for the other queries.
+pub fn search_among(
+    db: &Transaction,
+    today: Date,
+    person: &Person,
+    formula: &Formula,
+    among: &BTreeSet<Id>,
+) -> Result<Option<Answer>> {
+    let among: Vec<_> = among.iter().map(Id::to_string).collect();
+    run(db, today, person, formula, Some(among.join(", ")))
+}
+
+/// An object, and all the tags and open queries that may contain it, at any depth. There
+/// can be too many, but none is missing.
+pub fn all_above(db: &Transaction, id: Id) -> Result<BTreeSet<Id>> {
+    // Any open query could contain anything.
+    db.prepare_cached(
+        "WITH RECURSIVE above(id) AS (
+           SELECT ? UNION SELECT id FROM object WHERE open AND trashed IS NULL
+           UNION SELECT tag FROM above CROSS JOIN tagging ON target = above.id
+         ) SELECT id FROM above",
+    )?
+    .query_map([id], |row| row.get(0))?
+    .collect()
+}
+
+fn run(
+    db: &Transaction,
+    today: Date,
+    person: &Person,
+    formula: &Formula,
+    among: Option<String>,
+) -> Result<Option<Answer>> {
     let Some(queries) = Queries::load(db, person, formula)? else {
         return Ok(None);
     };
@@ -59,6 +104,7 @@ pub fn search(
         db,
         today,
         queries: &queries,
+        among,
     };
     search.run().map(Some)
 }

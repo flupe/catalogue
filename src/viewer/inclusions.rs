@@ -3,8 +3,8 @@
 //! This follows the rules of docs/semantics.md in the other direction. `under:` goes
 //! down from a tag, and this goes up from an object.
 //!
-//! This runs every query in full. docs/inclusions.md describes a faster way, in case
-//! it becomes too slow.
+//! This runs every query, but only on the object and on what may be above it, because
+//! nothing else matters: see [`engine::search_among`].
 
 use std::collections::{HashSet, VecDeque};
 
@@ -12,6 +12,7 @@ use rusqlite::Result;
 
 use super::Viewer;
 use crate::{
+    engine,
     formula::{Condition, Formula},
     model::{Content, Id},
     store::Entry,
@@ -34,13 +35,15 @@ pub struct Inherited {
 }
 
 impl Viewer<'_> {
-    /// Runs every query that this person can see.
+    /// What contains an object, as far as this person can see.
     pub fn inclusions(&self, id: Id) -> Result<Inclusions> {
+        let above = engine::all_above(self.db, id)?;
         let mut queries = vec![];
         for query in self.select("kind = 'query' ORDER BY title COLLATE NOCASE, id", &[])? {
             let results = Formula::Is(Condition::Child(query.id));
             // There are none if it's malformed.
-            let answer = self.search(&results)?.unwrap_or_default();
+            let answer = engine::search_among(self.db, self.today, &self.person, &results, &above)?
+                .unwrap_or_default();
             queries.push((query, HashSet::<Id>::from_iter(answer.results)));
         }
 
