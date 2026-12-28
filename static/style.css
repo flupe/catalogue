@@ -21,7 +21,7 @@
   --users:     light-dark(#0b6b7a, #72cbd8);
   --public:    light-dark(#2b742f, #8fd08f);
 
-  --side-border: 4px solid var(--side-line);
+  --side-border: 1px solid var(--side-line);
   --round: 15px; /* the corners of fields and boxes */
 }
 
@@ -343,7 +343,7 @@ body > header {
   #page + .resizer {
     display: block;
     position: absolute;
-    inset: 0 auto 0 calc(2.25rem + var(--page-size) - 6px);
+    inset: 0 auto 0 calc(2.25rem + var(--page-size) - 5px);
   }
 
   .details {
@@ -372,9 +372,9 @@ body:has(> #tree)::before {
 /* What changes the width of a column: columns.js adds them. The one of the tree is on its
    border, and the one of the page is only visible under the mouse. */
 .resizer {
-  width: 12px; /* easier to catch than the line */
+  width: 11px; /* easier to catch than the line, which is one pixel in the middle */
   border: solid transparent;
-  border-width: 0 4px;
+  border-width: 0 5px;
   background-clip: padding-box;
   cursor: col-resize;
   touch-action: none;
@@ -386,7 +386,7 @@ body:has(> #tree)::before {
   grid-area: 2 / 1;
   justify-self: end;
   z-index: 1;
-  margin-right: -4px;
+  margin-right: -5px;
 }
 
 /* Medium screens: no room for both */
