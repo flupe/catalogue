@@ -454,9 +454,8 @@ mod grammar {
                 cut_err(disjunction),
                 cut_err(symbol(')')).context(expected("a closing parenthesis")),
             ),
-            word.map(Expr::Is),
+            word.map(Expr::Is).context(expected("a condition")),
         ))
-        .context(expected("a condition"))
         .parse_next(input)
     }
 
@@ -543,6 +542,7 @@ mod tests {
         for (text, position, message) in [
             ("", 0, "expected a condition"),
             ("kind:tag and", 12, "expected a condition"),
+            ("(kind:tag or", 12, "expected a condition"),
             ("or kind:tag", 0, "expected a condition"),
             ("(kind:tag", 9, "a closing parenthesis"),
             ("kind:tag)", 8, "expected"),
@@ -558,6 +558,8 @@ mod tests {
             let error = parse(text).unwrap_err();
             assert_eq!(error.position, position, "{text}: {error}");
             assert!(error.message.contains(message), "{text}: {error}");
+            // Not repeated by each parenthesis.
+            assert!(error.message.matches("a condition").count() <= 1, "{error}");
         }
     }
 

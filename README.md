@@ -280,25 +280,37 @@ The form for adding a bookmark must show clearly who will be able to read it.
 
 ## Development
 
-The pages will be made by the server. The only JavaScript is for suggestions
-while typing, and everything works without it. Nothing is cached: queries are
-run by SQLite at each request.
+The pages are made by the server. The only JavaScript will be for suggestions
+while typing, and everything will work without it. Nothing is cached: queries
+are run by SQLite at each request.
+
+For now, the site is read-only, and there is no login. To try it with a made-up
+catalogue, seen by everyone or by Lucas:
+
+    cargo run
+    cargo run -- --viewer u:lucas
+
+The other options are described by `cargo run -- --help`.
 
 - `src/model.rs`: objects, persons and names
 - `src/formula.rs`: the query language
 - `migrations/`: the tables of the database
 - `src/store.rs`: opens the database, and says who can read what
 - `src/engine/`: finds the results of queries, by translating them to SQL
-- `static/`: the style and the JavaScript
+- `src/viewer.rs`: what someone can see. Pages read everything through it.
+- `src/web/`: the addresses of the site, and the HTML of its pages
+- `src/main.rs`: the options, and starting the server
+- `src/sample.sql`: the made-up catalogue
+- `static/`: the style and the JavaScript (not used yet)
 
 Commands:
 
-- `cargo test`: run the tests. They only cover the files above, on purpose.
+- `cargo test`: run the tests. They only cover formulas and queries,
+  on purpose.
 - `cargo clippy --all-targets`: check the code
 - `cargo fmt`: format it
 
-Libraries still to come: `axum` (web server), `maud` (HTML), `axum-login`
-(sessions), `openidconnect` (login), `clap` (options).
+Libraries still to come: `axum-login` (sessions) and `openidconnect` (login).
 
 ## Open questions
 

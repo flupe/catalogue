@@ -2,14 +2,14 @@
 //!
 //! The tables are described in `migrations/`.
 
-use std::path::Path;
+use std::{path::Path, str::FromStr};
 
 use jiff::civil::Date;
 use rusqlite::{
-    Connection, OptionalExtension, Result, ToSql, Transaction,
+    Connection, Error, OptionalExtension, Params, Result, Row, ToSql, Transaction,
     functions::FunctionFlags,
     params, params_from_iter,
-    types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef},
+    types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, Type, ValueRef},
 };
 use rusqlite_migration::{M, Migrations};
 use url::Url;
@@ -118,6 +118,66 @@ pub fn find(db: &Connection, viewer: &Person, name: &Name) -> Result<Option<Id>>
             None => owned_by(&Person::Public),
         },
     }
+}
+
+/// An object, as it is in the database.
+#[derive(Clone, Debug)]
+pub struct Entry {
+    pub id: Id,
+    pub object: Object,
+    pub description: String,
+}
+
+/// The objects that satisfy a condition in SQL, which an order can follow. This
+/// doesn't check any permission: see [`readable`].
+pub fn select(db: &Connection, condition: &str, params: impl Params) -> Result<Vec<Entry>> {
+    db.prepare_cached(&format!("SELECT * FROM object WHERE {condition}"))?
+        .query_map(params, |row| read_entry(db, row))?
+        .collect()
+}
+
+fn read_entry(db: &Connection, row: &Row) -> Result<Entry> {
+    let id = row.get("id")?;
+    let content = match row.get_ref("kind")?.as_str()? {
+        "bookmark" => Content::Bookmark {
+            url: parse(row, "url")?,
+        },
+        "tag" => Content::Tag {
+            key: parse(row, "key")?,
+        },
+        _ => Content::Query {
+            key: parse(row, "key")?,
+            formula: row.get("formula")?,
+            open: row.get("open")?,
+        },
+    };
+    let readers = db
+        .prepare_cached("SELECT person FROM reader WHERE object = ?")?
+        .query_map([id], |row| row.get(0))?
+        .collect::<Result<_>>()?;
+    Ok(Entry {
+        id,
+        object: Object {
+            title: row.get("title")?,
+            owner: row.get("owner")?,
+            readers,
+            creator: row.get("creator")?,
+            created: parse(row, "created")?,
+            content,
+        },
+        description: row.get("description")?,
+    })
+}
+
+/// Reads a column that contains the text of a `T`.
+fn parse<T>(row: &Row, column: &str) -> Result<T>
+where
+    T: FromStr<Err: std::error::Error + Send + Sync + 'static>,
+{
+    let index = row.as_ref().column_index(column)?;
+    let text = row.get_ref(index)?.as_str()?;
+    text.parse()
+        .map_err(|error| Error::FromSqlConversionFailure(index, Type::Text, Box::new(error)))
 }
 
 /// Adds an object. This doesn't check any permission.

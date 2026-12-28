@@ -199,4 +199,9 @@ impl Object {
             Content::Tag { key } | Content::Query { key, .. } => Some(key),
         }
     }
+
+    /// How to mention it in a formula, like `u:lucas/movies`. `None` for bookmarks.
+    pub fn full_name(&self) -> Option<String> {
+        self.key().map(|key| format!("{}/{key}", self.owner))
+    }
 }
