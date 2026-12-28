@@ -156,12 +156,18 @@ button.main {
   stroke-linejoin: round;
 }
 
-/* The title of an object, with its icon on the first line */
+/* The title of an object, with its icon in a box on the first line */
 .with-icon {
   display: flex;
-  gap: .4em;
+  gap: .5em;
 
-  .icon { height: 1.3em; fill: color-mix(in srgb, currentColor 18%, transparent) }
+  .icon {
+    width: 1.3em; /* the height of the line */
+    height: 1.3em;
+    padding: .2em;
+    border-radius: 6px;
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
   .bookmark { color: var(--bookmark) }
   .tag      { color: var(--tag) }
   .query    { color: var(--query) }
