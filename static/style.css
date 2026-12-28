@@ -40,9 +40,6 @@ body {
 
 body > header, header + main { grid-column: 1 / -1 }
 
-/* Without a tree */
-header + main { width: 100%; max-width: 50em; justify-self: center }
-
 main > :first-child { margin-top: 0 }
 
 /* Text */
@@ -420,9 +417,27 @@ summary { cursor: pointer; color: var(--muted) }
 /* Links to the other pages of results */
 .pages { display: flex; gap: 1.5em; margin: 1.5em 0 }
 
-/* Forms with one field per line */
+/* Forms: what the object is, then who it's for beside it if there is room */
 .fields {
-  .field { margin: 1.5em 0; padding: 0; border: 0; min-width: 0 }
+  margin-top: 1.5em;
+
+  .field { margin: 0 0 1.5em; padding: 0; border: 0; min-width: 0 }
+
+  @media (min-width: 50.01em) {
+    .columns { display: grid; grid-template-columns: minmax(0, 1fr) 22em; gap: 0 2.5em }
+  }
+
+  /* side by side if they fit, and otherwise each on its line */
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5em;
+
+    > * { flex: 1 1 16em }
+    > .error { margin-top: 0 }
+  }
+
+  .columns + .actions { margin-top: 0 }
 
   .field:not(fieldset) > label, legend {
     display: block;
@@ -435,7 +450,7 @@ summary { cursor: pointer; color: var(--muted) }
 
   input:not([type=radio], [type=checkbox]), textarea, select { width: 100% }
 
-  textarea { display: block; min-height: 7em; resize: vertical }
+  textarea { display: block; min-height: 12em; resize: vertical }
 
   fieldset .complete { margin-top: .5em }
 }
