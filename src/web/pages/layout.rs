@@ -103,7 +103,7 @@ impl Page {
                         }
                         script src=(TREE.address()) {}
                     }
-                    main { (self.contents) }
+                    main { div #page { (self.contents) } }
                 }
             }
         }

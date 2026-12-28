@@ -44,7 +44,7 @@ body > header, header + main { grid-column: 1 / -1 }
 
 main { max-width: 1240px; padding: 1.5em }
 
-main > :first-child { margin-top: 0 }
+#page > :first-child { margin-top: 0 }
 
 /* Text */
 main { overflow-wrap: anywhere }
@@ -299,7 +299,40 @@ body > header {
 }
 
 #tree { grid-area: 2 / 1 }
-#tree ~ main { grid-area: 2 / 2 }
+#tree ~ main { grid-area: 2 / 2; max-width: none; container-type: inline-size }
+
+/* The main column. On its right, there is another one for the details of an object,
+   empty on the other pages. */
+#tree ~ main #page { position: relative; max-width: 60em }
+
+/* What an object is: on one line under its title, or in the right column */
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25em 1.5em;
+  margin: .5em 0 1em;
+  font-size: .875em;
+
+  div { display: flex; flex-wrap: wrap; gap: 0 .5em }
+  dt { color: var(--muted) }
+  dd { margin: 0 }
+}
+
+@container (min-width: 54em) {
+  #page { margin-right: 17em }
+
+  .details {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 2.5rem);
+    width: 14.5rem;
+    margin: 0;
+    flex-direction: column;
+    gap: 1em;
+
+    div { flex-direction: column }
+  }
+}
 
 /* Behind the tree, down to the bottom of the page */
 body:has(> #tree)::before {

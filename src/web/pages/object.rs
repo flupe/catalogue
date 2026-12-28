@@ -15,7 +15,7 @@ use crate::{
     editor::is_web,
     error::Result,
     formula::{Condition, Formula},
-    model::{Content, Id, Kind, Object},
+    model::{Content, Id, Kind, Object, Person},
     store::Entry,
     viewer::{Displayed, Inclusions, Inherited, Viewer},
     web::{
@@ -57,7 +57,7 @@ pub fn object(
             }
         }
         h1 { (object.title) }
-        (origin(object))
+        (details(viewer, object))
         (inclusions(viewer, place, &trail)?)
         (description(object))
         @match &object.content {
@@ -83,7 +83,42 @@ pub fn object(
     Ok(Page::new(&object.title, contents).at(folders))
 }
 
-/// What an object is, and where it comes from.
+/// What an object is, and where it comes from. This is in the right column, if there
+/// is room.
+fn details(viewer: &Viewer, object: &Object) -> Html {
+    html! {
+        dl.details {
+            div { dt { "Kind" } dd { (object.kind()) } }
+            @if object.key().is_some() {
+                div { dt { "Name" } dd { span.bubble { (full_name(object)) } } }
+            }
+            div { dt { "Owner" } dd { (object.owner) } }
+            div { dt { "Added by" } dd { "~" (object.creator) } }
+            div { dt { "Added on" } dd { (object.created) } }
+            // As in the form, which only they can open.
+            @if viewer.can_change(object) {
+                div { dt { "Visible to" } dd { (readers(object)) } }
+            }
+        }
+    }
+}
+
+/// Everyone who can read an object, in words.
+fn readers(object: &Object) -> String {
+    let includes = |person| object.owner == person || object.readers.contains(&person);
+    if includes(Person::Public) {
+        "everyone".to_owned()
+    } else if includes(Person::SignedUsers) {
+        "everyone signed in".to_owned()
+    } else if object.readers.is_empty() {
+        "only its owner".to_owned()
+    } else {
+        let readers: Vec<_> = object.readers.iter().map(Person::to_string).collect();
+        format!("its owner, {}", readers.join(", "))
+    }
+}
+
+/// The same in one sentence, for the other versions of a bookmark.
 fn origin(object: &Object) -> Html {
     html! {
         p.info {
