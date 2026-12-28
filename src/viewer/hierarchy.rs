@@ -1,7 +1,7 @@
 //! The hierarchy of tags and queries, as folders to browse. It only follows the
 //! taggings: what is inside a query is known by running it.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::HashMap;
 
 use rusqlite::{Result, params_from_iter};
 
@@ -46,10 +46,6 @@ impl Hierarchy {
         Ok(hierarchy)
     }
 
-    pub fn is_home(&self, id: Id) -> bool {
-        self.homes.iter().any(|home| home.id == id)
-    }
-
     /// The tags and queries directly inside a tag.
     pub fn inside_tag(&self, id: Id) -> &[Id] {
         self.inside.get(&id).map_or(&[], Vec::as_slice)
@@ -62,25 +58,6 @@ impl Hierarchy {
         let mut ids = viewer.search(&results)?.unwrap_or_default().results;
         sort(&self.folders, &mut ids);
         Ok(ids)
-    }
-
-    /// The shortest way from a home to this tag or query, both included. It's empty if
-    /// there is none.
-    pub fn path_to(&self, id: Id) -> Vec<Id> {
-        let mut found: HashSet<Id> = self.homes.iter().map(|home| home.id).collect();
-        let mut paths: VecDeque<_> = self.homes.iter().map(|home| vec![home.id]).collect();
-        while let Some(path) = paths.pop_front() {
-            let last = path[path.len() - 1];
-            if last == id {
-                return path;
-            }
-            for &next in self.inside_tag(last) {
-                if found.insert(next) {
-                    paths.push_back([&path[..], &[next]].concat());
-                }
-            }
-        }
-        vec![]
     }
 }
 

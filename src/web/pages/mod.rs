@@ -145,6 +145,14 @@ fn owner_color(owner: &Person) -> &'static str {
     }
 }
 
+/// The same, for a tag or query inside `parent`, but only if it isn't obvious: at the
+/// start of a path, or when the owner changes.
+fn new_owner(object: &Object, parent: Option<&Object>) -> Option<&'static str> {
+    // Bookmarks have no name, so no color either.
+    let is_new = object.key().is_some() && parent.is_none_or(|it| it.owner != object.owner);
+    is_new.then(|| owner_color(&object.owner))
+}
+
 /// Like `public/movies`, with the color of the owner. Nothing for bookmarks.
 fn full_name(object: &Object) -> Html {
     html! {

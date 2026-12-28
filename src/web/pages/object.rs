@@ -1,11 +1,13 @@
 //! The page of a bookmark, tag or query.
 
+use std::iter;
+
 use maud::{Html, html};
 
 use super::{
     Page, full_name, link, list,
     markdown::markdown,
-    owner_color,
+    new_owner,
     results::{broken, one_page, undecided},
     section,
 };
@@ -15,7 +17,7 @@ use crate::{
     formula::{Condition, Formula},
     model::{Content, Id, Kind, Object},
     store::Entry,
-    viewer::{Displayed, Hierarchy, Inclusions, Inherited, Viewer},
+    viewer::{Displayed, Inclusions, Inherited, Viewer},
     web::{
         address, forms,
         place::{Place, Trail},
@@ -33,7 +35,7 @@ pub fn object(
 ) -> Result<Page> {
     let object = &entry.object;
     let mut steps = vec![];
-    for id in from_home(viewer, entry, &place.via)?.ids() {
+    for id in place.via.ids() {
         // Addresses can be shared with someone who can't see all the steps.
         steps.extend(viewer.get(*id)?);
     }
@@ -85,31 +87,19 @@ pub fn object(
     Ok(Page::new(&object.title, contents).at(folders))
 }
 
-/// Completes the path if it doesn't start from a home, like after a search. A bookmark
-/// can be in many tags, so without any path, we don't choose one.
-fn from_home(viewer: &Viewer, entry: &Entry, via: &Trail) -> Result<Trail> {
-    let first = match via.ids().first() {
-        Some(first) => *first,
-        None if entry.object.kind() == Kind::Bookmark => return Ok(via.clone()),
-        None => entry.id,
-    };
-    let start = Hierarchy::load(viewer)?.path_to(first);
-    let path = start.into_iter().chain(via.ids().iter().copied());
-    Ok(path.collect::<Trail>().down_to(entry.id))
-}
-
 /// The path that was followed, if there is one.
 fn breadcrumb(steps: &[Entry], trail: &Trail, current: &Object) -> Html {
-    // Bookmarks have no name, so no color either.
-    let color = |object: &Object| object.key().map(|_| owner_color(&object.owner));
+    let objects = || steps.iter().map(|step| &step.object).chain([current]);
+    let parents = iter::once(None).chain(objects().map(Some));
+    let mut colors = (objects().zip(parents)).map(|(object, parent)| new_owner(object, parent));
     html! {
         @if !steps.is_empty() {
             nav.trail aria-label="Path" {
                 ol {
-                    @for step in steps {
-                        li class=[color(&step.object)] { (link(step, trail.back_to(step.id))) }
+                    @for (step, color) in steps.iter().zip(&mut colors) {
+                        li class=[color] { (link(step, trail.back_to(step.id))) }
                     }
-                    li class=[color(current)] aria-current="page" { (current.title) }
+                    li class=[colors.next().flatten()] aria-current="page" { (current.title) }
                 }
             }
         }
@@ -249,11 +239,8 @@ fn inside(
         @if named.results.is_empty() && all_count == 0 && unsure.is_empty() {
             p.info { "Nothing here." }
         }
-        // Hidden when they are in the tree, beside the page.
-        div.folders {
-            (section("Tags", trail, &tags))
-            (section("Queries", trail, &queries))
-        }
+        (section("Tags", trail, &tags))
+        (section("Queries", trail, &queries))
         @if all_count > 0 {
             div.heading {
                 h2 { "Bookmarks" }

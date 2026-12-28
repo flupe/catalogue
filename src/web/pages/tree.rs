@@ -5,14 +5,17 @@
 
 use maud::{Html, html};
 
-use super::{home_title, link, owner_color};
+use super::{home_title, new_owner};
 use crate::{
     error::Result,
     formula::{Condition, Formula},
-    model::{Id, Kind},
+    model::{Id, Kind, Object},
     store::Entry,
     viewer::{Hierarchy, Viewer},
-    web::place::Trail,
+    web::{
+        address,
+        place::{Place, Trail},
+    },
 };
 
 /// Something with several parents is there several times, with all that it contains.
@@ -76,7 +79,7 @@ pub fn tree(viewer: &Viewer, here: &Trail) -> Result<Html> {
     Ok(html! {
         @if homes > 0 {
             ul {
-                @for home in &nodes[..homes] { (item(viewer, home, home, &nodes, here)) }
+                @for home in &nodes[..homes] { (item(viewer, home, None, &nodes, here)) }
             }
         }
     })
@@ -88,21 +91,27 @@ fn has_something(viewer: &Viewer, home: Id) -> Result<bool> {
 }
 
 /// A node and all that it contains.
-fn item(viewer: &Viewer, node: &Node, home: &Node, nodes: &[Node], here: &Trail) -> Html {
+fn item(
+    viewer: &Viewer,
+    node: &Node,
+    parent: Option<&Object>,
+    nodes: &[Node],
+    here: &Trail,
+) -> Html {
     let object = &node.entry.object;
-    let is_home = node.path.len() == 1;
-    // The home already tells who owns what is inside, except for these.
-    let color =
-        (is_home || object.owner != home.entry.object.owner).then(|| owner_color(&object.owner));
+    let is_home = parent.is_none();
+    let is_query = object.kind() == Kind::Query;
+    let place = Place {
+        id: node.entry.id,
+        via: node.path[..node.path.len() - 1].iter().copied().collect(),
+    };
     let title = html! {
-        span class=[color] title=[(object.kind() == Kind::Query).then_some("Query")]
+        span class=[new_owner(object, parent)] title=[is_query.then_some("Query")]
             aria-current=[(here.ids() == node.path).then_some("location")] {
-            @if is_home {
-                a href=(super::address::object(&node.entry.id.into())) {
-                    (home_title(viewer, node.entry))
-                }
-            } @else {
-                (link(node.entry, node.path[..node.path.len() - 1].iter().copied().collect()))
+            a href=(address::object(&place)) {
+                @if is_home { (home_title(viewer, node.entry)) } @else { (object.title) }
+                // The space keeps it on the same line as the last word.
+                @if is_query { "\u{a0}" (wand()) }
             }
         }
     };
@@ -117,11 +126,20 @@ fn item(viewer: &Viewer, node: &Node, home: &Node, nodes: &[Node], here: &Trail)
                     summary { (title) }
                     ul {
                         @for &position in &node.inside {
-                            (item(viewer, &nodes[position], home, nodes, here))
+                            (item(viewer, &nodes[position], Some(object), nodes, here))
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/// A magic wand, for queries.
+fn wand() -> Html {
+    html! {
+        svg.wand viewBox="0 0 16 16" aria-hidden="true" {
+            path d="M2 14 9.5 6.5M12 1.5v5M9.5 4h5M5.5 1.5v3M4 3h3M13 9.5v3M11.5 11h3" {}
         }
     }
 }
