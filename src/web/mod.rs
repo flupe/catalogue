@@ -6,6 +6,7 @@
 mod actions;
 mod address;
 mod database;
+mod files;
 mod forms;
 mod livereload;
 mod login;
@@ -87,6 +88,10 @@ fn add_homes(db: &Transaction, user: Person) -> anyhow::Result<()> {
 /// Limits what a page can do, in case a user manages to write HTML in one.
 async fn add_headers(mut response: Response) -> Response {
     let headers = response.headers_mut();
+    // Pages depend on who is looking.
+    headers
+        .entry(header::CACHE_CONTROL)
+        .or_insert(HeaderValue::from_static("private, no-cache"));
     for (name, value) in [
         (
             header::CONTENT_SECURITY_POLICY,
@@ -95,8 +100,6 @@ async fn add_headers(mut response: Response) -> Response {
         ),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::REFERRER_POLICY, "same-origin"),
-        // Pages depend on who is looking.
-        (header::CACHE_CONTROL, "private, no-cache"),
     ] {
         headers.insert(name, HeaderValue::from_static(value));
     }

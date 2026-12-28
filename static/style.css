@@ -26,16 +26,20 @@
 
 body, input, textarea, select, button { font: 16px/1.5 monospace }
 
+/* The header, then the tree on the left and the page on the right */
 body {
-  margin: 1em;
+  display: grid;
+  grid-template-columns: 19em minmax(0, 1fr);
+  gap: 1.5em 2.5em;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 1em;
   background: var(--page);
   color: var(--text);
 }
 
-body > main, body > header {
-  max-width: 940px;
-  margin: 0 auto;
-}
+body > header, header + main { grid-column: 1 / -1 }
+main > :first-child { margin-top: 0 }
 
 /* Text */
 main { overflow-wrap: anywhere }
@@ -145,8 +149,6 @@ body > header {
 
 /* The path followed to a page */
 .trail {
-  margin-top: 1.5em;
-
   ol { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0 }
 
   li + li::before { content: "›"; margin: 0 .6em; color: var(--muted); font-weight: normal }
@@ -182,42 +184,102 @@ body > header {
   .bubble { font-size: .875em }
 }
 
-/* On the home page, the title of each home: a slash follows it, like in names */
-h2.owner::after { content: "/"; color: var(--muted) }
+/* The hierarchy. An item is a line, and if it contains others, a <details>. */
+#tree {
+  position: sticky;
+  top: 1em;
+  align-self: start;
+  max-height: calc(100vh - 8em); /* it fits under the header */
+  overflow-y: auto;
+  overflow-wrap: anywhere;
 
-/* On the home page, what is inside each home, drawn like a tree */
-.in-home {
-  margin-left: 1.5em;
+  ul { list-style: none; margin: 0; padding: 0 }
+  > ul > li + li { margin-top: .75em }
 
-  li { position: relative }
-  li:first-child { border-top: 0 }
+  div, summary { display: flex; position: relative; padding-left: 1em; color: inherit }
 
-  /* the branch: from the item above to the middle of the first line, then right */
-  li::before {
+  a {
+    display: inline-block;
+    padding: .1em .4em;
+    border-radius: 8px;
+    color: inherit;
+    text-decoration: none;
+
+    &:hover { background: var(--soft) }
+  }
+
+  [aria-current] a { background: var(--selected); font-weight: bold }
+  [title=Query] a::after { content: " ?"; color: var(--muted) }
+
+  /* a slash after the homes, like in names */
+  > ul > li > div::after, > ul > li > details > summary::after {
+    content: "/";
+    padding: .1em 0;
+    margin-left: -.3em;
+    color: var(--muted);
+  }
+
+  /* only the homes are bold */
+  li li .owner:not([aria-current]) { font-weight: normal }
+
+  /* the arrow to fold or unfold */
+  summary::marker { content: "" }
+  summary::before {
     content: "";
     position: absolute;
-    left: -1em;
-    top: -1px;
-    width: .7em;
-    height: 1.3em;
+    left: .2em;
+    top: .5em;
+    width: .5em;
+    height: .7em;
+    background: var(--muted);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  details[open] > summary::before { rotate: 90deg }
+  summary:hover::before { background: var(--text) }
+
+  /* the branches, from under the arrow of the parent */
+  li li { position: relative; padding-left: 1.2em }
+
+  li li::before {
+    content: "";
+    position: absolute;
+    left: .45em;
+    top: 0;
+    width: .75em;
+    height: .85em;
     border: solid var(--line);
     border-width: 0 0 1px 1px;
   }
 
-  /* starts closer to the name of the home */
-  li:first-child::before { top: -.4em; height: 1.7em }
+  /* up to the title, when there is no arrow */
+  li li:has(> div)::before { width: 1.7em }
 
   /* the last one ends with a round corner */
-  li:last-child::before { border-bottom-left-radius: 6px }
+  li li:last-child::before { border-bottom-left-radius: 6px }
 
-  /* the trunk, down to the next item */
-  li:not(:last-child)::after {
+  /* the trunk, down to the next one */
+  li li:not(:last-child)::after {
     content: "";
     position: absolute;
-    left: -1em;
+    left: .45em;
     top: 0;
     bottom: 0;
     border-left: 1px solid var(--line);
+  }
+}
+
+/* Already in the tree */
+@media (min-width: 50.01em) { body:has(#tree [aria-current]) .folders { display: none } }
+
+/* Medium screens: no room for both */
+@media (max-width: 50em) {
+  body { grid-template-columns: minmax(0, 1fr) }
+
+  #tree {
+    position: static;
+    max-height: none;
+
+    &:not(.on-phones) { display: none }
   }
 }
 

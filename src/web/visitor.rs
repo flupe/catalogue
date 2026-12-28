@@ -16,7 +16,7 @@ use super::{
     actions::Stop,
     address,
     login::Login,
-    pages::{Header, Page},
+    pages::{self, Header, Page},
     suggestions::Suggestions,
 };
 use crate::{
@@ -90,7 +90,9 @@ impl Visitor {
         let work = move |db: &Transaction| {
             let viewer = Viewer::new(db, header.person.clone(), ZonedDateTime::now().date())?;
             let suggestions = Suggestions::new(&viewer)?;
-            Ok(page(&viewer)?.render(&header, Some(&suggestions)))
+            let page = page(&viewer)?;
+            let tree = pages::tree(&viewer, &page.path)?;
+            Ok(page.render(&header, Some((&suggestions, &tree))))
         };
         match self.site.db.read(work).await {
             Ok(html) => (status, html).into_response(),

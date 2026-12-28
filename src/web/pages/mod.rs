@@ -5,6 +5,7 @@ mod markdown;
 mod object;
 mod results;
 mod search;
+mod tree;
 
 use maud::{Html, html};
 
@@ -24,64 +25,46 @@ use crate::{
 pub use layout::{Header, Page};
 pub use object::object;
 pub use search::{answer, search, syntax_error};
+pub use tree::tree;
 
-/// More than this is only on the page of the home.
-const MAX_IN_HOME: usize = 30;
-
+/// The tree is beside it, as on the other pages.
 pub fn home(viewer: &Viewer) -> Result<Page> {
-    let homes = viewer.homes()?;
-    let mut contents = vec![];
-    for home in &homes {
-        contents.push(in_home(viewer, home)?);
-    }
+    let is_empty = match viewer.own_home()? {
+        Some(home) => {
+            let inside = viewer.search(&Formula::Is(Condition::Child(home)))?;
+            inside.unwrap_or_default().results.is_empty()
+        }
+        None => false,
+    };
     let not_filed = viewer.not_filed()?.results.len();
     let contents = html! {
-        @for home in &contents { (home) }
-        @if not_filed > 0 {
-            p { a href=(address::not_filed(1)) { "Not filed (" (not_filed) ")" } }
+        @if is_empty {
+            p.info {
+                "Your home is empty. To see tags, queries or bookmarks there, tag them with "
+                code { "home" } "."
+            }
         }
         (section("Latest bookmarks", &Trail::default(), &viewer.latest_bookmarks(20)?))
         p {
             a href=(address::search("kind:bookmark")) { "All bookmarks" }
+            @if not_filed > 0 {
+                ", " a href=(address::not_filed(1)) { "Not filed (" (not_filed) ")" }
+            }
             @if viewer.person.is_user() { ", " a href="/trash" { "Trash" } }
         }
     };
-    Ok(Page::new("Home", contents))
+    Ok(Page::new("Home", contents).with_tree_on_phones())
 }
 
-/// What is directly inside a home, or nothing if it's empty, unless it's one's own.
-fn in_home(viewer: &Viewer, home: &Entry) -> Result<Html> {
-    let inside = Formula::Is(Condition::Child(home.id));
-    let inside = viewer.search(&inside)?.unwrap_or_default().results;
-    let shown = viewer.sorted(&inside, 0, MAX_IN_HOME)?;
-    let is_own = home.object.owner == viewer.person && viewer.person.is_user();
-    let trail = [home.id].into_iter().collect();
-    // Unless it was given another title.
-    let has_first_title = home.object.title == home.object.owner.to_string();
-    let title = if is_own && has_first_title {
+/// The title of a home. One's own is "My home", unless it was given another title.
+fn home_title<'a>(viewer: &Viewer, home: &'a Entry) -> &'a str {
+    let Object { title, owner, .. } = &home.object;
+    let is_own = *owner == viewer.person && viewer.person.is_user();
+    if is_own && *title == owner.to_string() {
         "My home"
     } else {
-        &home.object.title
-    };
-    Ok(html! {
-        @if is_own || !shown.is_empty() {
-            h2 class=(owner_color(&home.object.owner)) {
-                a href=(address::object(&home.id.into())) { (title) }
-            }
-            div.in-home {
-                @if shown.is_empty() {
-                    p.info {
-                        "This is your home. To see tags, queries or bookmarks here, tag them with "
-                        code { "home" } "."
-                    }
-                }
-                (list(&trail, &shown))
-                @if inside.len() > shown.len() {
-                    p.info { "and " (inside.len() - shown.len()) " others" }
-                }
-            }
-        }
-    })
+        title
+    }
 }
 
 /// What belongs to the person, but can't be reached from their home.

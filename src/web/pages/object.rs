@@ -15,7 +15,7 @@ use crate::{
     formula::{Condition, Formula},
     model::{Content, Id, Kind, Object},
     store::Entry,
-    viewer::{Displayed, Inclusions, Inherited, Viewer},
+    viewer::{Displayed, Hierarchy, Inclusions, Inherited, Viewer},
     web::{
         address, forms,
         place::{Place, Trail},
@@ -33,7 +33,7 @@ pub fn object(
 ) -> Result<Page> {
     let object = &entry.object;
     let mut steps = vec![];
-    for id in place.via.ids() {
+    for id in from_home(viewer, entry, &place.via)?.ids() {
         // Addresses can be shared with someone who can't see all the steps.
         steps.extend(viewer.get(*id)?);
     }
@@ -77,7 +77,25 @@ pub fn object(
             p { a.button href=(address::object_action(place, "edit")) { "Edit" } }
         }
     };
-    Ok(Page::new(&object.title, contents))
+    // Bookmarks aren't in the tree, but the tag or query before them is.
+    let folders = match object.kind() {
+        Kind::Bookmark => place.via.clone(),
+        Kind::Tag | Kind::Query => trail,
+    };
+    Ok(Page::new(&object.title, contents).at(folders))
+}
+
+/// Completes the path if it doesn't start from a home, like after a search. A bookmark
+/// can be in many tags, so without any path, we don't choose one.
+fn from_home(viewer: &Viewer, entry: &Entry, via: &Trail) -> Result<Trail> {
+    let first = match via.ids().first() {
+        Some(first) => *first,
+        None if entry.object.kind() == Kind::Bookmark => return Ok(via.clone()),
+        None => entry.id,
+    };
+    let start = Hierarchy::load(viewer)?.path_to(first);
+    let path = start.into_iter().chain(via.ids().iter().copied());
+    Ok(path.collect::<Trail>().down_to(entry.id))
 }
 
 /// The path that was followed, if there is one.
@@ -231,8 +249,11 @@ fn inside(
         @if named.results.is_empty() && all_count == 0 && unsure.is_empty() {
             p.info { "Nothing here." }
         }
-        (section("Tags", trail, &tags))
-        (section("Queries", trail, &queries))
+        // Hidden when they are in the tree, beside the page.
+        div.folders {
+            (section("Tags", trail, &tags))
+            (section("Queries", trail, &queries))
+        }
         @if all_count > 0 {
             div.heading {
                 h2 { "Bookmarks" }

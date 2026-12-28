@@ -167,10 +167,11 @@ Lucas, `@cinema/home` for a group, `users/home` and `public/home`.
 - When someone logs in, the site creates their home and those of their groups,
   if they are missing. Only their owner can see them, unless they add readers.
 - A home can't be deleted, and keeps its key and owner.
-- The home page shows what is directly inside each home that you can see: yours,
-  then those of your groups, then those of others.
-- It also has a link to what you own but isn't in your home, at any depth. For
-  bookmarks only, this is the same as searching for
+- Beside each page, a tree shows the tags and queries inside each home that you
+  can see: yours, then those of your groups, then those of others. On phones, it
+  is only on the home page.
+- The home page has a link to what you own but isn't in your home, at any depth.
+  For bookmarks only, this is the same as searching for
   `kind:bookmark owned-by:me not under:home`.
 
 ### Queries
@@ -316,8 +317,9 @@ in the options of the extension.
 ## Development
 
 The pages are made by the server. The only JavaScript is for suggestions while
-typing, and everything works without it. Nothing is cached: queries are run by
-SQLite at each request.
+typing, and to remember which folders of the tree are open. Everything works
+without it. Queries are run by SQLite at each request, and browsers only keep
+the files of `static/`.
 
 To try the site with a made-up catalogue, without a login, seen by everyone or
 by Lucas (who can also change it, until the server stops):
@@ -396,6 +398,7 @@ From the core to the pages:
   - `visitor.rs`: who is asking, and how to answer them
   - `pages/` and `forms/`: their HTML, and reading what was typed
   - `actions.rs`: what the forms do
+  - `files.rs`: the files of `static/`
   - `place.rs`: the path followed to an object, in its address
   - `suggestions.rs`: what can be suggested while typing
   - `login/`: the login, and its sessions

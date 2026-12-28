@@ -4,7 +4,12 @@ use maud::{DOCTYPE, Html, html};
 
 use crate::{
     model::Person,
-    web::{address, suggestions::Suggestions},
+    web::{
+        address,
+        files::{APP, STYLE, TREE},
+        place::Trail,
+        suggestions::Suggestions,
+    },
 };
 
 /// The contents of a page, without what they all share.
@@ -12,6 +17,10 @@ pub struct Page {
     title: String,
     /// The text of the search field.
     search: String,
+    /// Where to open the tree.
+    pub path: Trail,
+    /// There is only room for it on the home page.
+    tree_on_phones: bool,
     contents: Html,
 }
 
@@ -20,6 +29,8 @@ impl Page {
         Self {
             title: title.to_owned(),
             search: String::new(),
+            path: Trail::default(),
+            tree_on_phones: false,
             contents,
         }
     }
@@ -32,13 +43,25 @@ impl Page {
         }
     }
 
+    /// The page of a tag, a query, or something inside it, which has this path.
+    pub fn at(self, path: Trail) -> Self {
+        Self { path, ..self }
+    }
+
+    pub fn with_tree_on_phones(self) -> Self {
+        Self {
+            tree_on_phones: true,
+            ..self
+        }
+    }
+
     /// A page with only a sentence.
     pub fn message(text: &str) -> Self {
         Self::new(text, html! { p { (text) } })
     }
 
-    /// The whole page. The suggestions can be missing, if something went wrong.
-    pub fn render(&self, header: &Header, suggestions: Option<&Suggestions>) -> Html {
+    /// The whole page. The suggestions and the tree are missing if something went wrong.
+    pub fn render(&self, header: &Header, sides: Option<(&Suggestions, &Html)>) -> Html {
         html! {
             (DOCTYPE)
             html lang="en" {
@@ -48,10 +71,10 @@ impl Page {
                     // Before the style is there, so that dark mode doesn't start with a flash.
                     meta name="color-scheme" content="light dark";
                     title { (self.title) " - catalogue" }
-                    link rel="stylesheet" href="/style.css";
-                    @if let Some(suggestions) = suggestions {
+                    link rel="stylesheet" href=(STYLE.address());
+                    @if let Some((suggestions, _)) = sides {
                         (suggestions.render())
-                        script src="/app.js" defer {}
+                        script src=(APP.address()) defer {}
                     }
                 }
                 body {
@@ -65,6 +88,12 @@ impl Page {
                             }
                         }
                         (account(header))
+                    }
+                    @if let Some((_, tree)) = sides {
+                        nav id="tree" class=[self.tree_on_phones.then_some("on-phones")] aria-label="Hierarchy" {
+                            (tree)
+                        }
+                        script src=(TREE.address()) {}
                     }
                     main { (self.contents) }
                 }

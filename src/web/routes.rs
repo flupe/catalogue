@@ -5,14 +5,14 @@ use std::sync::Arc;
 use axum::{
     Router,
     extract::{Form, Path, Query},
-    http::header,
-    response::{IntoResponse, Response},
+    response::Response,
     routing::{MethodRouter, get, post},
 };
 use serde::Deserialize;
 
 use super::{
     Site, actions,
+    files::{APP, STYLE, TREE},
     forms::{Button, Fields, ObjectForm, Purpose},
     pages,
     place::Place,
@@ -38,8 +38,9 @@ pub fn routes() -> Router<Arc<Site>> {
         .route("/o/{id}/untag", post(untag))
         .route("/o/{id}/delete", post(delete))
         .route("/o/{id}/restore", post(restore))
-        .route("/style.css", get(style))
-        .route("/app.js", get(script))
+        .route(STYLE.path, get(async || STYLE.answer()))
+        .route(APP.path, get(async || APP.answer()))
+        .route(TREE.path, get(async || TREE.answer()))
         .fallback(no_page)
 }
 
@@ -172,17 +173,4 @@ async fn restore(visitor: Visitor, Path(id): Path<Id>) -> Response {
     visitor
         .change(move |editor| actions::restore(editor, id))
         .await
-}
-
-async fn style() -> impl IntoResponse {
-    let css = include_str!("../../static/style.css");
-    ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], css)
-}
-
-async fn script() -> impl IntoResponse {
-    let js = include_str!("../../static/app.js");
-    (
-        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
-        js,
-    )
 }
