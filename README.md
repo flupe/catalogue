@@ -288,7 +288,7 @@ run by SQLite at each request.
 - `src/formula.rs`: the query language
 - `migrations/`: the tables of the database
 - `src/store.rs`: opens the database, and says who can read what
-- `src/engine.rs`: finds the results of queries, by translating them to SQL
+- `src/engine/`: finds the results of queries, by translating them to SQL
 - `static/`: the style and the JavaScript
 
 Commands:

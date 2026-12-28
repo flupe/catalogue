@@ -1,7 +1,7 @@
 # Semantics of queries
 
-What the results of a query are. This is what `src/engine.rs` implements, and
-its tests are the examples below.
+What the results of a query are. This is what `src/engine/` implements, and its
+tests are the examples below.
 
 ## Point of view
 
