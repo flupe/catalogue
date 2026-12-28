@@ -1,5 +1,5 @@
-// Remembers which folders of the tree are open, and how far it was scrolled. This runs
-// before the page is displayed, so that nothing moves.
+// Remembers which folders of the tree are open, its width, and how far it was scrolled.
+// This runs before the page is displayed, so that nothing moves.
 {
   const tree = document.querySelector("#tree")
   const open = JSON.parse(localStorage.getItem("open-folders") ?? "{}") // by path
@@ -27,4 +27,28 @@
   const visible = tree.getBoundingClientRect()
   if (current?.top < visible.top) tree.scrollTop -= visible.top - current.top
   if (current?.bottom > visible.bottom) tree.scrollTop += current.bottom - visible.bottom
+
+  // the line on its right, to change its width: a double click restores the first one
+  const resizer = document.createElement("div")
+  const setWidth = width => document.body.style.setProperty("--tree-width", width)
+  const width = localStorage.getItem("tree-width")
+  if (width) setWidth(width)
+
+  resizer.id = "resizer"
+  resizer.title = "Drag to resize"
+  resizer.addEventListener("pointerdown", event => {
+    event.preventDefault() // selects no text
+    resizer.setPointerCapture(event.pointerId)
+    const start = tree.offsetWidth - event.clientX
+    resizer.onpointermove = event => setWidth(`${start + event.clientX}px`)
+  })
+  resizer.addEventListener("lostpointercapture", () => {
+    resizer.onpointermove = null
+    localStorage.setItem("tree-width", `${tree.offsetWidth}px`)
+  })
+  resizer.addEventListener("dblclick", () => {
+    setWidth("")
+    localStorage.removeItem("tree-width")
+  })
+  tree.after(resizer)
 }

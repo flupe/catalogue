@@ -105,14 +105,18 @@ fn item(
         id: node.entry.id,
         via: node.path[..node.path.len() - 1].iter().copied().collect(),
     };
+    let title = if is_home {
+        home_title(viewer, node.entry)
+    } else {
+        &object.title
+    };
+    // The name can be cut if it's too long, so it's also in the tooltip.
+    let tooltip = format!("{title}{}", if is_query { " (query)" } else { "" });
     let title = html! {
-        span class=[new_owner(object, parent)] title=[is_query.then_some("Query")]
+        a class=[new_owner(object, parent)] href=(address::object(&place)) title=(tooltip)
             aria-current=[(here.ids() == node.path).then_some("location")] {
-            a href=(address::object(&place)) {
-                @if is_home { (home_title(viewer, node.entry)) } @else { (object.title) }
-                // The space keeps it on the same line as the last word.
-                @if is_query { "\u{a0}" (wand()) }
-            }
+            span { (title) }
+            @if is_query { (wand()) }
         }
     };
     let is_on_path = here.ids().starts_with(&node.path);

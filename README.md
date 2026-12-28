@@ -308,9 +308,9 @@ prevent it from opening a tab.
 ## Development
 
 The pages are made by the server. The only JavaScript is for suggestions while
-typing, and to remember which folders of the tree are open. Everything works
-without it. Queries are run by SQLite at each request, and browsers only keep
-the files of `static/`.
+typing, and to resize the tree and remember which of its folders are open.
+Everything works without it. Queries are run by SQLite at each request, and
+browsers only keep the files of `static/`.
 
 To try the site with a made-up catalogue, without a login, seen by everyone or
 by Lucas (who can also change it, until the server stops):
