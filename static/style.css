@@ -8,8 +8,8 @@
   --line:      light-dark(#ccc,    #46464c);
   --soft:      light-dark(#f2f2f2, #26262a); /* bubbles, buttons */
   --hover:     light-dark(#e6e6e6, #34343a);
-  --side:      light-dark(#f5f5f5, #111113); /* behind the tree */
-  --side-line: light-dark(#c9c9c9, #38383f); /* between the tree and the page */
+  --side:      light-dark(#f8f8f8, #141417); /* behind the tree */
+  --side-line: light-dark(#c9c9c9, #000); /* between the tree and the page */
   --selected:  light-dark(#fff2cf, #4a3e1c);
   --link:      light-dark(#1f5fa8, #8fbcf0);
   --focus:     light-dark(#e0a800, #d9ae3c);
@@ -221,7 +221,7 @@ body > header {
   overflow: hidden auto;
 
   ul { list-style: none; margin: 0; padding: 0 }
-  > ul { padding-left: 1.5em }
+  > ul { padding-left: 2.25em }
   > ul > li + li { margin-top: .75em }
 
   div, summary { display: flex; position: relative; color: inherit }
@@ -271,7 +271,7 @@ body > header {
   /* only the homes are bold */
   li li .owner:not([aria-current]) { font-weight: normal }
 
-  /* the arrow to fold or unfold, on the line that comes from the parent */
+  /* the arrow to fold or unfold */
   summary { cursor: pointer }
   summary::marker { content: "" }
   summary::after {
@@ -288,22 +288,22 @@ body > header {
   details[open] > summary::after { rotate: 90deg }
   summary:hover::after { background: var(--text) }
 
-  /* the lines, from under the start of the parent's title */
+  /* the lines, from under the middle of the parent's arrow */
   li li { position: relative; padding-left: 1.1em }
 
   li li::before, li li::after {
     content: "";
     position: absolute;
     z-index: 1;
-    left: .4em;
+    left: -.7em;
     top: 0;
     border: 0 solid var(--line);
     pointer-events: none;
   }
 
-  /* to the title, or only to the arrow */
-  li li::before { width: .5em; height: .85em; border-width: 0 0 1px 1px }
-  li li:has(> details)::before { width: 0; border-bottom: 0 }
+  /* to the title, or only to its arrow */
+  li li::before { width: 1.45em; height: .85em; border-width: 0 0 1px 1px }
+  li li:has(> details)::before { width: .75em }
 
   /* down to the next one */
   li li:not(:last-child)::after { bottom: 0; border-left-width: 1px }
