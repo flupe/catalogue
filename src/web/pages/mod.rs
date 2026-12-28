@@ -8,7 +8,10 @@ mod search;
 
 use maud::{Html, html};
 
-use super::address;
+use super::{
+    address,
+    place::{Place, Trail},
+};
 use crate::{editor::Editor, error::Result, model::Content, store::Entry, viewer::Viewer};
 pub use layout::{Header, Page};
 pub use object::object;
@@ -16,8 +19,8 @@ pub use search::{answer, search, syntax_error};
 
 pub fn home(viewer: &Viewer) -> Result<Page> {
     let contents = html! {
-        (section("Tags", &viewer.top_tags()?))
-        (section("Latest bookmarks", &viewer.latest_bookmarks(20)?))
+        (section("Tags", &Trail::default(), &viewer.top_tags()?))
+        (section("Latest bookmarks", &Trail::default(), &viewer.latest_bookmarks(20)?))
         p {
             a href=(address::search("kind:bookmark")) { "All bookmarks" }
             @if viewer.person.is_user() { ", " a href="/trash" { "Trash" } }
@@ -39,7 +42,7 @@ pub fn trash(editor: &Editor) -> Result<Page> {
                         (entry.object.title) " "
                         span.info { "owned by " (entry.object.owner) }
                     }
-                    form action=(address::object_action(entry.id, "restore")) method="post" {
+                    form action=(address::object_action(&entry.id.into(), "restore")) method="post" {
                         button { "Restore" }
                     }
                 }
@@ -49,19 +52,26 @@ pub fn trash(editor: &Editor) -> Result<Page> {
     Ok(Page::new("Trash", contents))
 }
 
-/// A list with a heading, or nothing if it's empty.
-pub fn section<'a>(heading: &str, entries: impl IntoIterator<Item = &'a Entry>) -> Html {
+/// A list with a heading, or nothing if it's empty. `trail` is the path to the page
+/// where it is, included.
+pub fn section<'a>(
+    heading: &str,
+    trail: &Trail,
+    entries: impl IntoIterator<Item = &'a Entry>,
+) -> Html {
     let mut entries = entries.into_iter().peekable();
     html! {
         @if entries.peek().is_some() {
             h2 { (heading) }
-            ul.entries { @for entry in entries { li { (link(entry)) " " (summary(entry)) } } }
+            ul.entries { @for entry in entries { li { (link(entry, trail.down_to(entry.id))) " " (summary(entry)) } } }
         }
     }
 }
 
-pub fn link(entry: &Entry) -> Html {
-    html! { a href=(address::object(entry.id)) { (entry.object.title) } }
+/// `via` is the path to this object. See `place.rs`.
+pub fn link(entry: &Entry, via: Trail) -> Html {
+    let place = Place { id: entry.id, via };
+    html! { a href=(address::object(&place)) { (entry.object.title) } }
 }
 
 fn summary(entry: &Entry) -> Html {

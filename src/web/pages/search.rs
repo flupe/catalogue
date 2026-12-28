@@ -10,7 +10,7 @@ use crate::{
     error::Result,
     formula::{Formula, SyntaxError},
     viewer::Viewer,
-    web::address,
+    web::{address, place::Trail},
 };
 
 pub fn search(viewer: &Viewer, text: &str, page: usize) -> Result<Page> {
@@ -47,6 +47,6 @@ pub fn answer(viewer: &Viewer, text: &str, formula: &Formula, page: usize) -> Re
     let count = answer.results.len();
     Ok(html! {
         p.info { (count) @if count == 1 { " result" } @else { " results" } }
-        (results(viewer, &answer, page, |page| address::search_page(text, page))?)
+        (results(viewer, &answer, &Trail::default(), page, |page| address::search_page(text, page))?)
     })
 }

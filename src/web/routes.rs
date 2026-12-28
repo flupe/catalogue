@@ -15,6 +15,7 @@ use super::{
     Site, actions,
     forms::{Button, Fields, ObjectForm, Purpose},
     pages,
+    place::Place,
     visitor::Visitor,
 };
 use crate::{
@@ -57,13 +58,13 @@ async fn home(visitor: Visitor) -> Response {
 
 async fn object(
     visitor: Visitor,
-    Path(id): Path<Id>,
+    place: Place,
     Query(Parameters { page, .. }): Query<Parameters>,
 ) -> Response {
     visitor
         .show(move |viewer| {
-            let entry = viewer.get(id)?.ok_or(Error::NotFound)?;
-            pages::object(viewer, &entry, page)
+            let entry = viewer.get(place.id)?.ok_or(Error::NotFound)?;
+            pages::object(viewer, &entry, &place, page)
         })
         .await
 }
@@ -105,25 +106,25 @@ fn adding(kind: Kind) -> MethodRouter<Arc<Site>> {
     get(form).post(add)
 }
 
-async fn edit_form(visitor: Visitor, Path(id): Path<Id>) -> Response {
+async fn edit_form(visitor: Visitor, place: Place) -> Response {
     visitor
         .show_to_user(move |editor| {
-            let object = editor.owned(id)?.object;
+            let object = editor.owned(place.id)?.object;
             let fields = Fields::of_object(editor.viewer, &object)?;
-            Ok(ObjectForm::new(Purpose::Edit(id), object.kind(), &fields).page(editor))
+            Ok(ObjectForm::new(Purpose::Edit(&place), object.kind(), &fields).page(editor))
         })
         .await
 }
 
-async fn edit(visitor: Visitor, Path(id): Path<Id>, Form(fields): Form<Fields>) -> Response {
+async fn edit(visitor: Visitor, place: Place, Form(fields): Form<Fields>) -> Response {
     visitor
-        .change(move |editor| actions::edit(editor, id, &fields))
+        .change(move |editor| actions::edit(editor, &place, &fields))
         .await
 }
 
-async fn tag(visitor: Visitor, Path(id): Path<Id>, Form(fields): Form<Fields>) -> Response {
+async fn tag(visitor: Visitor, place: Place, Form(fields): Form<Fields>) -> Response {
     visitor
-        .change(move |editor| actions::tag(editor, id, &fields))
+        .change(move |editor| actions::tag(editor, &place, &fields))
         .await
 }
 
@@ -132,9 +133,9 @@ struct Untag {
     tag: Id,
 }
 
-async fn untag(visitor: Visitor, Path(id): Path<Id>, Form(Untag { tag }): Form<Untag>) -> Response {
+async fn untag(visitor: Visitor, place: Place, Form(Untag { tag }): Form<Untag>) -> Response {
     visitor
-        .change(move |editor| actions::untag(editor, id, tag))
+        .change(move |editor| actions::untag(editor, &place, tag))
         .await
 }
 

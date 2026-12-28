@@ -3,7 +3,7 @@
 use maud::{Html, html};
 
 use super::section;
-use crate::{engine::Answer, error::Result, model::Kind, viewer::Viewer};
+use crate::{engine::Answer, error::Result, model::Kind, viewer::Viewer, web::place::Trail};
 
 const PAGE_SIZE: usize = 50;
 const MAX_UNDECIDED: usize = 20;
@@ -18,11 +18,12 @@ pub fn broken() -> Html {
     }
 }
 
-/// One page of the results, then what is undecided. `address` is the one of each
-/// page.
+/// One page of the results, then what is undecided. `trail` is as in [`section`], and
+/// `address` is the one of each page.
 pub fn results(
     viewer: &Viewer,
     answer: &Answer,
+    trail: &Trail,
     page: usize,
     address: impl Fn(usize) -> String,
 ) -> Result<Html> {
@@ -36,9 +37,9 @@ pub fn results(
     };
     let undecided = viewer.sorted(&answer.undecided, 0, MAX_UNDECIDED)?;
     Ok(html! {
-        (section("Tags", of_kind(Kind::Tag)))
-        (section("Queries", of_kind(Kind::Query)))
-        (section("Bookmarks", of_kind(Kind::Bookmark)))
+        (section("Tags", trail, of_kind(Kind::Tag)))
+        (section("Queries", trail, of_kind(Kind::Query)))
+        (section("Bookmarks", trail, of_kind(Kind::Bookmark)))
         @if pages > 1 {
             nav.pages {
                 @if page > 1 { a href=(address(page - 1)) { "Previous" } }
@@ -48,7 +49,7 @@ pub fn results(
         }
         @if !undecided.is_empty() {
             div.warning {
-                (section(&format!("Undecided ({})", answer.undecided.len()), &undecided))
+                (section(&format!("Undecided ({})", answer.undecided.len()), trail, &undecided))
                 @if answer.undecided.len() > undecided.len() {
                     p.info { "and " (answer.undecided.len() - undecided.len()) " others" }
                 }

@@ -3,20 +3,21 @@
 
 use url::form_urlencoded;
 
-use crate::model::Id;
+use super::place::Place;
 
-pub fn object(id: Id) -> String {
-    format!("/o/{id}")
+pub fn object(place: &Place) -> String {
+    in_place(format!("/o/{}", place.id), place, &[])
 }
 
 /// `action` is what to do with the object, like `edit`.
-pub fn object_action(id: Id, action: &str) -> String {
-    format!("/o/{id}/{action}")
+pub fn object_action(place: &Place, action: &str) -> String {
+    in_place(format!("/o/{}/{action}", place.id), place, &[])
 }
 
 /// One page of the contents of an object.
-pub fn object_page(id: Id, page: usize) -> String {
-    with_parameters(&object(id), &[("page", &page.to_string())])
+pub fn object_page(place: &Place, page: usize) -> String {
+    let page = page.to_string();
+    in_place(format!("/o/{}", place.id), place, &[("page", &page)])
 }
 
 pub fn search(formula: &str) -> String {
@@ -36,6 +37,20 @@ pub fn new_query(formula: &str) -> String {
 /// `back` is where to go after the login.
 pub fn login(back: &str) -> String {
     with_parameters("/login", &[("to", back)])
+}
+
+/// Adds the path that was followed, if there is one.
+fn in_place(path: String, place: &Place, parameters: &[(&str, &str)]) -> String {
+    let via = place.via.to_string();
+    let mut parameters = parameters.to_vec();
+    if !via.is_empty() {
+        parameters.push(("via", &via));
+    }
+    if parameters.is_empty() {
+        path
+    } else {
+        with_parameters(&path, &parameters)
+    }
 }
 
 /// Like `/search?q=kind%3Atag`.

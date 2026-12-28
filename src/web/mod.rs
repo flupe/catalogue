@@ -10,6 +10,7 @@ mod forms;
 mod livereload;
 mod login;
 mod pages;
+mod place;
 mod routes;
 mod suggestions;
 mod visitor;

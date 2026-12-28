@@ -124,6 +124,17 @@ body > header {
   #account { display: flex; align-items: center; gap: 1em }
 }
 
+/* The path followed to a page */
+.trail {
+  margin-top: 1.5em;
+
+  ol { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0 }
+
+  li + li::before { content: "›"; margin: 0 .6em; color: var(--muted) }
+
+  [aria-current] { color: var(--muted) }
+}
+
 /* The address of a bookmark, above its title */
 .address {
   font-size: 1.5em;

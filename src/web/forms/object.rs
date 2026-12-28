@@ -8,26 +8,26 @@ use super::{
 };
 use crate::{
     editor::Editor,
-    model::{Id, Kind, Person},
-    web::{address, pages::Page},
+    model::{Kind, Person},
+    web::{address, pages::Page, place::Place},
 };
 
 pub struct ObjectForm<'a> {
-    purpose: Purpose,
+    purpose: Purpose<'a>,
     kind: Kind,
     fields: &'a Fields,
     problem: Option<Problem>,
     preview: Option<Html>,
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum Purpose {
+#[derive(Clone, Copy)]
+pub enum Purpose<'a> {
     New,
-    Edit(Id),
+    Edit(&'a Place),
 }
 
 impl<'a> ObjectForm<'a> {
-    pub fn new(purpose: Purpose, kind: Kind, fields: &'a Fields) -> Self {
+    pub fn new(purpose: Purpose<'a>, kind: Kind, fields: &'a Fields) -> Self {
         Self {
             purpose,
             kind,
@@ -58,11 +58,11 @@ impl<'a> ObjectForm<'a> {
             (Purpose::New, Kind::Bookmark) => ("Add a bookmark", "/add".to_owned(), "Add"),
             (Purpose::New, Kind::Tag) => ("New tag", "/add/tag".to_owned(), "Create"),
             (Purpose::New, Kind::Query) => ("New query", "/add/query".to_owned(), "Create"),
-            (Purpose::Edit(id), _) => ("Edit", address::object_action(id, "edit"), "Save"),
+            (Purpose::Edit(place), _) => ("Edit", address::object_action(place, "edit"), "Save"),
         };
         let contents = html! {
             h1 { (heading) }
-            @if self.purpose == Purpose::New && self.kind == Kind::Bookmark {
+            @if matches!(self.purpose, Purpose::New) && self.kind == Kind::Bookmark {
                 p.info {
                     "Or create a " a href="/add/tag" { "tag" }
                     " or a " a href="/add/query" { "query" } "."
@@ -92,12 +92,12 @@ impl<'a> ObjectForm<'a> {
                             button name="do" value=(Button::Preview) formnovalidate { "Preview" }
                         }
                         Purpose::New => {}
-                        Purpose::Edit(id) => a href=(address::object(id)) { "Cancel" }
+                        Purpose::Edit(place) => a href=(address::object(place)) { "Cancel" }
                     }
                 }
             }
             @if let Some(results) = &self.preview { h2 { "Preview" } (results) }
-            @if let Purpose::Edit(id) = self.purpose { (delete(id)) }
+            @if let Purpose::Edit(place) = self.purpose { (delete(place)) }
         };
         Page::new(heading, contents)
     }
@@ -157,7 +157,7 @@ impl<'a> ObjectForm<'a> {
     /// Only for something new. Later, this is done from its page.
     fn tags(&self, label: &str, help: &str) -> Html {
         html! {
-            @if self.purpose == Purpose::New {
+            @if matches!(self.purpose, Purpose::New) {
                 (tags(label, help, &self.fields.tags, self.problem.as_ref()))
             }
         }
@@ -207,11 +207,11 @@ fn readers(fields: &Fields) -> Html {
     }
 }
 
-fn delete(id: Id) -> Html {
+fn delete(place: &Place) -> Html {
     html! {
         h2 { "Delete" }
         p.help { "It goes to the trash, where its owners can restore it." }
-        form.fields action=(address::object_action(id, "delete")) method="post" {
+        form.fields action=(address::object_action(place, "delete")) method="post" {
             button { "Move to trash" }
         }
     }

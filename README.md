@@ -353,6 +353,7 @@ From the core to the pages:
   - `visitor.rs`: who is asking, and how to answer them
   - `pages/` and `forms/`: their HTML, and reading what was typed
   - `actions.rs`: what the forms do
+  - `place.rs`: the path followed to an object, in its address
   - `suggestions.rs`: what can be suggested while typing
   - `login/`: the login, and its sessions
 - `src/main.rs`: the options, and starting the server

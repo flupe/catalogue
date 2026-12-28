@@ -11,17 +11,18 @@ use maud::{Html, html};
 use super::{
     address,
     pages::{Page, link},
+    place::{Place, Trail},
 };
-use crate::{model::Id, store::Entry};
+use crate::store::Entry;
 pub use fields::{Button, Fields, See};
 use inputs::{completed, default_button, message, tags};
 pub use object::{ObjectForm, Purpose};
 pub use read::{Failure, Problem, Tags};
 
 /// On the page of each object.
-pub fn add_tags(id: Id) -> Html {
+pub fn add_tags(place: &Place) -> Html {
     html! {
-        form.add action=(address::object_action(id, "tag")) method="post" {
+        form.add action=(address::object_action(place, "tag")) method="post" {
             (completed(html! {
                 input name="tags" data-complete="tag" autocomplete="off" spellcheck="false"
                     aria-label="Add tags" placeholder="tag" required;
@@ -32,17 +33,17 @@ pub fn add_tags(id: Id) -> Html {
 }
 
 /// The same, when something is wrong.
-pub fn add_tags_again(entry: &Entry, typed: &str, problem: &Problem) -> Page {
+pub fn add_tags_again(entry: &Entry, place: &Place, typed: &str, problem: &Problem) -> Page {
     let heading = format!("Tag {}", entry.object.title);
     let contents = html! {
         h1 { (heading) }
         (message(Some(problem)))
-        form.fields action=(address::object_action(entry.id, "tag")) method="post" {
+        form.fields action=(address::object_action(place, "tag")) method="post" {
             (default_button())
             (tags("Tags", "", typed, Some(problem)))
             div.actions {
                 button.main name="do" value=(Button::Save) { "Tag" }
-                a href=(address::object(entry.id)) { "Cancel" }
+                a href=(address::object(place)) { "Cancel" }
             }
         }
     };
@@ -66,7 +67,7 @@ pub fn already_there(fields: &Fields, existing: &[Entry]) -> Page {
                 @for entry in existing {
                     li {
                         span {
-                            (link(entry)) " " span.info { "by ~" (entry.object.creator) }
+                            (link(entry, Trail::default())) " " span.info { "by ~" (entry.object.creator) }
                         }
                         @if !fields.tags.trim().is_empty() {
                             button name="do" value=(Button::AddTagsTo(entry.id)) {

@@ -9,6 +9,7 @@ use super::{
     address,
     forms::{self, Button, Failure, Fields, ObjectForm, Problem, Purpose, Tags},
     pages::{self, Page},
+    place::Place,
 };
 use crate::{
     editor::Editor,
@@ -34,11 +35,11 @@ type Outcome = std::result::Result<String, Stop>;
 
 /// Goes to the object that was changed, or shows the form again.
 fn finish(
-    changed: std::result::Result<Id, Failure>,
+    changed: std::result::Result<Place, Failure>,
     form: impl FnOnce(Problem) -> Page,
 ) -> Outcome {
     match changed {
-        Ok(id) => Ok(address::object(id)),
+        Ok(place) => Ok(address::object(&place)),
         Err(Failure::Error(error)) => Err(Stop::Error(error)),
         Err(Failure::Problem(problem)) => Err(Stop::Page(StatusCode::BAD_REQUEST, form(problem))),
     }
@@ -46,7 +47,7 @@ fn finish(
 
 pub fn add(editor: &Editor, kind: Kind, fields: &Fields) -> Outcome {
     if let Button::AddTagsTo(id) = fields.button {
-        return tag(editor, id, fields);
+        return tag(editor, &id.into(), fields);
     }
     if fields.button != Button::Separate {
         let existing = already_there(editor, fields)?;
@@ -60,7 +61,7 @@ pub fn add(editor: &Editor, kind: Kind, fields: &Fields) -> Outcome {
         let object = fields.new_object(editor, kind)?;
         let id = editor.add(&object)?;
         add_tags(editor, tags, id, &object)?;
-        Ok(id)
+        Ok(id.into())
     };
     finish(save(), |problem| {
         let form = ObjectForm::new(Purpose::New, kind, fields);
@@ -93,14 +94,14 @@ pub fn preview(editor: &Editor, fields: &Fields) -> Result<Page> {
     Ok(form.page(editor))
 }
 
-pub fn edit(editor: &Editor, id: Id, fields: &Fields) -> Outcome {
-    let old = editor.owned(id)?.object;
+pub fn edit(editor: &Editor, place: &Place, fields: &Fields) -> Outcome {
+    let old = editor.owned(place.id)?.object;
     let save = || {
-        editor.replace(id, &fields.edited_object(editor, &old)?)?;
-        Ok(id)
+        editor.replace(place.id, &fields.edited_object(editor, &old)?)?;
+        Ok(place.clone())
     };
     finish(save(), |problem| {
-        let form = ObjectForm::new(Purpose::Edit(id), old.kind(), fields);
+        let form = ObjectForm::new(Purpose::Edit(place), old.kind(), fields);
         form.with_problem(problem).page(editor)
     })
 }
@@ -112,24 +113,24 @@ pub fn delete(editor: &Editor, id: Id) -> Outcome {
 
 pub fn restore(editor: &Editor, id: Id) -> Outcome {
     editor.restore(id)?;
-    Ok(address::object(id))
+    Ok(address::object(&id.into()))
 }
 
 /// Adds tags to something that exists.
-pub fn tag(editor: &Editor, id: Id, fields: &Fields) -> Outcome {
-    let entry = editor.viewer.get(id)?.ok_or(Error::NotFound)?;
+pub fn tag(editor: &Editor, place: &Place, fields: &Fields) -> Outcome {
+    let entry = editor.viewer.get(place.id)?.ok_or(Error::NotFound)?;
     let save = || {
-        add_tags(editor, Tags::read(editor, fields)?, id, &entry.object)?;
-        Ok(id)
+        add_tags(editor, Tags::read(editor, fields)?, place.id, &entry.object)?;
+        Ok(place.clone())
     };
     finish(save(), |problem| {
-        forms::add_tags_again(&entry, &fields.tags, &problem)
+        forms::add_tags_again(&entry, place, &fields.tags, &problem)
     })
 }
 
-pub fn untag(editor: &Editor, id: Id, tag: Id) -> Outcome {
-    editor.untag(tag, id)?;
-    Ok(address::object(id))
+pub fn untag(editor: &Editor, place: &Place, tag: Id) -> Outcome {
+    editor.untag(tag, place.id)?;
+    Ok(address::object(place))
 }
 
 /// Adds these tags to an object, after creating those that don't exist.
