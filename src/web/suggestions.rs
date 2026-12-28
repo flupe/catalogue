@@ -7,10 +7,10 @@
 use std::collections::BTreeSet;
 
 use maud::{Html, html};
-use rusqlite::Result;
 use serde::Serialize;
 
 use crate::{
+    error::Result,
     model::{Kind, Person},
     viewer::Viewer,
 };
@@ -36,7 +36,6 @@ struct Name {
 
 impl Suggestions {
     pub fn new(viewer: &Viewer) -> Result<Self> {
-        let is_user = matches!(viewer.person, Person::User(_));
         let entries = viewer.tags_and_queries()?;
         let mine: BTreeSet<_> = (entries.iter().map(|entry| &entry.object))
             .filter(|object| object.owner == viewer.person)
@@ -59,7 +58,7 @@ impl Suggestions {
         Ok(Self {
             names: names.collect(),
             people,
-            me: is_user.then(|| viewer.person.to_string()),
+            me: (viewer.person.is_user()).then(|| viewer.person.to_string()),
         })
     }
 

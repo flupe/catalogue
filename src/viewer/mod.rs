@@ -3,7 +3,12 @@
 //! Pages must read everything through [`Viewer`], which leaves out what the person
 //! can't read. Nothing they can't see should appear, not even in a count.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+mod roots;
+
+use std::{
+    cell::Cell,
+    collections::{BTreeSet, HashMap},
+};
 
 use jiff::civil::Date;
 use rusqlite::{Result, ToSql, Transaction, params_from_iter};
@@ -11,7 +16,7 @@ use rusqlite::{Result, ToSql, Transaction, params_from_iter};
 use crate::{
     engine::{self, Answer},
     formula::{Formula, SyntaxError},
-    model::{Id, Object, Person},
+    model::{Id, Name, Object, Person},
     store::{self, Entry},
 };
 
@@ -59,7 +64,7 @@ impl<'a> Viewer<'a> {
     /// Does this person belong to the owner? This is needed to change an object, and
     /// to add a tag to something. In any case, visitors can't change anything.
     pub fn can_change(&self, object: &Object) -> bool {
-        matches!(self.person, Person::User(_)) && self.identities.contains(&object.owner)
+        self.person.is_user() && self.identities.contains(&object.owner)
     }
 
     pub fn get(&self, id: Id) -> Result<Option<Entry>> {
@@ -118,66 +123,36 @@ impl<'a> Viewer<'a> {
             .collect()
     }
 
-    /// What this person can restore, starting with the last deleted.
-    pub(crate) fn trash(&self) -> Result<Vec<Entry>> {
-        let owners = vec!["?"; self.identities.len()].join(", ");
-        let condition =
-            format!("trashed IS NOT NULL AND owner IN ({owners}) ORDER BY trashed DESC, id DESC");
-        store::select(self.db, &condition, params_from_iter(&self.identities))
-    }
-
-    /// Tags from which all the others can be reached: those that aren't in another
-    /// one, and one for each cycle that would be missed otherwise.
+    /// Where to start browsing. See `roots.rs`.
     pub fn top_tags(&self) -> Result<Vec<Entry>> {
         let tags = self.select("kind = 'tag' ORDER BY title COLLATE NOCASE, id", &[])?;
-        let visible: HashSet<Id> = tags.iter().map(|tag| tag.id).collect();
-        let mut contents: HashMap<Id, Vec<Id>> = HashMap::new();
-        let mut inside = HashSet::new();
-        let mut taggings = self.db.prepare_cached(
-            "SELECT tag, target FROM tagging JOIN object ON id = target WHERE kind = 'tag'",
-        )?;
-        for tagging in taggings.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))? {
-            let (tag, target): (Id, Id) = tagging?;
-            if visible.contains(&tag) && visible.contains(&target) {
-                contents.entry(tag).or_default().push(target);
-                inside.insert(target);
-            }
-        }
+        let ids: Vec<Id> = tags.iter().map(|tag| tag.id).collect();
+        let taggings: Vec<(Id, Id)> = self
+            .db
+            .prepare_cached(
+                "SELECT tag, target FROM tagging JOIN object ON id = target WHERE kind = 'tag'",
+            )?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_>>()?;
+        let roots = roots::roots(&ids, &taggings);
+        Ok(tags
+            .into_iter()
+            .filter(|tag| roots.contains(&tag.id))
+            .collect())
+    }
 
-        let (mut top, others): (Vec<_>, Vec<_>) =
-            tags.into_iter().partition(|tag| !inside.contains(&tag.id));
-        let mut reached = HashSet::new();
-        let mut reach = |start: Id| {
-            let mut to_visit = vec![start];
-            while let Some(id) = to_visit.pop() {
-                if reached.insert(id) {
-                    to_visit.extend(contents.get(&id).into_iter().flatten());
-                }
-            }
-            reached.len()
-        };
-        let mut count = 0;
-        for tag in &top {
-            count = reach(tag.id);
-        }
-        // What remains is only reached through a cycle. Take the first one, then all
-        // that it leads to is reached too, and so on.
-        for tag in others {
-            let before = count;
-            count = reach(tag.id);
-            if count > before {
-                top.push(tag);
-            }
-        }
-        Ok(top)
+    /// The tag or query with this name. A short name means one's own, or else a
+    /// public one.
+    pub fn find(&self, name: &Name) -> Result<Option<Id>> {
+        store::find(self.db, &self.person, name)
     }
 
     /// Reads a formula typed by this person.
     pub fn parse(&self, text: &str) -> Result<std::result::Result<Formula, SyntaxError>> {
         // `Formula::parse` doesn't know about errors of the database.
-        let failure = std::cell::Cell::new(None);
+        let failure = Cell::new(None);
         let formula = Formula::parse(text, &self.person, |name| {
-            store::find(self.db, &self.person, name).unwrap_or_else(|error| {
+            self.find(name).unwrap_or_else(|error| {
                 failure.set(Some(error));
                 None
             })
@@ -188,19 +163,29 @@ impl<'a> Viewer<'a> {
         }
     }
 
-    /// The text of a formula, and whether it's complete: what this person can't see is
-    /// replaced by "(unknown)".
-    pub fn display(&self, formula: &Formula) -> Result<(String, bool)> {
+    /// Writes a formula, as far as this person can see it.
+    pub fn display(&self, formula: &Formula) -> Result<Displayed> {
         let mut names = HashMap::new();
         for id in formula.mentions() {
             let name = self.get(id)?.and_then(|entry| entry.object.full_name());
             names.insert(id, name);
         }
-        let complete = names.values().all(Option::is_some);
-        Ok((formula.display(|id| names[&id].clone()), complete))
+        Ok(Displayed {
+            text: formula.display(|id| names[&id].clone()),
+            is_complete: names.values().all(Option::is_some),
+        })
     }
 
-    pub fn search(&self, formula: &Formula) -> std::result::Result<Answer, engine::Error> {
+    /// `None` if the formula is malformed.
+    pub fn search(&self, formula: &Formula) -> Result<Option<Answer>> {
         engine::search(self.db, self.today, &self.person, formula)
     }
+}
+
+/// The text of a formula, for someone.
+pub struct Displayed {
+    /// What they can't see is replaced by "(unknown)".
+    pub text: String,
+    /// Can they see everything that it mentions?
+    pub is_complete: bool,
 }

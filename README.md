@@ -326,15 +326,23 @@ And in another terminal:
 
 Then open <http://localhost:8080>, and log in as `1`.
 
-- `src/model.rs`: objects, persons and names
-- `src/formula.rs`: the query language
+From the core to the pages:
+
+- `src/model/`: objects, persons and names
+- `src/formula/`: the query language
 - `migrations/`: the tables of the database
-- `src/store.rs`: opens the database, and says who can read what
+- `src/store/`: opens the database, reads and writes objects, and says who can
+  read what
 - `src/engine/`: finds the results of queries, by translating them to SQL
-- `src/viewer.rs`: what someone can see. Pages read everything through it.
+- `src/viewer/`: what someone can see. Pages read everything through it.
 - `src/editor.rs`: what someone can change. All changes go through it.
-- `src/web/`: the addresses of the site, the HTML of its pages, the forms, and
-  the login
+- `src/web/`: the site
+  - `routes.rs`: what answers each address
+  - `visitor.rs`: who is asking, and how to answer them
+  - `pages/` and `forms/`: their HTML, and reading what was typed
+  - `actions.rs`: what the forms do
+  - `suggestions.rs`: what can be suggested while typing
+  - `login/`: the login, and its sessions
 - `src/main.rs`: the options, and starting the server
 - `src/sample.sql`: the made-up catalogue
 - `static/`: the style and the JavaScript

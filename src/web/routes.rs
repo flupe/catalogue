@@ -1,0 +1,164 @@
+//! What answers each address.
+
+use std::sync::Arc;
+
+use axum::{
+    Router,
+    extract::{Form, Path, Query},
+    http::header,
+    response::{IntoResponse, Response},
+    routing::{MethodRouter, get, post},
+};
+use serde::Deserialize;
+
+use super::{
+    Site, actions,
+    forms::{Button, Fields, ObjectForm, Purpose},
+    pages,
+    visitor::Visitor,
+};
+use crate::{
+    error::Error,
+    model::{Id, Kind},
+};
+
+pub fn routes() -> Router<Arc<Site>> {
+    Router::new()
+        .route("/", get(home))
+        .route("/search", get(search))
+        .route("/add", adding(Kind::Bookmark))
+        .route("/add/tag", adding(Kind::Tag))
+        .route("/add/query", adding(Kind::Query))
+        .route("/trash", get(trash))
+        .route("/o/{id}", get(object))
+        .route("/o/{id}/edit", get(edit_form).post(edit))
+        .route("/o/{id}/tag", post(tag))
+        .route("/o/{id}/untag", post(untag))
+        .route("/o/{id}/delete", post(delete))
+        .route("/o/{id}/restore", post(restore))
+        .route("/style.css", get(style))
+        .route("/app.js", get(script))
+        .fallback(not_found)
+}
+
+/// What can follow the `?` in the address of a page.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Parameters {
+    /// The text of a search.
+    q: String,
+    /// Part of a long list, from 1. It's 0 if it's missing, which shows the first.
+    page: usize,
+}
+
+async fn home(visitor: Visitor) -> Response {
+    visitor.show(pages::home).await
+}
+
+async fn object(
+    visitor: Visitor,
+    Path(id): Path<Id>,
+    Query(Parameters { page, .. }): Query<Parameters>,
+) -> Response {
+    visitor
+        .show(move |viewer| {
+            let entry = viewer.get(id)?.ok_or(Error::NotFound)?;
+            pages::object(viewer, &entry, page)
+        })
+        .await
+}
+
+async fn search(visitor: Visitor, Query(Parameters { q, page }): Query<Parameters>) -> Response {
+    visitor
+        .show(move |viewer| pages::search(viewer, &q, page))
+        .await
+}
+
+async fn trash(visitor: Visitor) -> Response {
+    visitor.show_to_user(pages::trash).await
+}
+
+async fn not_found(visitor: Visitor) -> Response {
+    visitor.failed(&Error::NotFound)
+}
+
+/// The form to add something, and what it does.
+fn adding(kind: Kind) -> MethodRouter<Arc<Site>> {
+    let form = async move |visitor: Visitor, Query(fields): Query<Fields>| {
+        visitor
+            .show_to_user(move |editor| {
+                Ok(ObjectForm::new(Purpose::New, kind, &fields).page(editor))
+            })
+            .await
+    };
+    let add = async move |visitor: Visitor, Form(fields): Form<Fields>| {
+        if fields.button == Button::Preview {
+            visitor
+                .show_to_user(move |editor| actions::preview(editor, &fields))
+                .await
+        } else {
+            visitor
+                .change(move |editor| actions::add(editor, kind, &fields))
+                .await
+        }
+    };
+    get(form).post(add)
+}
+
+async fn edit_form(visitor: Visitor, Path(id): Path<Id>) -> Response {
+    visitor
+        .show_to_user(move |editor| {
+            let object = editor.owned(id)?.object;
+            let fields = Fields::of_object(editor.viewer, &object)?;
+            Ok(ObjectForm::new(Purpose::Edit(id), object.kind(), &fields).page(editor))
+        })
+        .await
+}
+
+async fn edit(visitor: Visitor, Path(id): Path<Id>, Form(fields): Form<Fields>) -> Response {
+    visitor
+        .change(move |editor| actions::edit(editor, id, &fields))
+        .await
+}
+
+async fn tag(visitor: Visitor, Path(id): Path<Id>, Form(fields): Form<Fields>) -> Response {
+    visitor
+        .change(move |editor| actions::tag(editor, id, &fields))
+        .await
+}
+
+#[derive(Deserialize)]
+struct Untag {
+    tag: Id,
+}
+
+async fn untag(visitor: Visitor, Path(id): Path<Id>, Form(Untag { tag }): Form<Untag>) -> Response {
+    visitor
+        .change(move |editor| actions::untag(editor, id, tag))
+        .await
+}
+
+async fn delete(visitor: Visitor, Path(id): Path<Id>) -> Response {
+    visitor
+        .change(move |editor| actions::delete(editor, id))
+        .await
+}
+
+async fn restore(visitor: Visitor, Path(id): Path<Id>) -> Response {
+    visitor
+        .change(move |editor| actions::restore(editor, id))
+        .await
+}
+
+async fn style() -> impl IntoResponse {
+    let css = include_str!("../../static/style.css");
+    ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], css)
+}
+
+async fn script() -> impl IntoResponse {
+    let js = include_str!("../../static/app.js");
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        js,
+    )
+}

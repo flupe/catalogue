@@ -6,7 +6,7 @@ use anyhow::{Context, ensure};
 use catalogue::{
     model::Person,
     store,
-    web::{self, Access, login},
+    web::{self, Access, LoginConfig},
 };
 use clap::Parser;
 use openidconnect::{ClientId, ClientSecret, IssuerUrl};
@@ -77,7 +77,7 @@ impl Options {
         );
         let secret = std::fs::read_to_string(file)
             .with_context(|| format!("can't read {}", file.display()))?;
-        Ok(Access::Login(login::Config {
+        Ok(Access::Login(LoginConfig {
             url: url.clone(),
             issuer: issuer.clone(),
             client_id: ClientId::new(self.client_id.clone()),

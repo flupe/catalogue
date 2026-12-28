@@ -1,0 +1,82 @@
+//! The forms: their HTML, what they contain, and what it means. What they do is in
+//! `actions.rs`.
+
+mod fields;
+mod inputs;
+mod object;
+mod read;
+
+use maud::{Html, html};
+
+use super::{
+    address,
+    pages::{Page, link},
+};
+use crate::{model::Id, store::Entry};
+pub use fields::{Button, Fields, See};
+use inputs::{completed, default_button, message, tags};
+pub use object::{ObjectForm, Purpose};
+pub use read::{Failure, Problem, Tags};
+
+/// On the page of each object.
+pub fn add_tags(id: Id) -> Html {
+    html! {
+        form action=(address::object_action(id, "tag")) method="post" {
+            (completed(html! {
+                input name="tags" data-complete="tag" autocomplete="off" spellcheck="false"
+                    aria-label="Add tags" placeholder="tag" required;
+            }))
+            button { "Tag" }
+        }
+    }
+}
+
+/// The same, when something is wrong.
+pub fn add_tags_again(entry: &Entry, typed: &str, problem: &Problem) -> Page {
+    let heading = format!("Tag {}", entry.object.title);
+    let contents = html! {
+        h1 { (heading) }
+        (message(Some(problem)))
+        form.fields action=(address::object_action(entry.id, "tag")) method="post" {
+            (default_button())
+            (tags("Tags", "", typed, Some(problem)))
+            div.actions {
+                button name="do" value=(Button::Save) { "Tag" }
+                a href=(address::object(entry.id)) { "Cancel" }
+            }
+        }
+    };
+    Page::new(&heading, contents)
+}
+
+/// The address of a new bookmark is already known. The form keeps what was typed.
+pub fn already_there(fields: &Fields, existing: &[Entry]) -> Page {
+    let (see, create) = (fields.see.to_string(), fields.creates_tags().to_string());
+    let contents = html! {
+        h1 { "This address is already here" }
+        form.fields action="/add" method="post" {
+            @for (name, value) in [
+                ("url", fields.url.as_str()), ("title", &fields.title), ("tags", &fields.tags),
+                ("description", &fields.description), ("owner", &fields.owner), ("see", &see),
+                ("people", &fields.people), ("create", &create),
+            ] {
+                input type="hidden" name=(name) value=(value);
+            }
+            ul {
+                @for entry in existing {
+                    li {
+                        (link(entry)) " " span.info { "by u:" (entry.object.creator) } " "
+                        @if !fields.tags.trim().is_empty() {
+                            button name="do" value=(Button::AddTagsTo(entry.id)) {
+                                "Add my tags to it"
+                            }
+                        }
+                    }
+                }
+            }
+            div.actions { button name="do" value=(Button::Separate) { "Add a separate bookmark" } }
+            p.help { "A separate bookmark has its own title, description and readers." }
+        }
+    };
+    Page::new("Already there", contents)
+}

@@ -4,10 +4,12 @@
 //! caller must cancel the transaction if there is an error, because part of the
 //! change could already be done.
 
-use rusqlite::{ErrorCode, Result as SqlResult};
+use rusqlite::{ErrorCode, params_from_iter};
 
 use crate::{
-    model::{Content, Id, Kind, Object, Person},
+    error::{Error, Result},
+    formula::Formula,
+    model::{Content, Id, Key, Kind, Object, Person},
     store::{self, Entry},
     viewer::Viewer,
 };
@@ -19,30 +21,12 @@ pub struct Editor<'a> {
     pub name: &'a str,
 }
 
-/// Why a change isn't possible.
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    /// It doesn't exist, or the person can't see or change it.
-    #[error("not found")]
-    NotFound,
-    /// The message is for the person who tried.
-    #[error("{0}")]
-    Invalid(String),
-    #[error(transparent)]
-    Database(#[from] rusqlite::Error),
-    /// All the connections to the database are in use.
-    #[error(transparent)]
-    Busy(#[from] r2d2::Error),
-}
-
-type Result<T> = std::result::Result<T, Error>;
-
 impl<'a> Editor<'a> {
-    /// `None` if this person isn't logged in.
-    pub fn new(viewer: &'a Viewer) -> Option<Self> {
+    /// This person must be logged in. For others, what needs an editor doesn't exist.
+    pub fn new(viewer: &'a Viewer) -> Result<Self> {
         match &viewer.person {
-            Person::User(name) => Some(Self { viewer, name }),
-            _ => None,
+            Person::User(name) => Ok(Self { viewer, name }),
+            _ => Err(Error::NotFound),
         }
     }
 
@@ -52,6 +36,23 @@ impl<'a> Editor<'a> {
         entry
             .filter(|entry| self.viewer.can_change(&entry.object))
             .ok_or(Error::NotFound)
+    }
+
+    /// A new tag to put on `object`. Those who can see the object can also see the
+    /// tag.
+    pub fn tag_for(&self, object: &Object, owner: Person, key: Key) -> Object {
+        let mut readers = object.readers.clone();
+        readers.push(object.owner.clone());
+        readers.retain(|person| *person != owner);
+        Object {
+            title: key.to_string(),
+            description: String::new(),
+            owner,
+            readers,
+            creator: self.name.to_owned(),
+            created: self.viewer.today,
+            content: Content::Tag { key },
+        }
     }
 
     pub fn add(&self, object: &Object) -> Result<Id> {
@@ -115,8 +116,8 @@ impl<'a> Editor<'a> {
         Ok(())
     }
 
-    /// A tag that this person can add to things.
-    fn usable_tag(&self, id: Id) -> Result<Entry> {
+    /// Can this person put things in this tag, and remove them?
+    fn check_usable(&self, id: Id) -> Result<()> {
         let tag = self.viewer.get(id)?.ok_or(Error::NotFound)?;
         let name = tag.object.full_name().unwrap_or_default();
         if tag.object.kind() != Kind::Tag {
@@ -129,18 +130,18 @@ impl<'a> Editor<'a> {
                 "only the owner of {name} can put things in it"
             )));
         }
-        Ok(tag)
+        Ok(())
     }
 
     pub fn tag(&self, tag: Id, target: Id) -> Result<()> {
-        self.usable_tag(tag)?;
+        self.check_usable(tag)?;
         self.viewer.get(target)?.ok_or(Error::NotFound)?;
         store::add_tagging(self.viewer.db, tag, target, self.name, self.viewer.today)?;
         Ok(())
     }
 
     pub fn untag(&self, tag: Id, target: Id) -> Result<()> {
-        self.usable_tag(tag)?;
+        self.check_usable(tag)?;
         self.viewer.get(target)?.ok_or(Error::NotFound)?;
         store::remove_tagging(self.viewer.db, tag, target)?;
         Ok(())
@@ -155,8 +156,13 @@ impl<'a> Editor<'a> {
     }
 
     /// What this person can restore, starting with the last deleted.
-    pub fn trash(&self) -> SqlResult<Vec<Entry>> {
-        self.viewer.trash()
+    pub fn trash(&self) -> Result<Vec<Entry>> {
+        let identities = self.viewer.identities();
+        let owners = vec!["?"; identities.len()].join(", ");
+        let condition =
+            format!("trashed IS NOT NULL AND owner IN ({owners}) ORDER BY trashed DESC, id DESC");
+        let params = params_from_iter(identities);
+        Ok(store::select(self.viewer.db, &condition, params)?)
     }
 
     pub fn restore(&self, id: Id) -> Result<()> {
@@ -173,7 +179,7 @@ pub fn is_web(url: &str) -> bool {
     url.starts_with("http://") || url.starts_with("https://")
 }
 
-fn formula(object: &Object) -> Option<&crate::formula::Formula> {
+fn formula(object: &Object) -> Option<&Formula> {
     match &object.content {
         Content::Query { formula, .. } => Some(formula),
         _ => None,

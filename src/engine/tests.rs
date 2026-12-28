@@ -104,9 +104,9 @@ impl World {
         .unwrap()
     }
 
-    fn search(&self, person: &str, formula: &str) -> Result<Answer, Error> {
+    fn search(&self, person: &str, formula: &str) -> Option<Answer> {
         let (person, formula) = (person.parse().unwrap(), self.formula(formula));
-        self.change(|db| Ok(search(db, date(2026, 12, 31), &person, &formula)))
+        self.change(|db| search(db, date(2026, 12, 31), &person, &formula))
     }
 
     /// Compares the titles of the results, and of the undecided objects.
@@ -124,7 +124,7 @@ impl World {
     }
 
     fn is_malformed(&self, person: &str, formula: &str) -> bool {
-        matches!(self.search(person, formula), Err(Error::Malformed))
+        self.search(person, formula).is_none()
     }
 }
 

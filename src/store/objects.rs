@@ -1,0 +1,176 @@
+//! Objects and taggings.
+//!
+//! Only [`find`] checks permissions. The rest is for `viewer` and `editor`, which
+//! must do it.
+
+use jiff::civil::Date;
+use rusqlite::{
+    Connection, Error, OptionalExtension, Params, Result, Row, Transaction, params, types::Type,
+};
+
+use super::permissions::{can_read, identities};
+use crate::model::{Content, Id, Kind, Name, Object, Person};
+
+/// The tag or query with this name, if `viewer` can read it. A short name means
+/// one's own, or else a public one.
+pub fn find(db: &Connection, viewer: &Person, name: &Name) -> Result<Option<Id>> {
+    let identities = identities(db, viewer)?;
+    let owned_by = |owner: &Person| {
+        let id = db
+            .prepare_cached(
+                "SELECT id FROM object WHERE owner = ? AND key = ? AND trashed IS NULL",
+            )?
+            .query_row(params![owner, name.key], |row| row.get(0))
+            .optional()?;
+        Ok(match id {
+            Some(id) if can_read(db, &identities, id)? => Some(id),
+            _ => None,
+        })
+    };
+    match &name.owner {
+        Some(owner) => owned_by(owner),
+        None => match owned_by(viewer)? {
+            Some(id) => Ok(Some(id)),
+            None => owned_by(&Person::Public),
+        },
+    }
+}
+
+/// An object, as it is in the database.
+#[derive(Clone, Debug)]
+pub struct Entry {
+    pub id: Id,
+    pub object: Object,
+}
+
+/// The objects that satisfy a condition in SQL, which an order can follow. See
+/// [`readable`](super::readable) for a condition to include.
+pub fn select(db: &Connection, condition: &str, params: impl Params) -> Result<Vec<Entry>> {
+    db.prepare_cached(&format!("SELECT * FROM object WHERE {condition}"))?
+        .query_map(params, |row| read_entry(db, row))?
+        .collect()
+}
+
+fn read_entry(db: &Connection, row: &Row) -> Result<Entry> {
+    let id = row.get("id")?;
+    let content = match row.get("kind")? {
+        Kind::Bookmark => Content::Bookmark {
+            url: row.get("url")?,
+        },
+        Kind::Tag => Content::Tag {
+            key: row.get("key")?,
+        },
+        Kind::Query => Content::Query {
+            key: row.get("key")?,
+            formula: row.get("formula")?,
+            open: row.get("open")?,
+        },
+    };
+    let readers = db
+        .prepare_cached("SELECT person FROM reader WHERE object = ?")?
+        .query_map([id], |row| row.get(0))?
+        .collect::<Result<_>>()?;
+    Ok(Entry {
+        id,
+        object: Object {
+            title: row.get("title")?,
+            description: row.get("description")?,
+            owner: row.get("owner")?,
+            readers,
+            creator: row.get("creator")?,
+            created: read_date(row, "created")?,
+            content,
+        },
+    })
+}
+
+/// `rusqlite` can only read the dates of another version of `jiff`.
+fn read_date(row: &Row, column: &str) -> Result<Date> {
+    let index = row.as_ref().column_index(column)?;
+    (row.get_ref(index)?.as_str()?.parse())
+        .map_err(|error| Error::FromSqlConversionFailure(index, Type::Text, Box::new(error)))
+}
+
+/// Adds an object.
+pub fn add(db: &Transaction, object: &Object) -> Result<Id> {
+    save(db, None, object)
+}
+
+/// Replaces everything in an object, except its kind, creator and date.
+pub fn replace(db: &Transaction, id: Id, object: &Object) -> Result<()> {
+    save(db, Some(id), object)?;
+    Ok(())
+}
+
+/// Without an id, adds the object.
+fn save(db: &Transaction, id: Option<Id>, object: &Object) -> Result<Id> {
+    let (url, formula, open) = match &object.content {
+        Content::Bookmark { url } => (Some(url), None, None),
+        Content::Tag { .. } => (None, None, None),
+        Content::Query { formula, open, .. } => (None, Some(formula), Some(open)),
+    };
+    let id = db
+        .prepare_cached(
+            "INSERT INTO object \
+               (id, kind, creator, created, title, description, owner, url, key, formula, open) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             ON CONFLICT (id) DO UPDATE SET \
+               title = excluded.title, description = excluded.description, \
+               owner = excluded.owner, url = excluded.url, key = excluded.key, \
+               formula = excluded.formula, open = excluded.open \
+             RETURNING id",
+        )?
+        .query_row(
+            params![
+                id,
+                object.kind(),
+                object.creator,
+                object.created.to_string(),
+                object.title,
+                object.description,
+                object.owner,
+                url,
+                object.key(),
+                formula,
+                open,
+            ],
+            |row| row.get(0),
+        )?;
+    db.execute("DELETE FROM reader WHERE object = ?", [id])?;
+    for reader in &object.readers {
+        db.prepare_cached("INSERT OR IGNORE INTO reader VALUES (?, ?)")?
+            .execute(params![id, reader])?;
+    }
+    Ok(id)
+}
+
+/// Tags an object. Does nothing if it's already tagged.
+pub fn add_tagging(
+    db: &Transaction,
+    tag: Id,
+    target: Id,
+    creator: &str,
+    created: Date,
+) -> Result<()> {
+    db.prepare_cached("INSERT OR IGNORE INTO tagging VALUES (?, ?, ?, ?)")?
+        .execute(params![tag, target, creator, created.to_string()])?;
+    Ok(())
+}
+
+/// Does nothing if it isn't tagged.
+pub fn remove_tagging(db: &Transaction, tag: Id, target: Id) -> Result<()> {
+    db.execute(
+        "DELETE FROM tagging WHERE tag = ? AND target = ?",
+        [tag, target],
+    )?;
+    Ok(())
+}
+
+/// Moves an object to the trash, or restores it.
+pub fn set_trashed(db: &Transaction, id: Id, trashed: bool) -> Result<()> {
+    db.execute(
+        "UPDATE object SET trashed = iif(?, datetime('now'), NULL) WHERE id = ?",
+        params![trashed, id],
+    )?;
+    Ok(())
+}

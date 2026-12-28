@@ -3,6 +3,7 @@
 
 pub mod editor;
 pub mod engine;
+pub mod error;
 pub mod formula;
 pub mod model;
 pub mod store;

@@ -1,24 +1,8 @@
-//! Login with an OpenID Connect provider, like Authelia. Nothing here is specific
-//! to one of them.
-//!
-//! 1. `/login` sends the browser to the provider, where the person logs in.
-//! 2. The provider sends them back to `/auth/callback`, with a code.
-//! 3. We exchange this code for their name and groups, directly with the provider.
-//!
-//! The provider is only contacted during a login. If it's down, the rest of the
-//! site still works.
+//! What we say to the provider, following OpenID Connect.
 
 use std::{sync::Arc, time::Duration};
 
-use anyhow::{Context, anyhow, bail, ensure};
-use axum::{
-    Router,
-    extract::Query,
-    http::StatusCode,
-    response::{IntoResponse, Redirect, Response},
-    routing::{get, post},
-};
-use axum_login::{AuthSession, AuthUser, AuthnBackend, UserId};
+use anyhow::{Context, bail, ensure};
 use openidconnect::{
     AdditionalClaims, AuthenticationFlow, AuthorizationCode, ClientId, ClientSecret, CsrfToken,
     EndpointMaybeSet, EndpointNotSet, EndpointSet, IssuerUrl, Nonce, OAuth2TokenResponse,
@@ -27,11 +11,9 @@ use openidconnect::{
     reqwest,
 };
 use serde::{Deserialize, Serialize};
-use tower_sessions::Session;
 use url::Url;
 
-use super::{Database, Site, Visitor};
-use crate::{model::Person, store};
+use crate::model::Person;
 
 /// What the provider needs to know about us, and the other way around.
 pub struct Config {
@@ -43,18 +25,18 @@ pub struct Config {
     pub client_secret: ClientSecret,
 }
 
-/// Does the logins. `axum-login` calls this a backend.
+/// The provider, seen from our site.
 #[derive(Clone)]
-pub struct Login {
+pub struct Provider {
     config: Arc<Config>,
     http: reqwest::Client,
-    db: Database,
 }
 
-/// Someone who is logged in.
-#[derive(Clone, Debug)]
-pub struct User {
+/// Who has logged in, according to the provider.
+pub struct Identity {
+    /// Without `u:`.
     pub name: String,
+    pub groups: Vec<Person>,
 }
 
 /// What we must remember between the two steps, in the session. The provider sends
@@ -66,7 +48,7 @@ pub struct Attempt {
     nonce: Nonce,
     verifier: PkceCodeVerifier,
     /// The page to come back to.
-    back: String,
+    pub back: String,
 }
 
 /// What the provider adds to the address when it sends the browser back: a code, or
@@ -98,8 +80,8 @@ type Client = CoreClient<
     EndpointMaybeSet,
 >;
 
-impl Login {
-    pub fn new(config: Config, db: Database) -> reqwest::Result<Self> {
+impl Provider {
+    pub fn new(config: Config) -> reqwest::Result<Self> {
         let http = reqwest::Client::builder()
             // Following them could make us send requests anywhere.
             .redirect(reqwest::redirect::Policy::none())
@@ -108,7 +90,6 @@ impl Login {
         Ok(Self {
             config: Arc::new(config),
             http,
-            db,
         })
     }
 
@@ -130,8 +111,13 @@ impl Login {
         Ok(client.set_redirect_uri(RedirectUrl::from_url(url.join("/auth/callback")?)))
     }
 
-    /// Returns where to send the browser.
-    async fn start(&self, back: String) -> anyhow::Result<(Url, Attempt)> {
+    /// Address of our site.
+    pub fn site(&self) -> &Url {
+        &self.config.url
+    }
+
+    /// Returns where to send the browser, and what to remember until it's back.
+    pub async fn start(&self, back: String) -> anyhow::Result<(Url, Attempt)> {
         let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
         let (address, state, nonce) = self
             .client()
@@ -154,8 +140,8 @@ impl Login {
         Ok((address, attempt))
     }
 
-    /// Asks the provider who has logged in, and saves their groups.
-    async fn finish(&self, attempt: Attempt, callback: Callback) -> anyhow::Result<User> {
+    /// Asks the provider who has logged in.
+    pub async fn finish(&self, attempt: Attempt, callback: Callback) -> anyhow::Result<Identity> {
         let state = callback.state.context("the state is missing")?;
         ensure!(
             state.secret() == attempt.state.secret(),
@@ -204,134 +190,6 @@ impl Login {
                 _ => tracing::warn!("ignored the group {group:?} of u:{name}"),
             }
         }
-        let user = User { name };
-        let name = user.name.clone();
-        self.db
-            .write(move |db| anyhow::Ok(store::set_groups(db, &name, &groups)?))
-            .await?;
-        Ok(user)
-    }
-}
-
-/// An error of a login, only shown in the log.
-#[derive(Debug, thiserror::Error)]
-#[error("{0:#}")]
-pub struct Failure(anyhow::Error);
-
-impl AuthUser for User {
-    type Id = String;
-
-    fn id(&self) -> String {
-        self.name.clone()
-    }
-
-    /// Sessions become invalid when this changes. It's meant for passwords, which we
-    /// don't have.
-    fn session_auth_hash(&self) -> &[u8] {
-        &[]
-    }
-}
-
-impl AuthnBackend for Login {
-    type User = User;
-    type Credentials = (Attempt, Callback);
-    type Error = Failure;
-
-    async fn authenticate(
-        &self,
-        (attempt, callback): Self::Credentials,
-    ) -> Result<Option<User>, Failure> {
-        self.finish(attempt, callback)
-            .await
-            .map(Some)
-            .map_err(Failure)
-    }
-
-    async fn get_user(&self, name: &UserId<Self>) -> Result<Option<User>, Failure> {
-        Ok(Some(User { name: name.clone() }))
-    }
-}
-
-pub fn routes() -> Router<Arc<Site>> {
-    Router::new()
-        .route("/login", get(login))
-        .route("/auth/callback", get(callback))
-        .route("/logout", post(logout))
-}
-
-/// Name of the [`Attempt`] in the session.
-const ATTEMPT: &str = "login";
-
-#[derive(Deserialize)]
-struct Back {
-    #[serde(default)]
-    to: String,
-}
-
-async fn login(
-    visitor: Visitor,
-    auth: AuthSession<Login>,
-    session: Session,
-    Query(Back { to }): Query<Back>,
-) -> Response {
-    let login = auth.backend();
-    let start = async || {
-        let (address, attempt) = login.start(local_page(&login.config.url, &to)).await?;
-        session.insert(ATTEMPT, attempt).await?;
-        anyhow::Ok(address)
-    };
-    match start().await {
-        Ok(address) => Redirect::to(address.as_str()).into_response(),
-        Err(error) => failed(&visitor, &error),
-    }
-}
-
-async fn callback(
-    visitor: Visitor,
-    auth: AuthSession<Login>,
-    session: Session,
-    Query(callback): Query<Callback>,
-) -> Response {
-    let finish = async || {
-        // Removed, because it can only be used once.
-        let attempt: Attempt = (session.remove(ATTEMPT).await?).context("no login was started")?;
-        let back = attempt.back.clone();
-        let user = auth.authenticate((attempt, callback)).await?;
-        auth.login(&user.ok_or_else(|| anyhow!("no user"))?).await?;
-        anyhow::Ok(back)
-    };
-    match finish().await {
-        Ok(back) => Redirect::to(&back).into_response(),
-        Err(error) => failed(&visitor, &error),
-    }
-}
-
-async fn logout(visitor: Visitor, auth: AuthSession<Login>) -> Response {
-    match auth.logout().await {
-        Ok(_) => Redirect::to("/").into_response(),
-        Err(error) => failed(&visitor, &error.into()),
-    }
-}
-
-fn failed(visitor: &Visitor, error: &anyhow::Error) -> Response {
-    tracing::error!("login: {error:#}");
-    visitor.message(
-        StatusCode::BAD_GATEWAY,
-        "Logging in didn't work. You can try again, or keep browsing without an account.",
-    )
-}
-
-/// Where to go after a login: the address of a page of this site, without the
-/// domain. If it's one of another site, returns the home page instead: a link to our
-/// login must not lead there. The same goes for the pages of the login itself.
-fn local_page(site: &Url, page: &str) -> String {
-    match site.join(page) {
-        Ok(url)
-            if url.origin() == site.origin()
-                && !["/login", "/auth/callback"].contains(&url.path()) =>
-        {
-            url[url::Position::BeforePath..url::Position::AfterQuery].to_owned()
-        }
-        _ => "/".to_owned(),
+        Ok(Identity { name, groups })
     }
 }

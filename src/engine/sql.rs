@@ -11,17 +11,64 @@
 //! WHERE <readable> AND (kind = 'tag' AND id IN (SELECT id FROM under0))
 //! ```
 
+use std::collections::BTreeSet;
+
 use rusqlite::{Result, types::Value};
 
-use super::{
-    queries::Query,
-    run::{Search, Source},
-};
+use super::{Search, queries::Query};
 use crate::{
     formula::{Condition, Expr, Formula},
     model::{Id, Person},
     store,
 };
+
+/// Where a formula finds the results of the queries it depends on.
+#[derive(Clone, Copy)]
+pub enum Source {
+    /// In the same SQL query, for [`Search::at_once`].
+    SameQuery,
+    /// In the table `certain`, for [`Search::in_rounds`]: what is a result for sure.
+    Certain,
+    /// In the table `possible`, also for [`Search::in_rounds`]: all that may be a
+    /// result.
+    Possible,
+}
+
+impl Source {
+    /// What to use inside a `not`. When looking for what is certain, we can only
+    /// exclude an object if it's not even possible, and the other way around.
+    pub fn inside_not(self) -> Self {
+        match self {
+            Self::SameQuery => Self::SameQuery,
+            Self::Certain => Self::Possible,
+            Self::Possible => Self::Certain,
+        }
+    }
+
+    /// Selects the results of a query.
+    pub fn results(self, query: Id) -> String {
+        match self {
+            Self::SameQuery => format!("SELECT id FROM results{query}"),
+            Self::Certain => format!("SELECT id FROM certain WHERE query = {query}"),
+            Self::Possible => format!("SELECT id FROM possible WHERE query = {query}"),
+        }
+    }
+
+    /// A table with the columns `query` and `id`, which contains at least the results
+    /// of these queries.
+    pub fn results_of(self, queries: &BTreeSet<Id>) -> String {
+        match self {
+            Self::SameQuery => {
+                let parts = queries
+                    .iter()
+                    .map(|q| format!("SELECT {q} AS query, id FROM results{q}"));
+                format!("({})", parts.collect::<Vec<_>>().join(" UNION ALL "))
+            }
+            Self::Certain => "certain".to_owned(),
+            Self::Possible => "possible".to_owned(),
+        }
+    }
+}
 
 /// An SQL query being written. Its functions return pieces of SQL, and add what
 /// these need to the fields.
