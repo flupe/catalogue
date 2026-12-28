@@ -79,12 +79,12 @@ pub fn object(
         }
         dl.properties {
             (tagged_with(viewer, place, &trail, &tags)?)
-            (also_in(viewer, &trail, &inherited)?)
-            (matches(viewer, &trail, &queries)?)
             @if let Content::Query { formula, open, .. } = &object.content {
                 (query(viewer, formula, *open)?)
             }
         }
+        (also_in(viewer, &trail, &inherited)?)
+        (matches(viewer, &trail, &queries)?)
         (description(object))
         @match object.kind() {
             Kind::Bookmark => {}
@@ -196,7 +196,7 @@ fn also_in(viewer: &Viewer, trail: &Trail, inherited: &[Inherited]) -> Result<Ht
                 name,
             ))
         });
-    Ok(first_ones("Also in:", tags.collect::<Result<_>>()?))
+    Ok(folded("Also in", tags.collect::<Result<_>>()?))
 }
 
 /// The queries that an object matches.
@@ -205,7 +205,7 @@ fn matches(viewer: &Viewer, trail: &Trail, queries: &[Entry]) -> Result<Html> {
         let name = html! { span.bubble { (full_name(viewer, &query.object)?) } };
         Ok(contained_in(query, trail, "", name))
     });
-    Ok(first_ones("Matches:", queries.collect::<Result<_>>()?))
+    Ok(folded("Matches", queries.collect::<Result<_>>()?))
 }
 
 /// Something that contains the object: its title, then its name.
@@ -216,23 +216,13 @@ fn contained_in(entry: &Entry, trail: &Trail, explanation: &str, name: Html) -> 
     }
 }
 
-/// How many inherited tags, and queries, are visible at first.
-const FIRST_ONES: usize = 10;
-
-/// A list that can be unfolded if it's long, or nothing if it's empty.
-fn first_ones(label: &str, items: Vec<Html>) -> Html {
-    let (first, others) = items.split_at(items.len().min(FIRST_ONES));
+/// A list to unfold, or nothing if it's empty.
+fn folded(label: &str, items: Vec<Html>) -> Html {
     html! {
-        @if !first.is_empty() {
-            dt { (label) }
-            dd {
-                div.tags { @for item in first { (item) } }
-                @if !others.is_empty() {
-                    details {
-                        summary { "and " (others.len()) " more" }
-                        div.tags { @for item in others { (item) } }
-                    }
-                }
+        @if !items.is_empty() {
+            details.folded {
+                summary { (label) " (" (items.len()) ")" }
+                div.tags { @for item in items { (item) } }
             }
         }
     }

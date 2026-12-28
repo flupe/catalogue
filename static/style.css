@@ -421,9 +421,14 @@ body > header {
   dt { color: var(--muted) }
   dd { margin: 0 }
   .tags { margin: 0 }
-  details { margin-top: .5em }
-  details .tags { margin-top: .5em }
   .info { margin: .5em 0 0 }
+}
+
+/* What else contains an object, under the rest */
+.folded {
+  margin: .6em 0;
+
+  .tags { margin: .5em 0 1em; padding-left: 1.2em } /* under the label, after the arrow */
 }
 
 /* Labels above */
