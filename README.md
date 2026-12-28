@@ -305,20 +305,6 @@ on any page opens the form in a new tab, filled with its address and title. It's
 a bookmarklet: a bookmark with a small script instead of an address. A few sites
 prevent it from opening a tab.
 
-`extension/` is a browser extension that does the same with a button, and works
-on these sites too. Most people don't need it. It works in Firefox and Chrome,
-and only sees a page when the button is pressed on it.
-
-- **Chrome:** in `chrome://extensions`, turn on "Developer mode", choose "Load
-  unpacked" and select the folder `extension/`.
-- **Firefox:** in `about:debugging#/runtime/this-firefox`, choose "Load
-  Temporary Add-on" and select `extension/manifest.json`. It stays until Firefox
-  is closed. To keep it, it must be signed by Mozilla, which can be done without
-  listing it publicly, on <https://addons.mozilla.org/developers/>.
-
-The first press asks for the address of the catalogue. It can be changed later
-in the options of the extension.
-
 ## Development
 
 The pages are made by the server. The only JavaScript is for suggestions while
@@ -410,7 +396,6 @@ From the core to the pages:
 - `src/main.rs`: the options, and starting the server
 - `src/sample.sql`: the made-up catalogue
 - `static/`: the style and the JavaScript
-- `extension/`: the browser extension
 
 Commands:
 
