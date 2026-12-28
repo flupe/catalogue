@@ -221,7 +221,7 @@ body > header {
   overflow: hidden auto;
 
   ul { list-style: none; margin: 0; padding: 0 }
-  > ul { padding-left: 2.25em }
+  > ul { padding-left: 36px }
   > ul > li + li { margin-top: .75em }
 
   div, summary { display: flex; position: relative; color: inherit }
@@ -242,7 +242,7 @@ body > header {
     gap: .5em;
     position: relative; /* above the background */
     min-width: 0;
-    padding: .1em .75em .1em 0;
+    padding: 2px .75em 2px 0;
     outline-offset: -2px;
     text-decoration: none;
 
@@ -271,17 +271,18 @@ body > header {
   /* only the homes are bold */
   li li .owner:not([aria-current]) { font-weight: normal }
 
-  /* the arrow to fold or unfold */
+  /* The arrow to fold or unfold. Whole pixels, and an odd size, keep it centered on the
+     line. */
   summary { cursor: pointer }
   summary::marker { content: "" }
   summary::after {
     content: "";
     position: absolute;
     z-index: 2;
-    left: -.95em;
-    top: .5em;
-    width: .5em;
-    height: .7em;
+    left: -15px;
+    top: 8px;
+    width: 7px;
+    height: 11px;
     background: var(--muted);
     clip-path: polygon(0 0, 100% 50%, 0 100%);
   }
@@ -289,24 +290,24 @@ body > header {
   summary:hover::after { background: var(--text) }
 
   /* the lines, from under the middle of the parent's arrow */
-  li li { position: relative; padding-left: 1.1em }
+  li li { position: relative; padding-left: 18px }
 
   li li::before, li li::after {
     content: "";
     position: absolute;
     z-index: 1;
-    left: -.7em;
+    left: -12px;
     top: 0;
     border: 0 solid var(--line);
     pointer-events: none;
   }
 
   /* to the title, or only to its arrow */
-  li li::before { width: 1.45em; height: .85em; border-width: 0 0 1px 1px }
-  li li:has(> details)::before { width: .75em }
+  li li::before { width: 24px; height: 14px; border-width: 0 0 1px 1px }
+  li li:has(> details)::before { width: 12px }
 
   /* the first one goes up to the arrow, in the row of the parent */
-  li li:first-child::before { top: -.6em; height: 1.45em }
+  li li:first-child::before { top: -12px; height: 26px }
 
   /* down to the next one */
   li li:not(:last-child)::after { bottom: 0; border-left-width: 1px }
