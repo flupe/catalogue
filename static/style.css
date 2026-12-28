@@ -21,7 +21,6 @@
   --users:     light-dark(#0b6b7a, #72cbd8);
   --public:    light-dark(#2b742f, #8fd08f);
 
-  --side-border: 1px solid var(--side-line);
   --round: 15px; /* the corners of fields and boxes */
 }
 
@@ -32,7 +31,8 @@ body, input, textarea, select, button { font: 16px/1.5 monospace }
 /* The header, then the tree on the left and the page on the right */
 body {
   display: grid;
-  --columns: clamp(8rem, var(--tree-width, 19rem), 50vw) minmax(0, 1fr);
+  /* the tree has a margin of 1rem on its left */
+  --columns: calc(1rem + clamp(8rem, var(--tree-width, 19rem), 50vw)) minmax(0, 1fr);
   /* leaves at least 16.5rem to the right column, after a gap of 1.5rem */
   --page-size: min(max(20rem, var(--page-width, 60rem)), 100cqw - 18rem);
   grid-template-columns: var(--columns);
@@ -217,9 +217,11 @@ body > header {
   isolation: isolate;
   top: 0;
   align-self: start;
-  max-height: calc(100vh - 5em); /* it fits under the header */
+  max-height: calc(100vh - 6.25em); /* it fits under the header, with a margin below */
+  margin-left: 1rem;
   padding: 1em 0;
-  border-right: var(--side-border); /* the rows stop there */
+  border: 1px solid transparent; /* the rows stop there */
+  border-radius: var(--round);
   overflow: hidden auto;
 
   ul { list-style: none; margin: 0; padding: 0 }
@@ -366,7 +368,9 @@ body:has(> #tree)::before {
   content: "";
   grid-area: 2 / 1;
   background: var(--side);
-  border-right: var(--side-border);
+  margin: 0 0 1rem 1rem;
+  border: 1px solid var(--side-line);
+  border-radius: var(--round);
 }
 
 /* What changes the width of a column: columns.js adds them. The one of the tree is on its
@@ -386,7 +390,7 @@ body:has(> #tree)::before {
   grid-area: 2 / 1;
   justify-self: end;
   z-index: 1;
-  margin-right: -5px;
+  margin: var(--round) -5px calc(1rem + var(--round)) 0; /* between the round corners */
 }
 
 /* Medium screens: no room for both */
@@ -400,7 +404,9 @@ body:has(> #tree)::before {
   #tree {
     position: static;
     max-height: none;
+    margin: 0;
     border: 0;
+    border-radius: 0;
     background: var(--side);
 
     &:not(.on-phones) { display: none }
