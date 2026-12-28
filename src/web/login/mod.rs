@@ -5,8 +5,9 @@
 //! 2. The provider sends them back to `/auth/callback`, with a code.
 //! 3. We exchange this code for their name and groups, directly with the provider.
 //!
-//! The provider is only contacted during a login. If it's down, the rest of the
-//! site still works.
+//! Then, while they use the site, we ask the provider about them again every
+//! [`MAX_AGE`] seconds. So they lose a group, or their access, soon after the provider
+//! says so. If it's down, nothing changes until it's back, and the site still works.
 
 mod provider;
 
@@ -21,7 +22,9 @@ use axum::{
     routing::{get, post},
 };
 use axum_login::{AuthManagerLayerBuilder, AuthSession, AuthUser, AuthnBackend, UserId};
+use rusqlite::Transaction;
 use serde::Deserialize;
+use tokio::sync::Mutex;
 use tower_sessions::{
     ExpiredDeletion, Expiry, Session, SessionManagerLayer,
     cookie::{SameSite, time::Duration},
@@ -30,15 +33,23 @@ use tower_sessions_rusqlite_store::{RusqliteStore, tokio_rusqlite};
 use url::Url;
 
 use super::{Site, add_homes, database::Database, visitor::Visitor};
-use crate::{model::Person, store};
+use crate::{
+    model::Person,
+    store::{self, LastLogin},
+};
 pub use provider::Config;
 use provider::{Attempt, Callback, Identity, Provider};
+
+/// For how many seconds we trust what the provider said about someone.
+const MAX_AGE: i64 = 15 * 60;
 
 /// Does the logins. `axum-login` calls this a backend.
 #[derive(Clone)]
 pub struct Login {
     provider: Provider,
     db: Database,
+    /// Taken to ask about someone again, because a refresh token may only work once.
+    refreshing: Arc<Mutex<()>>,
 }
 
 /// Someone who is logged in.
@@ -51,15 +62,62 @@ pub struct User {
 impl Login {
     /// Finds who has logged in, saves their groups, and creates the missing homes.
     async fn finish(&self, attempt: Attempt, callback: Callback) -> anyhow::Result<User> {
-        let Identity { name, groups } = self.provider.finish(attempt, callback).await?;
-        let user = User { name: name.clone() };
+        let identity = self.provider.finish(attempt, callback).await?;
+        let name = identity.name.clone();
+        if identity.refresh_token.is_none() {
+            tracing::warn!(
+                "the provider gave no refresh token, so the groups of ~{name} will only \
+                 change at their next login"
+            );
+        }
+        self.save(identity).await?;
+        Ok(User { name })
+    }
+
+    async fn save(&self, identity: Identity) -> anyhow::Result<()> {
         self.db
             .write(move |db| {
-                store::set_groups(db, &name, &groups)?;
+                let Identity {
+                    name,
+                    groups,
+                    refresh_token,
+                } = identity;
+                store::save_login(db, &name, &groups, refresh_token.as_deref())?;
                 add_homes(db, Person::User(name))
             })
-            .await?;
-        Ok(user)
+            .await
+    }
+
+    /// The last login of a user, and whether to ask the provider about them again.
+    async fn last_login(&self, name: &str) -> anyhow::Result<Option<(LastLogin, bool)>> {
+        let name = name.to_owned();
+        let read = move |db: &Transaction| anyhow::Ok(store::last_login(db, &name)?);
+        Ok(self.db.read(read).await?.map(|login| {
+            let is_old = login.age >= MAX_AGE && login.refresh_token.is_some();
+            (login, is_old)
+        }))
+    }
+
+    /// Asks the provider about a user again, if nobody has just done it.
+    async fn refresh(&self, name: String) -> anyhow::Result<()> {
+        let _guard = self.refreshing.lock().await;
+        let Some((login, true)) = self.last_login(&name).await? else {
+            return Ok(());
+        };
+        let token = login.refresh_token.unwrap_or_default();
+        match self.provider.refresh(token).await {
+            Ok(Some(identity)) if identity.name == name => self.save(identity).await,
+            Ok(_) => {
+                tracing::info!("the provider wants ~{name} to log in again");
+                let end = move |db: &Transaction| Ok(store::end_login(db, &name)?);
+                self.db.write(end).await
+            }
+            Err(error) => {
+                tracing::warn!("can't update the groups of ~{name}: {error:#}");
+                let postpone = move |db: &Transaction| Ok(store::postpone_check(db, &name)?);
+                self.db.write(postpone).await
+            }
+        }
     }
 }
 
@@ -95,8 +153,20 @@ impl AuthnBackend for Login {
         Ok(Some(user))
     }
 
+    /// This happens at each request. Without a user, the session is over.
     async fn get_user(&self, name: &UserId<Self>) -> Result<Option<User>, Failure> {
-        Ok(Some(User { name: name.clone() }))
+        let mut login = self.last_login(name).await.map_err(Failure)?;
+        if let Some((_, true)) = login {
+            // In a separate task, which goes on if the browser doesn't wait: otherwise,
+            // we could lose the new refresh token.
+            let (this, user) = (self.clone(), name.clone());
+            let refresh = tokio::spawn(async move { this.refresh(user).await });
+            (refresh.await.map_err(anyhow::Error::from))
+                .and_then(|result| result)
+                .map_err(Failure)?;
+            login = self.last_login(name).await.map_err(Failure)?;
+        }
+        Ok(login.map(|_| User { name: name.clone() }))
     }
 }
 
@@ -117,6 +187,7 @@ pub async fn add_to(
     let login = Login {
         provider: Provider::new(config)?,
         db,
+        refreshing: Arc::default(),
     };
     Ok(site
         .route("/login", get(start))

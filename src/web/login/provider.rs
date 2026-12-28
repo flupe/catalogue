@@ -6,8 +6,12 @@ use anyhow::{Context, bail, ensure};
 use openidconnect::{
     AdditionalClaims, AuthenticationFlow, AuthorizationCode, ClientId, ClientSecret, CsrfToken,
     EndpointMaybeSet, EndpointNotSet, EndpointSet, IssuerUrl, Nonce, OAuth2TokenResponse,
-    PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, TokenResponse, UserInfoClaims,
-    core::{CoreClient, CoreGenderClaim, CoreProviderMetadata, CoreResponseType},
+    PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, RefreshToken, RequestTokenError, Scope,
+    SubjectIdentifier, TokenResponse, UserInfoClaims,
+    core::{
+        CoreClient, CoreErrorResponseType, CoreGenderClaim, CoreProviderMetadata, CoreResponseType,
+        CoreTokenResponse,
+    },
     reqwest,
 };
 use serde::{Deserialize, Serialize};
@@ -37,6 +41,8 @@ pub struct Identity {
     /// Without `~`.
     pub name: String,
     pub groups: Vec<Person>,
+    /// To ask again later, with [`Provider::refresh`]. Not all providers give one.
+    pub refresh_token: Option<String>,
 }
 
 /// What we must remember between the two steps, in the session. The provider sends
@@ -93,7 +99,8 @@ impl Provider {
         })
     }
 
-    async fn client(&self) -> anyhow::Result<Client> {
+    /// What the provider says about itself, then our side.
+    async fn client(&self) -> anyhow::Result<(CoreProviderMetadata, Client)> {
         let Config {
             url,
             issuer,
@@ -104,11 +111,12 @@ impl Provider {
             .await
             .with_context(|| format!("can't get the configuration of {}", issuer.as_str()))?;
         let client = CoreClient::from_provider_metadata(
-            provider,
+            provider.clone(),
             client_id.clone(),
             Some(client_secret.clone()),
         );
-        Ok(client.set_redirect_uri(RedirectUrl::from_url(url.join("/auth/callback")?)))
+        let redirect = RedirectUrl::from_url(url.join("/auth/callback")?);
+        Ok((provider, client.set_redirect_uri(redirect)))
     }
 
     /// Address of our site.
@@ -119,9 +127,12 @@ impl Provider {
     /// Returns where to send the browser, and what to remember until it's back.
     pub async fn start(&self, back: String) -> anyhow::Result<(Url, Attempt)> {
         let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-        let (address, state, nonce) = self
-            .client()
-            .await?
+        let (provider, client) = self.client().await?;
+        // Some only give a refresh token with this one, and others don't know it.
+        let offline = Scope::new("offline_access".into());
+        let known = provider.scopes_supported().into_iter().flatten();
+        let offline = known.filter(|scope| **scope == offline).take(1).cloned();
+        let (address, state, nonce) = client
             .authorize_url(
                 AuthenticationFlow::<CoreResponseType>::AuthorizationCode,
                 CsrfToken::new_random,
@@ -129,6 +140,7 @@ impl Provider {
             )
             .add_scope(Scope::new("profile".into()))
             .add_scope(Scope::new("groups".into()))
+            .add_scopes(offline)
             .set_pkce_challenge(challenge)
             .url();
         let attempt = Attempt {
@@ -153,7 +165,7 @@ impl Provider {
         }
         let code = callback.code.context("the code is missing")?;
 
-        let client = self.client().await?;
+        let (_, client) = self.client().await?;
         let tokens = client
             .exchange_code(code)?
             .set_pkce_verifier(attempt.verifier)
@@ -165,13 +177,48 @@ impl Provider {
             .context("the provider didn't give an id token")?
             .claims(&client.id_token_verifier(), &attempt.nonce)
             .context("the id token isn't valid")?;
+        let subject = claims.subject().clone();
+        self.identity(&client, &tokens, Some(subject)).await
+    }
+
+    /// Asks about someone again, without them. Returns `None` if the provider refuses:
+    /// their account may be closed, or it only wants them to log in again.
+    pub async fn refresh(&self, token: String) -> anyhow::Result<Option<Identity>> {
+        let token = RefreshToken::new(token);
+        let (_, client) = self.client().await?;
+        let answer = client
+            .exchange_refresh_token(&token)?
+            .request_async(&self.http)
+            .await;
+        let tokens = match answer {
+            Ok(tokens) => tokens,
+            Err(RequestTokenError::ServerResponse(error))
+                if *error.error() == CoreErrorResponseType::InvalidGrant =>
+            {
+                return Ok(None);
+            }
+            Err(error) => return Err(error).context("can't use the refresh token"),
+        };
+        let mut identity = self.identity(&client, &tokens, None).await?;
+        // Without a new one, the old one is still good.
+        identity
+            .refresh_token
+            .get_or_insert_with(|| token.into_secret());
+        Ok(Some(identity))
+    }
+
+    /// Asks who these tokens are about. If we already know their `subject`, it must be
+    /// the same.
+    async fn identity(
+        &self,
+        client: &Client,
+        tokens: &CoreTokenResponse,
+        subject: Option<SubjectIdentifier>,
+    ) -> anyhow::Result<Identity> {
         // The id token can also contain the name and groups, but providers don't all
         // put them there.
         let user: UserInfoClaims<Groups, CoreGenderClaim> = client
-            .user_info(
-                tokens.access_token().clone(),
-                Some(claims.subject().clone()),
-            )?
+            .user_info(tokens.access_token().clone(), subject)?
             .request_async(&self.http)
             .await
             .context("can't get the name and groups of the user")?;
@@ -190,6 +237,11 @@ impl Provider {
                 _ => tracing::warn!("ignored the group {group:?} of ~{name}"),
             }
         }
-        Ok(Identity { name, groups })
+        let refresh_token = tokens.refresh_token().map(|token| token.secret().clone());
+        Ok(Identity {
+            name,
+            groups,
+            refresh_token,
+        })
     }
 }

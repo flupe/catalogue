@@ -369,11 +369,9 @@ Then in `configuration.nix`:
 - The secret must not be in the Nix store, which everyone can read. Tools like
   `sops-nix` or `agenix` create such files. Only root needs to be able to read
   it.
-- The database is `/var/lib/catalogue/catalogue.db`. To save a copy while the
-  site is running, as root, with `sqlite3`:
-  `sqlite3 /var/lib/catalogue/catalogue.db ".backup copy.db"`.
+- The database is `/var/lib/catalogue/catalogue.db`.
 - Tables are updated when a new version starts, and there is no way back: make a
-  copy first.
+  copy first, as described below.
 
 The provider must know the site. With Authelia, also on NixOS:
 
@@ -383,14 +381,70 @@ services.authelia.instances.main.settings.identity_providers.oidc.clients = [{
   # From: authelia crypto hash generate pbkdf2 --random
   client_secret = "$pbkdf2-sha512$...";
   redirect_uris = [ "https://catalogue.example.org/auth/callback" ];
-  scopes = [ "openid" "profile" "groups" ];
+  scopes = [ "openid" "profile" "groups" "offline_access" ];
+  grant_types = [ "authorization_code" "refresh_token" ];
   authorization_policy = "one_factor";
 }];
 ```
 
 This command prints the secret, for `clientSecretFile`, and its hash.
+Because of `offline_access`, Authelia asks people if they agree at each login.
 `nix flake check` tries all this in a virtual machine: it installs the site with
 nginx and Authelia, and logs in.
+
+### Backups
+
+Everything is in the database. While the site is running, don't copy this file
+directly, because the last changes may be in the one beside it. Ask SQLite, as
+root:
+
+    sqlite3 /var/lib/catalogue/catalogue.db ".backup copy.db"
+
+On NixOS, `restic` can do it every day, and send the copy to another machine:
+
+```nix
+{ pkgs, ... }:
+{
+  services.restic.backups.catalogue = {
+    backupPrepareCommand = ''
+      ${pkgs.coreutils}/bin/install -d -m 700 /var/backup/catalogue
+      ${pkgs.sqlite}/bin/sqlite3 /var/lib/catalogue/catalogue.db \
+        ".backup /var/backup/catalogue/catalogue.db"
+    '';
+    paths = [ "/var/backup/catalogue" ];
+
+    repository = "sftp:backup@other-machine.example.org:catalogue";
+    # It encrypts the copies: keep it elsewhere too.
+    passwordFile = "/run/secrets/restic";
+    initialize = true; # creates the repository the first time
+
+    timerConfig = {
+      OnCalendar = "daily";
+      Persistent = true; # catches up if the machine was off
+    };
+    pruneOpts = [
+      "--keep-daily 7"
+      "--keep-weekly 5"
+      "--keep-monthly 12"
+    ];
+  };
+}
+```
+
+- With `sftp`, root needs an SSH key that the other machine accepts. `restic`
+  has many other kinds of repositories.
+- `systemctl start restic-backups-catalogue` makes a copy now, and
+  `restic-catalogue snapshots` lists them.
+- To go back to the last one, as root:
+
+      restic-catalogue restore latest --target /tmp/restored
+      systemctl stop catalogue
+      cd /var/lib/catalogue
+      rm -f catalogue.db-wal catalogue.db-shm
+      cp /tmp/restored/var/backup/catalogue/catalogue.db catalogue.db
+      systemctl start catalogue
+
+Try this once before you need it.
 
 ## Development
 
@@ -441,6 +495,17 @@ Everyone that the provider accepts can log in, for 7 days. Their name is the
 `preferred_username` given by the provider, and their groups are its `groups`.
 Users must not be able to choose their own `preferred_username`, or they could
 take the name of someone else.
+
+While someone uses the site, it asks the provider about them again every 15
+minutes, without them noticing. So a change in their groups has an effect soon,
+and if their account is closed, they are logged out. This needs a refresh token:
+
+- Some providers always give one. Others only do it for the scope
+  `offline_access`, so allow it too. The site asks for it if the provider says
+  that it exists.
+- Without one, groups only change at the next login. The log says so.
+- These tokens are in the database, and so in its copies. They are only useful
+  with the secret of the site.
 
 If there is a reverse proxy in front of the site, it must keep the headers
 `Host` and `Origin`.
@@ -500,8 +565,6 @@ which stores the sessions, needs this one.
 ## Open questions
 
 - Snapshots: format, and when they are taken.
-- How groups are obtained from the auth system. For now, they are expected at
-  each login, so leaving a group only takes effect at the next one.
 - When the trash is emptied. For now, deleted objects stay in the database.
 - What to do with queries that become malformed when something they mention is
   deleted.

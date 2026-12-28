@@ -2,11 +2,13 @@
 //!
 //! The tables are described in `migrations/`.
 
+mod logins;
 mod objects;
 mod open;
 mod permissions;
 mod types;
 
+pub use logins::{LastLogin, end_login, last_login, postpone_check, save_login};
 pub use objects::{Entry, add, add_tagging, find, remove_tagging, replace, select, set_trashed};
 pub use open::{Pool, open, open_in_memory};
 pub use permissions::{can_read, identities, readable, set_groups};

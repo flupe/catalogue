@@ -38,6 +38,8 @@ in
     {
       imports = [ ./module.nix ];
 
+      environment.systemPackages = [ pkgs.sqlite ];
+
       services.catalogue = {
         enable = true;
         url = "https://catalogue.example.org";
@@ -91,9 +93,13 @@ in
                 "openid"
                 "profile"
                 "groups"
+                "offline_access"
+              ];
+              grant_types = [
+                "authorization_code"
+                "refresh_token"
               ];
               authorization_policy = "one_factor";
-              consent_mode = "implicit";
             }
           ];
         };
@@ -115,6 +121,8 @@ in
     };
 
   testScript = ''
+    import json
+
     machine.wait_for_unit("catalogue.service")
     machine.wait_for_unit("nginx.service")
     machine.wait_for_open_port(8080)
@@ -136,9 +144,33 @@ in
             '{"username": "lucas", "password": "authelia", "keepMeLoggedIn": false}'
             "' https://auth.example.org/api/firstfactor"
         )
+        # It asks if we agree, because of the scope offline_access.
+        consent = machine.succeed(
+            f"{curl} --fail --location --output /dev/null --write-out '%{{url_effective}}' '{login}'"
+        )
+        flow = consent.split("flow_id=")[1]
+        answer = {
+            "flow_id": flow,
+            "client_id": "catalogue",
+            "consent": True,
+            "pre_configure": False,
+            "claims": [],
+        }
+        accepted = machine.succeed(
+            f"{curl} --fail --json '{json.dumps(answer)}' https://auth.example.org/api/oidc/consent"
+        )
         # Authelia now sends us back to the page that we wanted.
-        page = machine.succeed(f"{curl} --fail --location '{login}'")
+        back = json.loads(accepted)["data"]["redirect_uri"]
+        page = machine.succeed(f"{curl} --fail --location '{back}'")
         assert "Trash" in page and "@cinema" in page, page
+
+    with subtest("ask Authelia about the groups again"):
+        db = "sqlite3 /var/lib/catalogue/catalogue.db "
+        machine.succeed(db + "'UPDATE login SET checked = 0'")
+        assert "Log out" in machine.succeed(f"{curl} --fail {site}/")
+        checked = machine.succeed(db + "'SELECT unixepoch() - checked < 60 FROM login'")
+        assert checked.strip() == "1", checked
+        machine.fail("journalctl --unit catalogue | grep -E 'update the groups|log in again'")
 
     with subtest("the database is private, and survives a restart"):
         machine.succeed("test -f /var/lib/catalogue/catalogue.db")

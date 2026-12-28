@@ -1,0 +1,55 @@
+//! Who has logged in, and what is needed to update their groups.
+
+use rusqlite::{Connection, OptionalExtension, Result, Transaction, params};
+
+use super::set_groups;
+use crate::model::Person;
+
+/// The last login of a user.
+pub struct LastLogin {
+    /// To ask the provider about them again, if it gave one.
+    pub refresh_token: Option<String>,
+    /// For how many seconds we haven't asked.
+    pub age: i64,
+}
+
+/// `None` if the user never logged in, or can't any more. Names are without `~`.
+pub fn last_login(db: &Connection, user: &str) -> Result<Option<LastLogin>> {
+    db.prepare_cached("SELECT refresh_token, unixepoch() - checked FROM login WHERE user = ?")?
+        .query_row([user], |row| {
+            Ok(LastLogin {
+                refresh_token: row.get(0)?,
+                age: row.get(1)?,
+            })
+        })
+        .optional()
+}
+
+/// Saves what the provider has just said about a user.
+pub fn save_login(
+    db: &Transaction,
+    user: &str,
+    groups: &[Person],
+    refresh_token: Option<&str>,
+) -> Result<()> {
+    db.execute(
+        "INSERT OR REPLACE INTO login VALUES (?, ?, unixepoch())",
+        params![user, refresh_token],
+    )?;
+    set_groups(db, user, groups)
+}
+
+/// Asking the provider didn't work: keep what we know until the next time.
+pub fn postpone_check(db: &Transaction, user: &str) -> Result<()> {
+    db.execute(
+        "UPDATE login SET checked = unixepoch() WHERE user = ?",
+        [user],
+    )?;
+    Ok(())
+}
+
+/// Ends all the sessions of a user, who can log in again if the provider agrees.
+pub fn end_login(db: &Transaction, user: &str) -> Result<()> {
+    db.execute("DELETE FROM login WHERE user = ?", [user])?;
+    Ok(())
+}
