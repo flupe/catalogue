@@ -33,6 +33,7 @@ body, input, textarea, select, button { font: 16px/1.5 monospace }
 body {
   display: grid;
   --columns: clamp(8rem, var(--tree-width, 19rem), 50vw) minmax(0, 1fr);
+  /* leaves at least 16.5rem to the right column, after a gap of 1.5rem */
   --page-size: min(max(20rem, var(--page-width, 60rem)), 100cqw - 18rem);
   grid-template-columns: var(--columns);
   grid-template-rows: auto 1fr;
@@ -349,7 +350,7 @@ body > header {
     position: absolute;
     top: 0;
     left: calc(100% + 1.5rem);
-    width: 16.5rem;
+    width: calc(100cqw - var(--page-size) - 1.5rem); /* all the rest */
     margin: 0;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -533,9 +534,9 @@ summary { cursor: pointer; color: var(--muted) }
   @container (min-width: 54em) {
     .columns {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 16.5rem;
+      grid-template-columns: var(--page-size) minmax(0, 1fr);
       gap: 0 1.5rem;
-      width: calc(100% + 18rem);
+      width: 100cqw;
     }
   }
 
