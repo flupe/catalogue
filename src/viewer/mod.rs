@@ -93,6 +93,11 @@ impl<'a> Viewer<'a> {
         )
     }
 
+    /// All of them, from the most recent.
+    pub fn bookmarks(&self) -> Result<Vec<Entry>> {
+        self.select("kind = 'bookmark' ORDER BY created DESC, id DESC", &[])
+    }
+
     /// The tags of an object.
     pub fn tags_of(&self, id: Id) -> Result<Vec<Entry>> {
         self.select(

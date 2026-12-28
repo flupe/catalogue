@@ -111,7 +111,7 @@ impl<'a> ObjectForm<'a> {
                     placeholder="https://";
             }))
             (self.title())
-            (self.tags("Tags", "Separated by spaces."))
+            (self.tags("Tags", "Separated by commas."))
         }
     }
 
@@ -119,7 +119,7 @@ impl<'a> ObjectForm<'a> {
         html! {
             (self.title())
             (self.key())
-            (self.tags("Inside", "Tags that contain this one."))
+            (self.tags("Inside", "Tags that contain this one, separated by commas."))
         }
     }
 

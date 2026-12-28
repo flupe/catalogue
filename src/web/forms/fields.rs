@@ -23,7 +23,7 @@ pub struct Fields {
     pub key: String,
     pub formula: String,
     pub open: bool,
-    /// Names, separated by spaces.
+    /// Names, separated by commas.
     pub tags: String,
     pub description: String,
     /// Like `~lucas`. If it's empty, whoever fills the form.

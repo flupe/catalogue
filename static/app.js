@@ -9,22 +9,26 @@ EventTarget.prototype.on = function(...args) { this.addEventListener.apply(this,
 // All the data visible to the visitor, used for completion
 const known = JSON.parse($("#suggestions").textContent)
 
-// Each suggestion is [what to write, explanation].
+// Each suggestion has:
+// - kind: also its class in the list, to give it a style
+// - text: what to write
+// - about: an explanation
+const suggestion = (kind, text, about = "") => ({ kind, text, about })
 
-// the aliases used to refer to people
-const people = known.people.map(name =>
-  [name, { public: "everyone", users: "everyone signed in", }[name] ?? ""]
+const persons = known.persons.map(name => suggestion("person", name))
+const groups  = known.groups.map(name =>
+  suggestion("group", name, { public: "everyone", users: "everyone signed in" }[name])
 )
+const tags    = known.tags.map(({ name, title }) => suggestion("tag", name, title))
+const queries = known.queries.map(({ name, title }) => suggestion("query", name, title))
 
-// whether me is an alias
-const me = known.me ? [["me", known.me]] : [];
+// the tags that the visitor can add to things
+const usableTags = tags.filter((_, i) => known.tags[i].usable)
 
-// named objects
-const names = known.names.map(({ name, title }) => [name, title]);
+// in formulas, whoever is logged in can write "me"
+const me = known.me ? [suggestion("person", "me", known.me)] : []
 
-const usableTags = known.names.filter(tag => tag.usable).map(({ name, title }) => [name, title]);
-
-const dates = "30d, 6m, 1y, 2026-12-25";
+const dates = "30d, 6m, 1y, 2026-12-25"
 
 const conditions = [
   ["under:", "anywhere inside a tag or query"],
@@ -36,24 +40,24 @@ const conditions = [
   ["created-by:", "a user"],
   ["owned-by:", "a person or group"],
   ["readable-by:", "a person or group"],
-  ["not", ""], ["or", ""], ["and", ""],
-];
+  ["not"], ["or"], ["and"],
+].map(([text, about]) => suggestion("condition", text, about))
 
 const values = { // what can follow each condition
-  "under": names,
-  "child": names,
-  "kind": [["bookmark", ""], ["tag", ""], ["query", ""]],
-  "created-by": [...me, ...people.filter(([name]) => name.startsWith("~"))],
-  "owned-by": [...me, ...people],
-  "readable-by": [...me, ...people],
-};
+  "under": [...tags, ...queries],
+  "child": [...tags, ...queries],
+  "kind": ["bookmark", "tag", "query"].map(name => suggestion("kind", name)),
+  "created-by": [...me, ...persons],
+  "owned-by": [...me, ...persons, ...groups],
+  "readable-by": [...me, ...persons, ...groups],
+}
 
 // What starts with [typed] comes first, then what has a word that does.
 function matching(typed, items) {
   typed = typed.toLowerCase();
-  const starts = ([name]) => name.toLowerCase().startsWith(typed);
-  const hasWord = ([name, text]) => {
-    const all = (name + " " + text).toLowerCase();
+  const starts = ({ text }) => text.toLowerCase().startsWith(typed);
+  const hasWord = ({ text, about }) => {
+    const all = (text + " " + about).toLowerCase();
     for (let i = all.indexOf(typed); i >= 0; i = all.indexOf(typed, i + 1))
       if (i === 0 || !/[\p{L}\p{N}]/u.test(all[i - 1])) return true;
     return false;
@@ -65,11 +69,11 @@ function matching(typed, items) {
 // Suggestions for a word, and where the part to replace starts in it.
 function suggest(kind, word) {
   if (kind === "tag") return { start: 0, items: matching(word, usableTags) };
-  if (kind === "person") return { start: 0, items: matching(word, people) };
+  if (kind === "person") return { start: 0, items: matching(word, [...persons, ...groups]) };
   const colon = word.indexOf(":");
   if (colon < 0) {
     const typed = word.toLowerCase();
-    return { start: 0, items: conditions.filter(([name]) => name.startsWith(typed)) };
+    return { start: 0, items: conditions.filter(({ text }) => text.startsWith(typed)) };
   }
   const items = values[word.slice(0, colon).toLowerCase()] ?? [];
   return { start: colon + 1, items: matching(word.slice(colon + 1), items) };
@@ -98,7 +102,9 @@ function complete(input) {
   input.setAttribute("aria-controls", list.id)
   input.setAttribute("aria-expanded", "false")
 
-  let items = []         // what is shown: [what to write, explanation]
+  const isTags = input.dataset.complete === "tag"
+
+  let items = []         // the suggestions shown
   let chosen = -1        // the item chosen with the arrows, or -1
   let start = 0, end = 0 // the part of the text to replace
 
@@ -124,7 +130,7 @@ function complete(input) {
   function show() {
     list.hidden = false
     input.setAttribute("aria-expanded", "true")
-    list.replaceChildren(...items.map(([name, explanation], i) => {
+    list.replaceChildren(...items.map(({ kind, text, about }, i) => {
       const li     = document.createElement("li");
       const bubble = document.createElement("span");
       const span   = document.createElement("span");
@@ -132,13 +138,14 @@ function complete(input) {
       bubble.classList.toggle('bubble')
       span.classList.toggle('explainer')
 
+      li.classList.add(kind)
       li.id = `${list.id}-${i}`
       li.setAttribute("role", "option")
       li.setAttribute("aria-selected", "false")
 
       // textContent, never innerHTML: titles are written by users.
-      bubble.textContent = name
-      span.textContent   = explanation
+      bubble.textContent = text
+      span.textContent   = about
 
       li.append(bubble)
       li.append(span)
@@ -159,21 +166,21 @@ function complete(input) {
     close();
     const cursor = input.selectionStart;
     const before = input.value.slice(0, cursor);
-    const wordStart = Math.max(before.lastIndexOf(" "), before.lastIndexOf("(")) + 1;
-    const word = before.slice(wordStart);
+    // Tags are separated by commas, and the rest by spaces.
+    const word = before.match(isTags ? /[^,\s][^,]*$|$/ : /[^ (]*$/)[0];
+    const wordStart = cursor - word.length;
     if (!word && !force) return;
     const suggested = suggest(input.dataset.complete, word);
     start = wordStart + suggested.start;
     end = cursor;
-    items = suggested.items.filter(([name]) => name !== input.value.slice(start, end));
+    items = suggested.items.filter(({ text }) => text !== input.value.slice(start, end));
     if (items.length > 0) show();
   }
 
   function accept(n) {
-    const name = items[n][0];
-    const isCondition = name.endsWith(":"); // a value must follow, like under:movies
-    const text = isCondition ? name : name + " ";
-    const after = input.value.slice(end).replace(/^ /, "");
+    const isCondition = items[n].text.endsWith(":"); // a value must follow, like under:movies
+    const text = items[n].text + (isCondition ? "" : isTags ? ", " : " ");
+    const after = input.value.slice(end).replace(isTags ? /^[\s,]+/ : /^ /, "");
     input.value = input.value.slice(0, start) + text + after;
     input.setSelectionRange(start + text.length, start + text.length);
     input.dispatchEvent(new Event("change", { bubbles: true }));

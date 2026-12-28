@@ -11,53 +11,100 @@ use serde::Serialize;
 
 use crate::{
     error::Result,
-    model::{Kind, Person},
+    model::{Content, Id, Kind, Person},
     viewer::Viewer,
 };
 
 #[derive(Serialize)]
 pub struct Suggestions {
-    /// The tags and queries.
-    names: Vec<Name>,
-    /// Like `~peio` or `@cinema`.
-    people: BTreeSet<String>,
-    /// If someone is logged in.
+    /// Like `~peio`.
+    persons: Vec<String>,
+    /// Like `@cinema`, and also `users` and `public`.
+    groups: Vec<String>,
+    tags: Vec<Tag>,
+    queries: Vec<Query>,
+    /// From the most recent.
+    bookmarks: Vec<Bookmark>,
+    /// Who is logged in, if someone is.
     me: Option<String>,
 }
 
 #[derive(Serialize)]
-struct Name {
+struct Tag {
     /// Short if it's enough: `movies` rather than `public/movies`.
     name: String,
     title: String,
-    /// Is it a tag that the person can add to things?
+    /// Can the person add it to things?
     usable: bool,
+}
+
+#[derive(Serialize)]
+struct Query {
+    /// As for tags.
+    name: String,
+    title: String,
+}
+
+#[derive(Serialize)]
+struct Bookmark {
+    /// Its page is `/o/{id}`.
+    id: Id,
+    title: String,
+    /// Like `en.wikipedia.org`.
+    site: String,
 }
 
 impl Suggestions {
     pub fn new(viewer: &Viewer) -> Result<Self> {
-        let entries = viewer.tags_and_queries()?;
-        let mine: BTreeSet<_> = (entries.iter().map(|entry| &entry.object))
+        let named = viewer.tags_and_queries()?;
+        let mine: BTreeSet<_> = (named.iter().map(|entry| &entry.object))
             .filter(|object| object.owner == viewer.person)
             .filter_map(|object| object.key().map(ToString::to_string))
             .collect();
-        let names = entries.iter().filter_map(|entry| {
-            let object = &entry.object;
-            let key = object.key()?.to_string();
+        let (mut tags, mut queries) = (vec![], vec![]);
+        for object in named.iter().map(|entry| &entry.object) {
+            let (Some(key), Some(full_name)) = (object.key(), object.full_name()) else {
+                continue;
+            };
+            let key = key.to_string();
             // See `store::find`.
             let short = object.owner == viewer.person
                 || object.owner == Person::Public && !mine.contains(&key);
-            Some(Name {
-                name: if short { key } else { object.full_name()? },
-                title: object.title.clone(),
-                usable: object.kind() == Kind::Tag && viewer.can_change(object),
+            let name = if short { key } else { full_name };
+            let title = object.title.clone();
+            if object.kind() == Kind::Tag {
+                let usable = viewer.can_change(object);
+                tags.push(Tag {
+                    name,
+                    title,
+                    usable,
+                });
+            } else {
+                queries.push(Query { name, title });
+            }
+        }
+
+        let bookmarks = viewer.bookmarks()?.into_iter().filter_map(|entry| {
+            let Content::Bookmark { url } = &entry.object.content else {
+                return None;
+            };
+            Some(Bookmark {
+                id: entry.id,
+                site: url.host_str().unwrap_or_default().to_owned(),
+                title: entry.object.title,
             })
         });
+
         let mut people = viewer.people()?;
         people.extend(viewer.identities().iter().map(ToString::to_string));
+        let (persons, groups) = (people.into_iter()).partition(|name| name.starts_with('~'));
+
         Ok(Self {
-            names: names.collect(),
-            people,
+            persons,
+            groups,
+            tags,
+            queries,
+            bookmarks: bookmarks.collect(),
             me: (viewer.person.is_user()).then(|| viewer.person.to_string()),
         })
     }

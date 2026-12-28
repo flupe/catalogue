@@ -158,7 +158,8 @@ impl Tags {
     pub fn read(editor: &Editor, fields: &Fields) -> std::result::Result<Self, Failure> {
         let viewer = editor.viewer;
         let (mut known, mut unknown, mut unknown_words) = (vec![], vec![], vec![]);
-        for word in fields.tags.split_whitespace() {
+        let words = fields.tags.split(',').map(str::trim);
+        for word in words.filter(|word| !word.is_empty()) {
             let name: Name = word.parse().map_err(Problem::new)?;
             if let Some(id) = viewer.find(&name)? {
                 known.push(id);
