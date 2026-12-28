@@ -17,6 +17,8 @@ openidconnect = "4.1.0"
 r2d2 = "0.8.10"
 r2d2_sqlite = "0.35"
 refinery = { version = "0.10.0", features = ["rusqlite"] }
+# Only for this feature: also trusts the certificates of the system.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
 rusqlite = { version = "0.40.2", features = ["bundled", "functions", "url"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

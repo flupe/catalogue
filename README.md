@@ -311,6 +311,80 @@ on any page opens the form in a new tab, filled with its address and title. It's
 a bookmarklet: a bookmark with a small script instead of an address. A few sites
 prevent it from opening a tab.
 
+## Deployment
+
+On NixOS, with flakes:
+
+```nix
+{
+  inputs.catalogue.url = "github:flupe/catalogue";
+
+  outputs = { nixpkgs, catalogue, ... }: {
+    nixosConfigurations.my-server = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [ ./configuration.nix catalogue.nixosModules.default ];
+    };
+  };
+}
+```
+
+Then in `configuration.nix`:
+
+```nix
+{ config, ... }:
+{
+  services.catalogue = {
+    enable = true;
+    url = "https://catalogue.example.org";
+    oidc = {
+      issuer = "https://auth.example.org";
+      clientSecretFile = "/run/secrets/catalogue";
+    };
+  };
+
+  services.nginx = {
+    enable = true;
+    recommendedProxySettings = true;
+    virtualHosts."catalogue.example.org" = {
+      enableACME = true;
+      forceSSL = true;
+      locations."/".proxyPass =
+        "http://127.0.0.1:${toString config.services.catalogue.port}";
+    };
+  };
+}
+```
+
+- The other options are `package`, `listenAddress`, `port` (8080 by default) and
+  `oidc.clientId` (`catalogue` by default). They are in `nix/module.nix`.
+- This was tested with NixOS 26.11. The Rust of an older one may be too old.
+- Without flakes, import `nix/module.nix` directly.
+- The secret must not be in the Nix store, which everyone can read. Tools like
+  `sops-nix` or `agenix` create such files. Only root needs to be able to read
+  it.
+- The database is `/var/lib/catalogue/catalogue.db`. To save a copy while the
+  site is running, as root, with `sqlite3`:
+  `sqlite3 /var/lib/catalogue/catalogue.db ".backup copy.db"`.
+- Tables are updated when a new version starts, and there is no way back: make a
+  copy first.
+
+The provider must know the site. With Authelia, also on NixOS:
+
+```nix
+services.authelia.instances.main.settings.identity_providers.oidc.clients = [{
+  client_id = "catalogue";
+  # From: authelia crypto hash generate pbkdf2 --random
+  client_secret = "$pbkdf2-sha512$...";
+  redirect_uris = [ "https://catalogue.example.org/auth/callback" ];
+  scopes = [ "openid" "profile" "groups" ];
+  authorization_policy = "one_factor";
+}];
+```
+
+This command prints the secret, for `clientSecretFile`, and its hash.
+`nix flake check` tries all this in a virtual machine: it installs the site with
+nginx and Authelia, and logs in.
+
 ## Development
 
 The pages are made by the server. The only JavaScript is for suggestions while
@@ -402,6 +476,7 @@ From the core to the pages:
 - `src/main.rs`: the options, and starting the server
 - `src/sample.sql`: the made-up catalogue
 - `static/`: the style and the JavaScript
+- `flake.nix` and `nix/`: the package, the service for NixOS, and its test
 
 Commands:
 
@@ -409,6 +484,8 @@ Commands:
   on purpose.
 - `cargo clippy --all-targets`: check the code
 - `cargo fmt`: format it
+- `nix develop`: a shell with all these tools
+- `nix fmt`: format the Nix files
 
 `rusqlite` is not the latest version, because `tower-sessions-rusqlite-store`,
 which stores the sessions, needs this one.
