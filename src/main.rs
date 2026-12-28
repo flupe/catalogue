@@ -10,6 +10,7 @@ use catalogue::{
 };
 use clap::Parser;
 use openidconnect::{ClientId, ClientSecret, IssuerUrl};
+use tracing_subscriber::EnvFilter;
 use url::Url;
 
 /// A collaborative bookmark index.
@@ -87,7 +88,9 @@ impl Options {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt::init();
+    tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::new("info,refinery_core=warn"))
+        .init();
     let options = Options::parse();
     let access = options.access()?;
     let db = match &options.db {
@@ -104,6 +107,10 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("can't listen on {}", options.listen))?;
     println!("http://{}", listener.local_addr()?);
-    axum::serve(listener, web::router(db, access)?).await?;
+    axum::serve(
+        listener,
+        web::router(db, options.db.as_deref(), access).await?,
+    )
+    .await?;
     Ok(())
 }

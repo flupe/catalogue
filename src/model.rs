@@ -153,6 +153,8 @@ impl fmt::Display for Kind {
 #[derive(Clone, Debug)]
 pub struct Object {
     pub title: String,
+    /// Any text, with several lines.
+    pub description: String,
     /// Who can change it. The owner of a tag can also add it to objects.
     pub owner: Person,
     /// Who can read it, in addition to the owner.

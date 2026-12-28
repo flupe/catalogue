@@ -2,8 +2,66 @@
 // must stay usable without it.
 //
 // It applies to fields that have a "data-complete" attribute, which says what to
-// suggest. The suggestions themselves come from the server: see complete.ml.
+// suggest. What exists is written in the page by the server: see suggestions.rs.
 "use strict";
+
+const known = JSON.parse(document.getElementById("suggestions").textContent);
+
+// Each suggestion is [what to write, explanation].
+const people = known.people.map(name => [name, {
+  "g:public": "everyone", "g:signed-users": "everyone signed in",
+}[name] ?? ""]);
+const me = known.me ? [["me", known.me]] : [];
+const names = known.names.map(({ name, title }) => [name, title]);
+const usableTags = known.names.filter(tag => tag.usable).map(({ name, title }) => [name, title]);
+const dates = "30d, 6m, 1y, 2026-12-25";
+const conditions = [
+  ["under:", "anywhere inside a tag or query"],
+  ["child:", "directly inside a tag or query"],
+  ["kind:", "bookmark, tag or query"],
+  ["url:", "domain, with an optional path"],
+  ["after:", dates],
+  ["before:", dates],
+  ["created-by:", "a user"],
+  ["owned-by:", "a person or group"],
+  ["readable-by:", "a person or group"],
+  ["not", ""], ["or", ""], ["and", ""],
+];
+const values = { // what can follow each condition
+  "under": names,
+  "child": names,
+  "kind": [["bookmark", ""], ["tag", ""], ["query", ""]],
+  "created-by": [...me, ...people.filter(([name]) => name.startsWith("u:"))],
+  "owned-by": [...me, ...people],
+  "readable-by": [...me, ...people],
+};
+
+// What starts with [typed] comes first, then what has a word that does.
+function matching(typed, items) {
+  typed = typed.toLowerCase();
+  const starts = ([name]) => name.toLowerCase().startsWith(typed);
+  const hasWord = ([name, text]) => {
+    const all = (name + " " + text).toLowerCase();
+    for (let i = all.indexOf(typed); i >= 0; i = all.indexOf(typed, i + 1))
+      if (i === 0 || !/[\p{L}\p{N}]/u.test(all[i - 1])) return true;
+    return false;
+  };
+  const others = items.filter(item => !starts(item) && hasWord(item));
+  return [...items.filter(starts), ...others].slice(0, 8);
+}
+
+// Suggestions for a word, and where the part to replace starts in it.
+function suggest(kind, word) {
+  if (kind === "tag") return { start: 0, items: matching(word, usableTags) };
+  if (kind === "person") return { start: 0, items: matching(word, people) };
+  const colon = word.indexOf(":");
+  if (colon < 0) {
+    const typed = word.toLowerCase();
+    return { start: 0, items: conditions.filter(([name]) => name.startsWith(typed)) };
+  }
+  const items = values[word.slice(0, colon).toLowerCase()] ?? [];
+  return { start: colon + 1, items: matching(word.slice(colon + 1), items) };
+}
 
 let count = 0; // to give each list a different id
 
@@ -22,11 +80,8 @@ function complete(input) {
   let items = []; // what is shown: [what to write, explanation]
   let chosen = -1; // the item chosen with the arrows, or -1
   let start = 0, end = 0; // the part of the text to replace
-  let request = null; // the one being waited for
 
   function close() {
-    if (request) request.abort();
-    request = null;
     list.hidden = true;
     items = [];
     chosen = -1;
@@ -63,30 +118,20 @@ function complete(input) {
     input.setAttribute("aria-expanded", "true");
   }
 
-  // Asks for suggestions for the word before the cursor. If there is no word yet,
-  // only when [force] is true.
-  async function open(force) {
+  // Suggests something for the word before the cursor. If there is no word yet, only
+  // when [force] is true.
+  function open(force) {
     close();
     const cursor = input.selectionStart;
     const before = input.value.slice(0, cursor);
     const wordStart = Math.max(before.lastIndexOf(" "), before.lastIndexOf("(")) + 1;
     const word = before.slice(wordStart);
     if (!word && !force) return;
-    const mine = request = new AbortController();
-    try {
-      const query = new URLSearchParams({ kind: input.dataset.complete, word });
-      const response = await fetch("/complete?" + query, { signal: mine.signal });
-      if (!response.ok) return;
-      const answer = await response.json();
-      if (request !== mine) return; // something else was typed since
-      start = wordStart + answer.start;
-      end = cursor;
-      items = answer.items.filter(([name]) => name !== input.value.slice(start, end));
-      if (items.length > 0) show();
-    } catch (error) {
-      // Not worth telling: the field works without suggestions.
-      if (error.name !== "AbortError") console.warn("no suggestions:", error);
-    }
+    const suggested = suggest(input.dataset.complete, word);
+    start = wordStart + suggested.start;
+    end = cursor;
+    items = suggested.items.filter(([name]) => name !== input.value.slice(start, end));
+    if (items.length > 0) show();
   }
 
   function accept(n) {
@@ -122,10 +167,10 @@ function complete(input) {
 document.querySelectorAll("[data-complete]").forEach(complete);
 
 // Listing people also chooses the option "Its owner and".
-const people = document.getElementById("people");
-if (people)
+const readers = document.getElementById("people");
+if (readers)
   for (const event of ["input", "change"])
-    people.addEventListener(event, () => {
-      if (people.value.trim())
+    readers.addEventListener(event, () => {
+      if (readers.value.trim())
         document.querySelector("input[name=see][value=people]").checked = true;
     });

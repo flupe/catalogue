@@ -34,6 +34,7 @@ impl World {
     fn add(&self, owner: &str, title: &str, content: Content) {
         let object = Object {
             title: title.into(),
+            description: String::new(),
             owner: owner.parse().unwrap(),
             readers: vec![],
             creator: "lucas".into(),

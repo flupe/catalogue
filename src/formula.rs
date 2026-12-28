@@ -4,7 +4,7 @@
 //! and the parentheses apply to. Then `condition` interprets each word, like
 //! `under:movies`.
 
-use std::fmt;
+use std::{collections::BTreeSet, fmt};
 
 use jiff::{ToSpan, civil::Date};
 use url::Url;
@@ -153,6 +153,17 @@ impl Formula {
         self.write(Level::Or, &|id| {
             name(id).unwrap_or_else(|| "(unknown)".to_owned())
         })
+    }
+
+    /// The tags and queries in the formula.
+    pub fn mentions(&self) -> BTreeSet<Id> {
+        let mut ids = BTreeSet::new();
+        self.for_each(&mut |condition| {
+            if let Condition::Under(id) | Condition::Child(id) = condition {
+                ids.insert(*id);
+            }
+        });
+        ids
     }
 
     /// The text to store in the database. Tags and queries are mentioned by id, as if

@@ -11,7 +11,6 @@ use rusqlite::{
     params, params_from_iter,
     types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, Type, ValueRef},
 };
-use rusqlite_migration::{M, Migrations};
 use url::Url;
 
 use crate::{
@@ -19,27 +18,37 @@ use crate::{
     model::{Content, Id, Name, Object, Person},
 };
 
-/// The changes to the tables since the first version, in order. Never modify one
-/// that is already in use: add another.
-const MIGRATIONS: &[M] = &[
-    M::up(include_str!("../migrations/1-initial.sql")),
-    M::up(include_str!("../migrations/2-sessions.sql")),
-];
+/// The changes to the tables since the first version, in order: see the folder
+/// `migrations`. Never modify one that is already in use: add another.
+mod migrations {
+    refinery::embed_migrations!("migrations");
+}
 
 /// Opens the database, and creates it if needed.
-pub fn open(path: &Path) -> rusqlite_migration::Result<Connection> {
+pub fn open(path: &Path) -> anyhow::Result<Connection> {
     prepare(Connection::open(path)?)
 }
 
-/// An empty database that is never written to a file, for tests.
-pub fn open_in_memory() -> rusqlite_migration::Result<Connection> {
+/// An empty database that is never written to a file.
+pub fn open_in_memory() -> anyhow::Result<Connection> {
     prepare(Connection::open_in_memory()?)
 }
 
-fn prepare(mut db: Connection) -> rusqlite_migration::Result<Connection> {
+fn prepare(mut db: Connection) -> anyhow::Result<Connection> {
+    // Otherwise, our tables would be added to the file of another program.
+    let (tables, ours): (u32, bool) = db.query_row(
+        "SELECT count(*), coalesce(max(name = 'refinery_schema_history'), 0)
+         FROM sqlite_schema WHERE type = 'table'",
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    anyhow::ensure!(
+        tables == 0 || ours,
+        "this database wasn't made by this version of Catalogue"
+    );
     db.pragma_update(None, "journal_mode", "wal")?;
     db.pragma_update(None, "foreign_keys", true)?;
-    Migrations::from_slice(MIGRATIONS).to_latest(&mut db)?;
+    migrations::migrations::runner().run(&mut db)?;
     // Makes `UrlPrefix::matches` available in SQL.
     db.create_scalar_function(
         "url_matches",
@@ -140,7 +149,6 @@ pub fn find(db: &Connection, viewer: &Person, name: &Name) -> Result<Option<Id>>
 pub struct Entry {
     pub id: Id,
     pub object: Object,
-    pub description: String,
 }
 
 /// The objects that satisfy a condition in SQL, which an order can follow. This
@@ -179,8 +187,8 @@ fn read_entry(db: &Connection, row: &Row) -> Result<Entry> {
             creator: row.get("creator")?,
             created: parse(row, "created")?,
             content,
+            description: row.get("description")?,
         },
-        description: row.get("description")?,
     })
 }
 
@@ -197,28 +205,51 @@ where
 
 /// Adds an object. This doesn't check any permission.
 pub fn add(db: &Transaction, object: &Object) -> Result<Id> {
-    let key = object.key().map(ToString::to_string);
+    save(db, None, object)
+}
+
+/// Replaces everything in an object, except its kind, creator and date. This doesn't
+/// check any permission.
+pub fn replace(db: &Transaction, id: Id, object: &Object) -> Result<()> {
+    save(db, Some(id), object)?;
+    Ok(())
+}
+
+/// Without an id, adds the object.
+fn save(db: &Transaction, id: Option<Id>, object: &Object) -> Result<Id> {
     let (url, formula, open) = match &object.content {
         Content::Bookmark { url } => (Some(url.as_str()), None, None),
         Content::Tag { .. } => (None, None, None),
         Content::Query { formula, open, .. } => (None, Some(formula), Some(open)),
     };
-    db.prepare_cached(
-        "INSERT INTO object (kind, title, owner, creator, created, url, key, formula, open) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    )?
-    .execute(params![
-        object.kind().to_string(),
-        object.title,
-        object.owner,
-        object.creator,
-        object.created.to_string(),
-        url,
-        key,
-        formula,
-        open,
-    ])?;
-    let id = db.last_insert_rowid();
+    let id = db
+        .prepare_cached(
+            "INSERT INTO object \
+               (id, kind, creator, created, title, description, owner, url, key, formula, open) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             ON CONFLICT (id) DO UPDATE SET \
+               title = excluded.title, description = excluded.description, \
+               owner = excluded.owner, url = excluded.url, key = excluded.key, \
+               formula = excluded.formula, open = excluded.open \
+             RETURNING id",
+        )?
+        .query_row(
+            params![
+                id,
+                object.kind().to_string(),
+                object.creator,
+                object.created.to_string(),
+                object.title,
+                object.description,
+                object.owner,
+                url,
+                object.key().map(ToString::to_string),
+                formula,
+                open,
+            ],
+            |row| row.get(0),
+        )?;
+    db.execute("DELETE FROM reader WHERE object = ?", [id])?;
     for reader in &object.readers {
         db.prepare_cached("INSERT OR IGNORE INTO reader VALUES (?, ?)")?
             .execute(params![id, reader])?;
@@ -237,6 +268,24 @@ pub fn add_tagging(
 ) -> Result<()> {
     db.prepare_cached("INSERT OR IGNORE INTO tagging VALUES (?, ?, ?, ?)")?
         .execute(params![tag, target, creator, created.to_string()])?;
+    Ok(())
+}
+
+/// This doesn't check any permission.
+pub fn remove_tagging(db: &Transaction, tag: Id, target: Id) -> Result<()> {
+    db.execute(
+        "DELETE FROM tagging WHERE tag = ? AND target = ?",
+        [tag, target],
+    )?;
+    Ok(())
+}
+
+/// Moves an object to the trash, or restores it. This doesn't check any permission.
+pub fn set_trashed(db: &Transaction, id: Id, trashed: bool) -> Result<()> {
+    db.execute(
+        "UPDATE object SET trashed = iif(?, datetime('now'), NULL) WHERE id = ?",
+        params![trashed, id],
+    )?;
     Ok(())
 }
 

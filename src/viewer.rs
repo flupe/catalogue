@@ -3,25 +3,25 @@
 //! Pages must read everything through [`Viewer`], which leaves out what the person
 //! can't read. Nothing they can't see should appear, not even in a count.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use jiff::civil::Date;
 use rusqlite::{Result, ToSql, Transaction, params_from_iter};
 
 use crate::{
     engine::{self, Answer},
-    formula::{Condition, Formula, SyntaxError},
-    model::{Id, Person},
+    formula::{Formula, SyntaxError},
+    model::{Id, Object, Person},
     store::{self, Entry},
 };
 
 /// Someone looking at the catalogue. All that they see in one page comes from the
 /// same transaction, so it's consistent.
 pub struct Viewer<'a> {
-    db: &'a Transaction<'a>,
+    pub(crate) db: &'a Transaction<'a>,
     pub person: Person,
     identities: Vec<Person>,
-    today: Date,
+    pub today: Date,
 }
 
 impl<'a> Viewer<'a> {
@@ -35,16 +35,31 @@ impl<'a> Viewer<'a> {
         })
     }
 
+    /// The condition in SQL for an object to be readable. Its parameters are the
+    /// identities, and must come first.
+    fn readable(&self) -> String {
+        let names = (1..=self.identities.len()).map(|i| format!("?{i}"));
+        store::readable(&names.collect::<Vec<_>>())
+    }
+
     /// The objects that satisfy a condition in SQL, where each `?` stands for one of
     /// the `params`. An order can follow the condition.
     fn select(&self, condition: &str, params: &[&dyn ToSql]) -> Result<Vec<Entry>> {
-        let names: Vec<_> = (1..=self.identities.len())
-            .map(|i| format!("?{i}"))
-            .collect();
-        let condition = format!("{} AND {condition}", store::readable(&names));
+        let condition = format!("{} AND {condition}", self.readable());
         let identities = self.identities.iter().map(|person| person as &dyn ToSql);
         let params = params_from_iter(identities.chain(params.iter().copied()));
         store::select(self.db, &condition, params)
+    }
+
+    /// Everyone that this person counts as. See [`store::identities`].
+    pub fn identities(&self) -> &[Person] {
+        &self.identities
+    }
+
+    /// Does this person belong to the owner? This is needed to change an object, and
+    /// to add a tag to something. In any case, visitors can't change anything.
+    pub fn can_change(&self, object: &Object) -> bool {
+        matches!(self.person, Person::User(_)) && self.identities.contains(&object.owner)
     }
 
     pub fn get(&self, id: Id) -> Result<Option<Entry>> {
@@ -81,9 +96,34 @@ impl<'a> Viewer<'a> {
         )
     }
 
-    /// The other bookmarks with the same address.
-    pub fn same_address(&self, bookmark: Id, url: &str) -> Result<Vec<Entry>> {
-        self.select("url = ? AND id <> ? ORDER BY id", &[&url, &bookmark])
+    /// The bookmarks with this address, except one of them.
+    pub fn same_address(&self, except: Option<Id>, url: &str) -> Result<Vec<Entry>> {
+        self.select("url = ? AND id IS NOT ? ORDER BY id", &[&url, &except])
+    }
+
+    pub fn tags_and_queries(&self) -> Result<Vec<Entry>> {
+        self.select("kind <> 'bookmark' ORDER BY key, id", &[])
+    }
+
+    /// The people that appear on objects. Some may not be able to log in any more.
+    pub fn people(&self) -> Result<BTreeSet<String>> {
+        let readable = self.readable();
+        let mut people = self.db.prepare_cached(&format!(
+            "SELECT owner FROM object WHERE {readable}
+             UNION SELECT 'u:' || creator FROM object WHERE {readable}
+             UNION SELECT person FROM reader JOIN object ON id = reader.object WHERE {readable}"
+        ))?;
+        people
+            .query_map(params_from_iter(&self.identities), |row| row.get(0))?
+            .collect()
+    }
+
+    /// What this person can restore, starting with the last deleted.
+    pub(crate) fn trash(&self) -> Result<Vec<Entry>> {
+        let owners = vec!["?"; self.identities.len()].join(", ");
+        let condition =
+            format!("trashed IS NOT NULL AND owner IN ({owners}) ORDER BY trashed DESC, id DESC");
+        store::select(self.db, &condition, params_from_iter(&self.identities))
     }
 
     /// Tags from which all the others can be reached: those that aren't in another
@@ -148,23 +188,16 @@ impl<'a> Viewer<'a> {
         }
     }
 
-    /// The text of a formula, or `None` if it mentions something that this person
-    /// can't see.
-    pub fn display(&self, formula: &Formula) -> Result<Option<String>> {
-        let mut mentioned = HashSet::new();
-        formula.for_each(&mut |condition| {
-            if let Condition::Under(id) | Condition::Child(id) = condition {
-                mentioned.insert(*id);
-            }
-        });
+    /// The text of a formula, and whether it's complete: what this person can't see is
+    /// replaced by "(unknown)".
+    pub fn display(&self, formula: &Formula) -> Result<(String, bool)> {
         let mut names = HashMap::new();
-        for id in mentioned {
-            match self.get(id)?.and_then(|entry| entry.object.full_name()) {
-                Some(name) => names.insert(id, name),
-                None => return Ok(None),
-            };
+        for id in formula.mentions() {
+            let name = self.get(id)?.and_then(|entry| entry.object.full_name());
+            names.insert(id, name);
         }
-        Ok(Some(formula.display(|id| names.get(&id).cloned())))
+        let complete = names.values().all(Option::is_some);
+        Ok((formula.display(|id| names[&id].clone()), complete))
     }
 
     pub fn search(&self, formula: &Formula) -> std::result::Result<Answer, engine::Error> {

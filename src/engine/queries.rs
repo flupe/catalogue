@@ -26,11 +26,8 @@ pub struct Query {
 
 impl Query {
     fn new(db: &Connection, open: &OpenQueries, owner: &Person, formula: Formula) -> Result<Self> {
-        let (mut mentions, mut unders) = (BTreeSet::new(), BTreeSet::new());
+        let mut unders = BTreeSet::new();
         formula.for_each(&mut |condition| {
-            if let Condition::Under(id) | Condition::Child(id) = condition {
-                mentions.insert(*id);
-            }
             if let Condition::Under(id) = condition {
                 unders.insert(*id);
             }
@@ -41,8 +38,8 @@ impl Query {
         Ok(Self {
             identities: store::identities(db, owner)?,
             meets: meets.collect::<Result<_>>()?,
+            mentions: formula.mentions(),
             formula,
-            mentions,
         })
     }
 

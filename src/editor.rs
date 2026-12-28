@@ -1,0 +1,189 @@
+//! What someone can change in the catalogue.
+//!
+//! All changes must go through [`Editor`], which checks that they are allowed. The
+//! caller must cancel the transaction if there is an error, because part of the
+//! change could already be done.
+
+use rusqlite::{ErrorCode, Result as SqlResult};
+
+use crate::{
+    model::{Content, Id, Kind, Object, Person},
+    store::{self, Entry},
+    viewer::Viewer,
+};
+
+/// Someone who is logged in, and can make changes.
+pub struct Editor<'a> {
+    pub viewer: &'a Viewer<'a>,
+    /// Without `u:`.
+    pub name: &'a str,
+}
+
+/// Why a change isn't possible.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// It doesn't exist, or the person can't see or change it.
+    #[error("not found")]
+    NotFound,
+    /// The message is for the person who tried.
+    #[error("{0}")]
+    Invalid(String),
+    #[error(transparent)]
+    Database(#[from] rusqlite::Error),
+}
+
+type Result<T> = std::result::Result<T, Error>;
+
+impl<'a> Editor<'a> {
+    /// `None` if this person isn't logged in.
+    pub fn new(viewer: &'a Viewer) -> Option<Self> {
+        match &viewer.person {
+            Person::User(name) => Some(Self { viewer, name }),
+            _ => None,
+        }
+    }
+
+    /// An object that this person can change.
+    pub fn owned(&self, id: Id) -> Result<Entry> {
+        let entry = self.viewer.get(id)?;
+        entry
+            .filter(|entry| self.viewer.can_change(&entry.object))
+            .ok_or(Error::NotFound)
+    }
+
+    pub fn add(&self, object: &Object) -> Result<Id> {
+        self.check(object)?;
+        let id = store::add(self.viewer.db, object).map_err(|e| name_taken(e, object))?;
+        self.check_mentions(object)?;
+        Ok(id)
+    }
+
+    /// Replaces everything in an object, except its kind, creator and date.
+    pub fn replace(&self, id: Id, new: &Object) -> Result<()> {
+        let old = self.owned(id)?.object;
+        self.check(new)?;
+        store::replace(self.viewer.db, id, new).map_err(|e| name_taken(e, new))?;
+        // A query can already be broken, and must stay possible to rename.
+        if formula(&old) != formula(new) || old.owner != new.owner {
+            self.check_mentions(new)?;
+        }
+        Ok(())
+    }
+
+    fn check(&self, object: &Object) -> Result<()> {
+        let title = &object.title;
+        if title.trim().is_empty() || title.contains(char::is_control) {
+            return Err(Error::Invalid("the title must be one line of text".into()));
+        }
+        if let Content::Bookmark { url } = &object.content
+            && !is_web(url.as_str())
+        {
+            return Err(Error::Invalid(
+                "the address must start with http:// or https://".into(),
+            ));
+        }
+        if !self.viewer.can_change(object) {
+            return Err(Error::Invalid(format!(
+                "you can't make {} the owner, because you don't belong to it",
+                object.owner
+            )));
+        }
+        Ok(())
+    }
+
+    /// A query runs with the rights of its owner, so they must be able to read what
+    /// it mentions. This is checked once the query is saved, since it can mention
+    /// itself.
+    fn check_mentions(&self, object: &Object) -> Result<()> {
+        let Some(formula) = formula(object) else {
+            return Ok(());
+        };
+        let identities = store::identities(self.viewer.db, &object.owner)?;
+        for id in formula.mentions() {
+            if !store::can_read(self.viewer.db, &identities, id)? {
+                let name = self.viewer.get(id)?.and_then(|e| e.object.full_name());
+                return Err(Error::Invalid(format!(
+                    "the query would run with the rights of its owner, {}, who can't see {}",
+                    object.owner,
+                    name.unwrap_or("something that it mentions".into())
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// A tag that this person can add to things.
+    fn usable_tag(&self, id: Id) -> Result<Entry> {
+        let tag = self.viewer.get(id)?.ok_or(Error::NotFound)?;
+        let name = tag.object.full_name().unwrap_or_default();
+        if tag.object.kind() != Kind::Tag {
+            return Err(Error::Invalid(format!(
+                "{name} is a query, and only tags can contain things"
+            )));
+        }
+        if !self.viewer.can_change(&tag.object) {
+            return Err(Error::Invalid(format!(
+                "only the owner of {name} can put things in it"
+            )));
+        }
+        Ok(tag)
+    }
+
+    pub fn tag(&self, tag: Id, target: Id) -> Result<()> {
+        self.usable_tag(tag)?;
+        self.viewer.get(target)?.ok_or(Error::NotFound)?;
+        store::add_tagging(self.viewer.db, tag, target, self.name, self.viewer.today)?;
+        Ok(())
+    }
+
+    pub fn untag(&self, tag: Id, target: Id) -> Result<()> {
+        self.usable_tag(tag)?;
+        self.viewer.get(target)?.ok_or(Error::NotFound)?;
+        store::remove_tagging(self.viewer.db, tag, target)?;
+        Ok(())
+    }
+
+    /// Moves something to the trash, where it no longer exists for anyone. Its
+    /// taggings are kept, and come back with it.
+    pub fn delete(&self, id: Id) -> Result<()> {
+        self.owned(id)?;
+        store::set_trashed(self.viewer.db, id, true)?;
+        Ok(())
+    }
+
+    /// What this person can restore, starting with the last deleted.
+    pub fn trash(&self) -> SqlResult<Vec<Entry>> {
+        self.viewer.trash()
+    }
+
+    pub fn restore(&self, id: Id) -> Result<()> {
+        let trash = self.trash()?;
+        let entry = trash.iter().find(|entry| entry.id == id);
+        let object = &entry.ok_or(Error::NotFound)?.object;
+        store::set_trashed(self.viewer.db, id, false).map_err(|e| name_taken(e, object))
+    }
+}
+
+/// Other addresses, like `javascript:`, could run code in the browser of whoever
+/// follows them.
+pub fn is_web(url: &str) -> bool {
+    url.starts_with("http://") || url.starts_with("https://")
+}
+
+fn formula(object: &Object) -> Option<&crate::formula::Formula> {
+    match &object.content {
+        Content::Query { formula, .. } => Some(formula),
+        _ => None,
+    }
+}
+
+/// The only constraint of the tables that a person can break is that names are
+/// unique.
+fn name_taken(error: rusqlite::Error, object: &Object) -> Error {
+    match (error.sqlite_error_code(), object.full_name()) {
+        (Some(ErrorCode::ConstraintViolation), Some(name)) => {
+            Error::Invalid(format!("there is already something named {name}"))
+        }
+        _ => Error::Database(error),
+    }
+}

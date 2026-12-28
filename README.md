@@ -276,16 +276,17 @@ only useful for this.
 ### Visibility of new bookmarks
 
 Tagging a bookmark with a private tag doesn't make the bookmark private.
-The form for adding a bookmark must show clearly who will be able to read it.
+The form for adding a bookmark must show clearly who will be able to read it. By
+default, this is everyone signed in.
 
 ## Development
 
-The pages are made by the server. The only JavaScript will be for suggestions
-while typing, and everything will work without it. Nothing is cached: queries
-are run by SQLite at each request.
+The pages are made by the server. The only JavaScript is for suggestions while
+typing, and everything works without it. Nothing is cached: queries are run by
+SQLite at each request.
 
-For now, the site is read-only. To try it with a made-up catalogue, without a
-login, seen by everyone or by Lucas:
+To try the site with a made-up catalogue, without a login, seen by everyone or
+by Lucas (who can also change it, until the server stops):
 
     cargo run
     cargo run -- --viewer u:lucas
@@ -331,10 +332,12 @@ Then open <http://localhost:8080>, and log in as `1`.
 - `src/store.rs`: opens the database, and says who can read what
 - `src/engine/`: finds the results of queries, by translating them to SQL
 - `src/viewer.rs`: what someone can see. Pages read everything through it.
-- `src/web/`: the addresses of the site, the HTML of its pages, and the login
+- `src/editor.rs`: what someone can change. All changes go through it.
+- `src/web/`: the addresses of the site, the HTML of its pages, the forms, and
+  the login
 - `src/main.rs`: the options, and starting the server
 - `src/sample.sql`: the made-up catalogue
-- `static/`: the style and the JavaScript (not used yet)
+- `static/`: the style and the JavaScript
 
 Commands:
 
@@ -343,9 +346,11 @@ Commands:
 - `cargo clippy --all-targets`: check the code
 - `cargo fmt`: format it
 
+`rusqlite` is not the latest version, because `tower-sessions-rusqlite-store`,
+which stores the sessions, needs this one.
+
 ## Open questions
 
-- The default reader of a new bookmark.
 - Snapshots: format, and when they are taken.
 - How groups are obtained from the auth system. For now, they are expected at
   each login, so leaving a group only takes effect at the next one.

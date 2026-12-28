@@ -24,7 +24,7 @@ nav { display: flex; gap: 0.75rem; align-items: center; }
 form.fields { display: block; min-width: 0; }
 .field { margin: 1rem 0; }
 .field:not(fieldset) > label, legend { display: block; font-weight: 600; padding: 0; }
-.field input:not([type=radio]), textarea, select {
+.field input:not([type=radio], [type=checkbox]), textarea, select {
   width: 100%; box-sizing: border-box; font: inherit; padding: 0.35rem 0.5rem;
 }
 textarea { min-height: 5rem; }
