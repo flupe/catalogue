@@ -4,10 +4,11 @@ use maud::{DOCTYPE, Html, html};
 use rusqlite::Result;
 use url::form_urlencoded;
 
+use super::Visitor;
 use crate::{
     engine::{Answer, Error},
     formula::{Condition, Formula},
-    model::{Content, Id, Kind},
+    model::{Content, Id, Kind, Person},
     store::Entry,
     viewer::Viewer,
 };
@@ -15,49 +16,83 @@ use crate::{
 const PAGE_SIZE: usize = 50;
 const MAX_UNDECIDED: usize = 20;
 
-/// What all the pages share. `search` is the text of the search field.
-fn layout(title: &str, search: &str, contents: Html) -> Html {
-    html! {
-        (DOCTYPE)
-        html lang="en" {
-            head {
-                meta charset="utf-8";
-                meta name="viewport" content="width=device-width, initial-scale=1";
-                title { (title) " - Catalogue" }
-                link rel="stylesheet" href="/style.css";
-            }
-            body {
-                header {
-                    a href="/" { "Catalogue" }
-                    form action="/search" {
-                        input type="search" name="q" value=(search) aria-label="Search"
-                            placeholder="under:movies after:30d" autocomplete="off"
-                            spellcheck="false";
-                        button { "Search" }
-                    }
+/// The contents of a page, without what they all share.
+pub struct Page {
+    title: String,
+    /// The text of the search field.
+    search: String,
+    contents: Html,
+}
+
+impl Page {
+    fn new(title: &str, contents: Html) -> Self {
+        Self {
+            title: title.to_owned(),
+            search: String::new(),
+            contents,
+        }
+    }
+
+    /// A page with only a sentence.
+    pub fn message(text: &str) -> Self {
+        Self::new(text, html! { p { (text) } })
+    }
+
+    /// The whole page, as shown to this person.
+    pub fn render(&self, visitor: &Visitor) -> Html {
+        html! {
+            (DOCTYPE)
+            html lang="en" {
+                head {
+                    meta charset="utf-8";
+                    meta name="viewport" content="width=device-width, initial-scale=1";
+                    title { (self.title) " - Catalogue" }
+                    link rel="stylesheet" href="/style.css";
                 }
-                main { (contents) }
+                body {
+                    header {
+                        a href="/" { "Catalogue" }
+                        form action="/search" {
+                            input type="search" name="q" value=(self.search) aria-label="Search"
+                                placeholder="under:movies after:30d" autocomplete="off"
+                                spellcheck="false";
+                            button { "Search" }
+                        }
+                        (account(visitor))
+                    }
+                    main { (self.contents) }
+                }
             }
         }
     }
 }
 
-/// A page with only a sentence.
-pub fn message(text: &str) -> Html {
-    layout(text, "", html! { p { (text) } })
+fn account(visitor: &Visitor) -> Html {
+    html! {
+        @if visitor.site.can_login {
+            @if let Person::User(name) = &visitor.person {
+                form.account action="/logout" method="post" {
+                    span { (name) }
+                    button { "Log out" }
+                }
+            } @else {
+                a href=(address("/login", &[("to", &visitor.address)])) { "Log in" }
+            }
+        }
+    }
 }
 
-pub fn home(viewer: &Viewer) -> Result<Html> {
+pub fn home(viewer: &Viewer) -> Result<Page> {
     let contents = html! {
         (section("Tags", &viewer.top_tags()?))
         (section("Latest bookmarks", &viewer.latest_bookmarks(20)?))
         p { a href=(search_address("kind:bookmark", 1)) { "All bookmarks" } }
     };
-    Ok(layout("Home", "", contents))
+    Ok(Page::new("Home", contents))
 }
 
 /// The page of a bookmark, tag or query.
-pub fn object(viewer: &Viewer, entry: &Entry, page: usize) -> Result<Html> {
+pub fn object(viewer: &Viewer, entry: &Entry, page: usize) -> Result<Page> {
     let object = &entry.object;
     let tags = viewer.tags_of(entry.id)?;
     let contents = html! {
@@ -83,7 +118,7 @@ pub fn object(viewer: &Viewer, entry: &Entry, page: usize) -> Result<Html> {
             }
         }
     };
-    Ok(layout(&object.title, "", contents))
+    Ok(Page::new(&object.title, contents))
 }
 
 fn bookmark(viewer: &Viewer, id: Id, url: &str) -> Result<Html> {
@@ -118,7 +153,7 @@ fn inside(viewer: &Viewer, entry: &Entry, page: usize) -> Result<Html> {
     };
     let under = answer(viewer, &Formula::Is(Condition::Under(entry.id)))?.unwrap_or_default();
     let name = entry.object.full_name().unwrap_or_default();
-    let address = |page| format!("/o/{}?page={page}", entry.id);
+    let page_address = |page| format!("/o/{}?page={page}", entry.id);
     Ok(html! {
         @if children == Answer::default() { p.info { "Nothing here." } }
         @if under.results.len() > children.results.len() {
@@ -128,13 +163,13 @@ fn inside(viewer: &Viewer, entry: &Entry, page: usize) -> Result<Html> {
                 }
             }
         }
-        (results(viewer, &children, page, address)?)
+        (results(viewer, &children, page, page_address)?)
     })
 }
 
-pub fn search(viewer: &Viewer, text: &str, page: usize) -> Result<Html> {
+pub fn search(viewer: &Viewer, text: &str, page: usize) -> Result<Page> {
     if text.trim().is_empty() {
-        return Ok(layout("Search", "", html! {}));
+        return Ok(Page::new("Search", html! {}));
     }
     let contents = match viewer.parse(text)? {
         Err(error) => {
@@ -158,7 +193,11 @@ pub fn search(viewer: &Viewer, text: &str, page: usize) -> Result<Html> {
             }
         },
     };
-    Ok(layout(text, text, contents))
+    Ok(Page {
+        title: text.to_owned(),
+        search: text.to_owned(),
+        contents,
+    })
 }
 
 /// `None` if the formula is malformed.
@@ -249,10 +288,16 @@ fn summary(entry: &Entry) -> Html {
 }
 
 fn search_address(formula: &str, page: usize) -> String {
-    let mut query = form_urlencoded::Serializer::new(String::new());
-    query.append_pair("q", formula);
-    if page > 1 {
-        query.append_pair("page", &page.to_string());
-    }
-    format!("/search?{}", query.finish())
+    let page = page.to_string();
+    let parameters = [("q", formula), ("page", &page)];
+    // The first page doesn't need its number.
+    address("/search", &parameters[..if page == "1" { 1 } else { 2 }])
+}
+
+/// An address with parameters, like `/search?q=kind%3Atag`.
+fn address(path: &str, parameters: &[(&str, &str)]) -> String {
+    let query = form_urlencoded::Serializer::new(String::new())
+        .extend_pairs(parameters)
+        .finish();
+    format!("{path}?{query}")
 }

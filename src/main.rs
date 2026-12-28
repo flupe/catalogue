@@ -3,8 +3,14 @@
 use std::{net::SocketAddr, path::PathBuf};
 
 use anyhow::{Context, ensure};
-use catalogue::{model::Person, store, web};
+use catalogue::{
+    model::Person,
+    store,
+    web::{self, Access, login},
+};
 use clap::Parser;
+use openidconnect::{ClientId, ClientSecret, IssuerUrl};
+use url::Url;
 
 /// A collaborative bookmark index.
 #[derive(Parser)]
@@ -18,21 +24,72 @@ struct Options {
     #[arg(long, value_name = "ADDRESS", default_value = "127.0.0.1:8080")]
     listen: SocketAddr,
 
-    /// Who is looking, for example u:lucas. This replaces the login for now, so
-    /// anyone but g:public is only accepted on a local address.
-    #[arg(long, value_name = "PERSON", default_value = "g:public")]
+    /// Address of the OpenID Connect provider, exactly as it calls itself.
+    #[arg(long, value_name = "URL", value_parser = issuer, requires_all = ["url", "client_secret_file"])]
+    issuer: Option<IssuerUrl>,
+
+    /// Public address of this site. The provider must accept to send people back to
+    /// URL/auth/callback.
+    #[arg(long, requires = "issuer")]
+    url: Option<Url>,
+
+    /// Name of this site for the provider.
+    #[arg(long, value_name = "ID", default_value = "catalogue")]
+    client_id: String,
+
+    /// File containing the secret given by the provider.
+    #[arg(long, value_name = "FILE", requires = "issuer")]
+    client_secret_file: Option<PathBuf>,
+
+    /// Without a login, who everyone is: for example u:lucas. Anyone but g:public is
+    /// only accepted on a local address.
+    #[arg(
+        long,
+        value_name = "PERSON",
+        default_value = "g:public",
+        conflicts_with = "issuer"
+    )]
     viewer: Person,
+}
+
+/// `IssuerUrl` can't be read directly from an option.
+fn issuer(s: &str) -> Result<IssuerUrl, url::ParseError> {
+    IssuerUrl::new(s.to_owned())
+}
+
+impl Options {
+    fn access(&self) -> anyhow::Result<Access> {
+        let (Some(issuer), Some(url), Some(file)) =
+            (&self.issuer, &self.url, &self.client_secret_file)
+        else {
+            ensure!(
+                self.viewer == Person::Public || self.listen.ip().is_loopback(),
+                "--viewer would let anyone read everything that {} can, so it needs a local \
+                 address",
+                self.viewer
+            );
+            return Ok(Access::Always(self.viewer.clone()));
+        };
+        ensure!(
+            matches!(url.scheme(), "http" | "https") && url.path() == "/" && url.query().is_none(),
+            "--url should look like https://catalogue.example.org"
+        );
+        let secret = std::fs::read_to_string(file)
+            .with_context(|| format!("can't read {}", file.display()))?;
+        Ok(Access::Login(login::Config {
+            url: url.clone(),
+            issuer: issuer.clone(),
+            client_id: ClientId::new(self.client_id.clone()),
+            client_secret: ClientSecret::new(secret.trim().to_owned()),
+        }))
+    }
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt::init();
     let options = Options::parse();
-    ensure!(
-        options.viewer == Person::Public || options.listen.ip().is_loopback(),
-        "--viewer would let anyone read everything that {} can, so it needs a local address",
-        options.viewer
-    );
+    let access = options.access()?;
     let db = match &options.db {
         Some(file) => {
             store::open(file).with_context(|| format!("can't open {}", file.display()))?
@@ -47,6 +104,6 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("can't listen on {}", options.listen))?;
     println!("http://{}", listener.local_addr()?);
-    axum::serve(listener, web::router(db, options.viewer)).await?;
+    axum::serve(listener, web::router(db, access)?).await?;
     Ok(())
 }

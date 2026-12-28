@@ -21,7 +21,10 @@ use crate::{
 
 /// The changes to the tables since the first version, in order. Never modify one
 /// that is already in use: add another.
-const MIGRATIONS: &[M] = &[M::up(include_str!("../migrations/1-initial.sql"))];
+const MIGRATIONS: &[M] = &[
+    M::up(include_str!("../migrations/1-initial.sql")),
+    M::up(include_str!("../migrations/2-sessions.sql")),
+];
 
 /// Opens the database, and creates it if needed.
 pub fn open(path: &Path) -> rusqlite_migration::Result<Connection> {
@@ -70,6 +73,18 @@ pub fn identities(db: &Connection, person: &Person) -> Result<Vec<Person>> {
         all.extend([Person::SignedUsers, Person::Public]);
     }
     Ok(all)
+}
+
+/// Replaces the groups of a user, whose name is given without `u:`.
+pub fn set_groups(db: &Transaction, user: &str, groups: &[Person]) -> Result<()> {
+    db.execute("DELETE FROM membership WHERE user = ?", [user])?;
+    for group in groups {
+        db.execute(
+            "INSERT OR IGNORE INTO membership VALUES (?, ?)",
+            params![user, group],
+        )?;
+    }
+    Ok(())
 }
 
 /// The SQL condition for a row of `object` to be readable. `identities` are the

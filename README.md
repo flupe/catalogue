@@ -284,13 +284,46 @@ The pages are made by the server. The only JavaScript will be for suggestions
 while typing, and everything will work without it. Nothing is cached: queries
 are run by SQLite at each request.
 
-For now, the site is read-only, and there is no login. To try it with a made-up
-catalogue, seen by everyone or by Lucas:
+For now, the site is read-only. To try it with a made-up catalogue, without a
+login, seen by everyone or by Lucas:
 
     cargo run
     cargo run -- --viewer u:lucas
 
 The other options are described by `cargo run -- --help`.
+
+### Login
+
+Any OpenID Connect provider should work. It must know this site, with the
+address `https://catalogue.example.org/auth/callback` to come back to, and
+allow the scopes `openid`, `profile` and `groups`. Then:
+
+    catalogue --db catalogue.db --url https://catalogue.example.org \
+      --issuer https://auth.example.org --client-secret-file secret
+
+Everyone that the provider accepts can log in, for 7 days. Their name is the
+`preferred_username` given by the provider, and their groups are its `groups`.
+Users must not be able to choose their own `preferred_username`, or they could
+take the name of someone else.
+
+If there is a reverse proxy in front of the site, it must keep the headers
+`Host` and `Origin`.
+
+To try the login locally, start a fake provider, where anyone can log in as
+anyone:
+
+    echo '[{sub: "1", preferred_username: lucas, groups: [cinema]}]' \
+      > users.yaml
+    echo anything > secret
+    uvx --with 'authlib<1.10' oidc-provider-mock==0.4.8 --port 9400 \
+      --user-claims-file users.yaml
+
+And in another terminal:
+
+    cargo run -- --url http://localhost:8080 --issuer http://localhost:9400 \
+      --client-secret-file secret
+
+Then open <http://localhost:8080>, and log in as `1`.
 
 - `src/model.rs`: objects, persons and names
 - `src/formula.rs`: the query language
@@ -298,7 +331,7 @@ The other options are described by `cargo run -- --help`.
 - `src/store.rs`: opens the database, and says who can read what
 - `src/engine/`: finds the results of queries, by translating them to SQL
 - `src/viewer.rs`: what someone can see. Pages read everything through it.
-- `src/web/`: the addresses of the site, and the HTML of its pages
+- `src/web/`: the addresses of the site, the HTML of its pages, and the login
 - `src/main.rs`: the options, and starting the server
 - `src/sample.sql`: the made-up catalogue
 - `static/`: the style and the JavaScript (not used yet)
@@ -309,8 +342,6 @@ Commands:
   on purpose.
 - `cargo clippy --all-targets`: check the code
 - `cargo fmt`: format it
-
-Libraries still to come: `axum-login` (sessions) and `openidconnect` (login).
 
 ## Open questions
 
