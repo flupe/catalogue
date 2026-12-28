@@ -181,8 +181,40 @@ body > header {
   .bubble { font-size: .875em }
 }
 
-/* On the home page, what is inside each home */
-.in-home { margin-left: 1.5em }
+/* On the home page, what is inside each home, drawn like a tree */
+.in-home {
+  margin-left: 1.5em;
+
+  li { position: relative }
+
+  /* the branch: from the item above to the middle of the first line, then right */
+  li::before {
+    content: "";
+    position: absolute;
+    left: -1em;
+    top: -1px;
+    width: .7em;
+    height: 1.3em;
+    border: solid var(--line);
+    border-width: 0 0 1px 1px;
+  }
+
+  /* starts closer to the name of the home */
+  li:first-child::before { top: -.4em; height: 1.7em }
+
+  /* the last one ends with a round corner */
+  li:last-child::before { border-bottom-left-radius: 6px }
+
+  /* the trunk, down to the next item */
+  li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: -1em;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid var(--line);
+  }
+}
 
 /* The tags of an object */
 .tags {
