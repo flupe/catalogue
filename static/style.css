@@ -29,35 +29,11 @@
   --round: 15px; /* the corners of fields and boxes */
 }
 
-* { box-sizing: border-box }
+/* ---- Text, fields and buttons ---- */
 
+* { box-sizing: border-box }
 body, input, textarea, select, button { font: 16px/1.5 monospace }
 
-/* The header, then the tree on the left and the page on the right */
-body {
-  display: grid;
-  /* the tree has a margin of 1rem on its left */
-  --columns: calc(1rem + clamp(8rem, var(--tree-width, 19rem), 50vw)) minmax(0, 1fr);
-
-  /* The page and the search field above it. This leaves 18rem to what is on the right of
-     the search field. */
-  --page-size: min(50rem, 100cqw - 18rem);
-  grid-template-columns: var(--columns);
-  grid-template-rows: auto 1fr;
-  min-height: 100vh;
-  margin: 0;
-  background: var(--page);
-  color: var(--text);
-}
-
-body > header { grid-column: 1 / -1 }
-
-main { grid-area: 2 / 2; padding: 1.5em; container-type: inline-size }
-
-#page > :first-child { margin-top: 0 }
-
-/* Text */
-main { overflow-wrap: anywhere }
 h1, h2 { line-height: 1.3 }
 h1 { font-size: 1.5em; margin: 1.5em 0 .25em }
 h2 { font-size: 1em;   margin: 2em 0 .5em }
@@ -67,13 +43,11 @@ a:not(:hover) { text-decoration-color: var(--line) }
 
 pre { overflow-x: auto }
 
+summary { cursor: pointer; color: var(--muted) }
+
 .info, .help { color: var(--muted); font-size: .875em }
 .help { margin: .25em 0 0 }
 .help + form { margin-top: 1em }
-
-/* It can't be dragged without a mouse */
-.bookmarklet a { cursor: grab; text-decoration: none }
-@media not (any-hover: hover) { .bookmarklet { display: none } }
 
 .warning, .error {
   border: 1px solid var(--problem);
@@ -85,15 +59,6 @@ pre { overflow-x: auto }
   > :last-child  { margin-bottom: 0 }
 }
 
-/* What someone else has changed, while a form was open */
-.current {
-  margin: 0;
-
-  dt { font-weight: bold }
-  dd { margin: 0 0 .5em; white-space: pre-line }
-}
-
-/* Fields and buttons */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px }
 
 input, textarea, select {
@@ -105,9 +70,7 @@ input, textarea, select {
 }
 
 input:is([type=radio], [type=checkbox]) { accent-color: var(--link) }
-
 input:disabled { background: var(--soft); cursor: not-allowed }
-
 ::placeholder { color: var(--muted); opacity: 1 }
 
 button, .button {
@@ -131,115 +94,29 @@ button.main {
   &:hover { opacity: .85 }
 }
 
-.bubble {
-  display: inline-block;
-  padding: 0 .6em;
-  border: 1px solid var(--line);
-  border-radius: 999px; /* larger than possible, for half-circles */
-  background: var(--soft);
+/* ---- Layout: the header, then the tree on the left and the page on the right ---- */
+
+body {
+  display: grid;
+  /* the tree has a margin of 1rem on its left */
+  --columns: calc(1rem + clamp(8rem, var(--tree-width, 19rem), 50vw)) minmax(0, 1fr);
+
+  /* The page and the search field above it. This leaves 18rem to what is on the right of
+     the search field. */
+  --page-size: min(50rem, 100cqw - 18rem);
+
+  grid-template-columns: var(--columns);
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--page);
   color: var(--text);
-
-  a:not(:hover) { text-decoration: none }
 }
 
-/* The owner in a full name, like public/movies, or a title that stands for it */
-.owner {
-  font-weight: bold;
-
-  &.user   { color: var(--user) }
-  &.group  { color: var(--group) }
-  &.users  { color: var(--users) }
-  &.public { color: var(--public) }
-
-  a { color: inherit }
-}
-
-/* What kind of object it is */
-.icon {
-  flex: none;
-  width: 1em;
-  height: 1em;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-
-  &.bookmark { color: var(--bookmark) }
-  &.tag      { color: var(--tag) }
-  &.query    { color: var(--query) }
-}
-
-/* The formula of a query in a box like a field, and a link to search for it */
-.with-search {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 .75em;
-}
-
-/* level with the first line in the box, which has a border */
-.formula-label, .with-search > a {
-  align-self: start;
-  padding: .25em 0;
-  margin-top: 1px;
-  line-height: 1.9;
-}
-
-.formula {
-  /* all the width that is left, or its own line if that's too narrow */
-  flex: 1;
-  min-width: min(20em, 100%);
-  line-height: 1.9; /* the bubbles don't touch each other */
-  padding: .25em 1em;
-  border: 1px solid var(--line);
-  border-radius: var(--round);
-
-  .field { color: var(--muted) }
-  .operator { font-weight: bold }
-
-  /* These stay on one line if they fit there. Otherwise, a part starts on its own line,
-     and what it contains is indented after the first line. */
-  .part, .condition { display: inline-block }
-  /* The first part has no operator, and its contents wouldn't have enough room. */
-  .part + .part { padding-left: 2ch; text-indent: -2ch }
-  .part, .condition { text-indent: 0 }
-
-  .icon { margin-right: .3em; vertical-align: -.125em }
-
-  .bubble, .kind { line-height: 1.5; font-size: .875em }
-  .bubble a { color: inherit }
-
-  /* a box like the ones of the icons beside titles */
-  .kind {
-    display: inline-block;
-    padding: 0 .5em;
-    border-radius: 6px;
-
-    &.bookmark { background: color-mix(in srgb, var(--bookmark) 15%, transparent) }
-    &.tag      { background: color-mix(in srgb, var(--tag) 15%, transparent) }
-    &.query    { background: color-mix(in srgb, var(--query) 15%, transparent) }
-  }
-}
-
-/* The title of an object, with its icon in a box on the first line, then its name */
-.with-icon {
-  display: flex;
-  gap: .5em;
-
-  .icon {
-    width: 1.3em; /* the height of the line */
-    height: 1.3em;
-    padding: .2em;
-    border-radius: 6px;
-    background: color-mix(in srgb, currentColor 15%, transparent);
-  }
-
-  .bubble { font-size: .875rem; font-weight: normal; vertical-align: .2em }
-}
-
-/* Header, with the same columns as the page: the logo is above the tree, and the search
+/* With the same columns as the page: the logo is above the tree, and the search
    field above the main column */
 body > header {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: var(--columns);
   align-items: center;
@@ -273,47 +150,54 @@ body > header {
   #account a { color: inherit; &:not(:hover) { text-decoration: none } }
 }
 
-/* The path followed to a page */
-.trail {
-  ol { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0 }
+main {
+  grid-area: 2 / 2;
+  padding: 1.5em;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+#page > :first-child { margin-top: 0 }
 
-  li + li::before { content: "›"; margin: 0 .6em; color: var(--muted); font-weight: normal }
-
-  /* those without a color have the same owner as the step before */
-  li:not(.owner) a { color: inherit }
-  [aria-current]:not(.owner) { color: var(--muted) }
+/* The page, as wide as the search field if there is enough room */
+@container (min-width: 54em) {
+  #page { width: var(--page-size) }
+  body > header #search { flex: none; width: var(--page-size) }
 }
 
-/* The address of a bookmark, above its title */
-.address {
-  font-size: 1.5em;
-  line-height: 1.3;
-  margin: 1em 0 0;
-
-  + h1 { margin-top: .5em }
+/* Behind the tree, down to the bottom of the page. The tree itself can be shorter. */
+body:has(> #tree)::before {
+  content: "";
+  grid-area: 2 / 1;
+  background: var(--side);
+  margin: 0 0 1rem 1rem;
 }
 
-/* Lists of objects: the title on the left, the rest on the right */
-.entries {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0 1.5em;
-    padding: .5em 0;
-    border-top: 1px solid var(--hover);
-  }
-
-  .bubble { font-size: .875em }
+/* Both have the border, because the rows stop there */
+#tree, body:has(> #tree)::before {
+  border-right: 1px solid var(--side-line);
+  border-radius: 6px 0 0 6px;
 }
 
-/* The hierarchy. An item is a row, and if it contains others, a <details>. */
+/* What changes the width of the tree, on its border: tree-width.js adds it */
+#resizer {
+  grid-area: 2 / 1;
+  justify-self: end;
+  z-index: 1;
+  width: 11px; /* easier to catch than the line, which is one pixel in the middle */
+  margin: 0 -5px 1rem 0;
+  border: solid transparent;
+  border-width: 0 5px;
+  background-clip: padding-box;
+  cursor: col-resize;
+  touch-action: none;
+
+  &:hover, &:active { background-color: var(--muted) }
+}
+
+/* ---- The tree. An item is a row, and if it contains others, a <details>. ---- */
+
 #tree {
+  grid-area: 2 / 1;
   position: sticky;
   isolation: isolate;
   top: 0;
@@ -321,8 +205,6 @@ body > header {
   max-height: calc(100vh - 6.25em); /* it fits under the header, with a margin below */
   margin-left: 1rem;
   padding: 1em 0;
-  border-right: 1px solid var(--side-line); /* the rows stop there */
-  border-radius: 6px 0 0 6px;
   overflow: hidden auto;
 
   ul { list-style: none; margin: 0; padding: 0 }
@@ -410,103 +292,52 @@ body > header {
   li li:not(:last-child)::after { bottom: 0; border-left-width: 1px }
 }
 
-#tree { grid-area: 2 / 1 }
+/* ---- Pieces used on several pages ---- */
 
-/* The page, as wide as the search field if there is enough room */
-@container (min-width: 54em) {
-  #page { width: var(--page-size) }
-  body > header #search { flex: none; width: var(--page-size) }
-}
-
-/* What an object is in and, for a query, its formula: labels, then values */
-.properties {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: baseline;
-  gap: .6em .75em;
-  margin: 1em 0;
-
-  &:empty { display: none }
-  dt { color: var(--muted) }
-  dd { margin: 0 }
-  .tags { margin: 0 }
-  .info { margin: .5em 0 0 }
-}
-
-/* What else contains an object, under the rest */
-.folded {
-  margin: .6em 0;
-
-  .tags { margin: .5em 0 1em; padding-left: 1.2em } /* under the label, after the arrow */
-}
-
-/* Labels above */
-@container (max-width: 34em) {
-  .properties { grid-template-columns: minmax(0, 1fr); gap: .25em }
-  .properties dd + dt { margin-top: .5em }
-}
-
-/* Behind the tree, down to the bottom of the page */
-body:has(> #tree)::before {
-  content: "";
-  grid-area: 2 / 1;
-  background: var(--side);
-  margin: 0 0 1rem 1rem;
-  border-right: 1px solid var(--side-line);
-  border-radius: 6px 0 0 6px;
-}
-
-/* What changes the width of the tree, on its border: tree-width.js adds it */
-#resizer {
-  grid-area: 2 / 1;
-  justify-self: end;
-  z-index: 1;
-  width: 11px; /* easier to catch than the line, which is one pixel in the middle */
-  margin: 0 -5px 1rem 0;
-  border: solid transparent;
-  border-width: 0 5px;
-  background-clip: padding-box;
-  cursor: col-resize;
-  touch-action: none;
-
-  &:hover, &:active { background-color: var(--muted) }
-}
-
-/* Medium screens: no room for both */
-@media (max-width: 50em) {
-  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start }
-  body > header { grid-template-columns: auto 1fr }
-  body > header #logo { justify-self: start; padding: 0 }
-  body > header #bar { padding-right: 0 }
-  body:has(> #tree)::before { display: none }
-
-  #tree {
-    position: static;
-    max-height: none;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-    background: var(--side);
-
-    &:not(.on-phones) { display: none }
-  }
-
-  main { grid-area: auto }
-  #resizer { display: none }
-  body > header, main { padding: 1em }
-}
-
-/* The other bookmarks with the same address */
-#versions article {
-  margin-top: 1em;
-  padding: 1em 1.25em;
+.bubble {
+  display: inline-block;
+  padding: 0 .6em;
   border: 1px solid var(--line);
-  border-radius: var(--round);
+  border-radius: 999px; /* larger than possible, for half-circles */
+  background: var(--soft);
+  color: var(--text);
 
-  h3 { margin: 0; font-size: 1em }
-  > * { margin: .5em 0 0 }
-  .description > :first-child { margin-top: 0 }
-  .description > :last-child { margin-bottom: 0 }
+  a:not(:hover) { text-decoration: none }
+}
+
+/* The owner in a full name, like public/movies, or a title that stands for it */
+.owner {
+  font-weight: bold;
+
+  &.user   { color: var(--user) }
+  &.group  { color: var(--group) }
+  &.users  { color: var(--users) }
+  &.public { color: var(--public) }
+
+  a { color: inherit }
+}
+
+/* What kind of object something is */
+.bookmark { --kind: var(--bookmark) }
+.tag      { --kind: var(--tag) }
+.query    { --kind: var(--query) }
+
+.icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  color: var(--kind);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A box with a dimmed color, for the icon of a title, or a kind in a formula */
+.with-icon .icon, .formula .kind {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--kind) 15%, transparent);
 }
 
 /* Something that contains an object: a title, then its name */
@@ -559,6 +390,148 @@ body:has(> #tree)::before {
   }
 }
 
+/* Lists of objects: the title on the left, the rest on the right */
+.entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1.5em;
+    padding: .5em 0;
+    border-top: 1px solid var(--hover);
+  }
+
+  .bubble { font-size: .875em }
+}
+
+/* A heading, and what changes the list below it */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1.5em;
+
+  nav { display: flex; flex-wrap: wrap; gap: 0 1.5em; font-size: .875em }
+
+  [aria-current] { font-weight: bold }
+}
+
+/* Links to the other pages of results */
+.pages { display: flex; gap: 1.5em; margin: 1.5em 0 }
+
+/* ---- The page of an object ---- */
+
+/* The path followed to a page */
+.trail {
+  ol { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0 }
+
+  li + li::before { content: "›"; margin: 0 .6em; color: var(--muted); font-weight: normal }
+
+  /* those without a color have the same owner as the step before */
+  li:not(.owner) a { color: inherit }
+  [aria-current]:not(.owner) { color: var(--muted) }
+}
+
+/* The address of a bookmark, above its title */
+.address {
+  font-size: 1.5em;
+  line-height: 1.3;
+  margin: 1em 0 0;
+
+  + h1 { margin-top: .5em }
+}
+
+/* The title of an object, with its icon in a box on the first line, then its name */
+.with-icon {
+  display: flex;
+  gap: .5em;
+
+  .icon {
+    width: 1.3em; /* the height of the line */
+    height: 1.3em;
+    padding: .2em;
+  }
+
+  .bubble { font-size: .875rem; font-weight: normal; vertical-align: .2em }
+}
+
+/* What an object is in and, for a query, its formula: labels, then values */
+.properties {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: .6em .75em;
+  margin: 1em 0;
+
+  &:empty { display: none }
+  dt { color: var(--muted) }
+  dd { margin: 0 }
+  .tags { margin: 0 }
+  .info { margin: .5em 0 0 }
+}
+
+/* Labels above */
+@container (max-width: 34em) {
+  .properties { grid-template-columns: minmax(0, 1fr); gap: .25em }
+  .properties dd + dt { margin-top: .5em }
+}
+
+/* What else contains an object, under the rest */
+.folded {
+  margin: .6em 0;
+
+  .tags { margin: .5em 0 1em; padding-left: 1.2em } /* under the label, after the arrow */
+}
+
+/* The formula of a query, and a link to search for it */
+.with-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .75em;
+}
+
+/* level with the first line in the box, which has a border */
+.formula-label, .with-search > a {
+  align-self: start;
+  padding: .25em 0;
+  margin-top: 1px;
+  line-height: 1.9;
+}
+
+/* It's in a box like a field */
+.formula {
+  /* all the width that is left, or its own line if that's too narrow */
+  flex: 1;
+  min-width: min(20em, 100%);
+  line-height: 1.9; /* the bubbles don't touch each other */
+  padding: .25em 1em;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+
+  .field { color: var(--muted) }
+  .operator { font-weight: bold }
+
+  /* These stay on one line if they fit there. Otherwise, a part starts on its own line,
+     and what it contains is indented after the first line. */
+  .part, .condition { display: inline-block }
+  /* The first part has no operator, and its contents wouldn't have enough room. */
+  .part + .part { padding-left: 2ch; text-indent: -2ch }
+  .part, .condition { text-indent: 0 }
+
+  .icon { margin-right: .3em; vertical-align: -.125em }
+
+  .bubble, .kind { line-height: 1.5; font-size: .875em }
+  .bubble a { color: inherit }
+
+  .kind { display: inline-block; padding: 0 .5em }
+}
+
 /* Descriptions, made from Markdown */
 .description {
   margin: 1.5em 0;
@@ -590,25 +563,21 @@ body:has(> #tree)::before {
   hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0 }
 }
 
-/* A heading, and what changes the list below it */
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 1.5em;
+/* The other bookmarks with the same address */
+#versions article {
+  margin-top: 1em;
+  padding: 1em 1.25em;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
 
-  nav { display: flex; flex-wrap: wrap; gap: 0 1.5em; font-size: .875em }
-
-  [aria-current] { font-weight: bold }
+  h3 { margin: 0; font-size: 1em }
+  > * { margin: .5em 0 0 }
+  .description > :first-child { margin-top: 0 }
+  .description > :last-child { margin-bottom: 0 }
 }
 
-summary { cursor: pointer; color: var(--muted) }
+/* ---- Forms ---- */
 
-/* Links to the other pages of results */
-.pages { display: flex; gap: 1.5em; margin: 1.5em 0 }
-
-/* Forms: what the object is, then who it's for beside it if there is room */
 .fields {
   margin-top: 1.5em;
 
@@ -713,7 +682,45 @@ summary { cursor: pointer; color: var(--muted) }
   .explainer { color: var(--muted); font-style: italic }
 }
 
-/* Small screens: the logo and who is logged in, then the search field and "Add" */
+/* What someone else has changed, while a form was open */
+.current {
+  margin: 0;
+
+  dt { font-weight: bold }
+  dd { margin: 0 0 .5em; white-space: pre-line }
+}
+
+/* It can't be dragged without a mouse */
+.bookmarklet a { cursor: grab; text-decoration: none }
+@media not (any-hover: hover) { .bookmarklet { display: none } }
+
+/* ---- Smaller screens ---- */
+
+/* Medium ones: no room for both the tree and the page */
+@media (max-width: 50em) {
+  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start }
+  body > header { grid-template-columns: auto 1fr }
+  body > header #logo { justify-self: start; padding: 0 }
+  body > header #bar { padding-right: 0 }
+  body:has(> #tree)::before { display: none }
+
+  #tree {
+    position: static;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--side);
+
+    &:not(.on-phones) { display: none }
+  }
+
+  main { grid-area: auto }
+  #resizer { display: none }
+  body > header, main { padding: 1em }
+}
+
+/* Small ones: the logo and who is logged in, then the search field and "Add" */
 @media (max-width: 40em) {
   body > header {
     display: grid;
