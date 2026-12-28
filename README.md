@@ -389,9 +389,9 @@ nginx and Authelia, and logs in.
 ## Development
 
 The pages are made by the server. The only JavaScript is for suggestions while
-typing, to resize the columns, and to remember which folders of the tree are
-open. Everything works without it. Queries are run by SQLite at each request,
-and browsers only keep the files of `static/`.
+typing, to resize the tree, and to remember which of its folders are open.
+Everything works without it. Queries are run by SQLite at each request, and
+browsers only keep the files of `static/`.
 
 To try the site with a made-up catalogue, without a login, seen by everyone or
 by Lucas (who can also change it, until the server stops):

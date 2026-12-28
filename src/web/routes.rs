@@ -12,7 +12,7 @@ use serde::Deserialize;
 
 use super::{
     Site, actions,
-    files::{APP, COLUMNS, STYLE, TREE},
+    files::{APP, STYLE, TREE, TREE_WIDTH},
     forms::{Button, Fields, ObjectForm, Purpose},
     pages,
     place::Place,
@@ -41,7 +41,7 @@ pub fn routes() -> Router<Arc<Site>> {
         .route(STYLE.path, get(async || STYLE.answer()))
         .route(APP.path, get(async || APP.answer()))
         .route(TREE.path, get(async || TREE.answer()))
-        .route(COLUMNS.path, get(async || COLUMNS.answer()))
+        .route(TREE_WIDTH.path, get(async || TREE_WIDTH.answer()))
         .fallback(no_page)
 }
 

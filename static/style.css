@@ -40,7 +40,7 @@ body {
   --columns: calc(1rem + clamp(8rem, var(--tree-width, 19rem), 50vw)) minmax(0, 1fr);
   /* The page and the search field above it. This leaves 18rem to what is on the right of
      the search field. */
-  --page-size: min(max(20rem, var(--page-width, 60rem)), 100cqw - 18rem);
+  --page-size: min(50rem, 100cqw - 18rem);
   grid-template-columns: var(--columns);
   grid-template-rows: auto 1fr;
   min-height: 100vh;
@@ -51,7 +51,7 @@ body {
 
 body > header { grid-column: 1 / -1 }
 
-main { grid-area: 2 / 2; position: relative; padding: 1.5em; container-type: inline-size }
+main { grid-area: 2 / 2; padding: 1.5em; container-type: inline-size }
 
 #page > :first-child { margin-top: 0 }
 
@@ -404,18 +404,9 @@ body > header {
 #tree { grid-area: 2 / 1 }
 
 /* The page, as wide as the search field if there is enough room */
-#page + .resizer { display: none }
-
 @container (min-width: 54em) {
   #page { width: var(--page-size) }
   body > header #search { flex: none; width: var(--page-size) }
-
-  /* a bit after the page, down to the bottom */
-  #page + .resizer {
-    display: block;
-    position: absolute;
-    inset: 0 auto 0 calc(2.25rem + var(--page-size) - 5px);
-  }
 }
 
 /* What an object is in and, for a query, its formula: labels, then values */
@@ -451,10 +442,13 @@ body:has(> #tree)::before {
   border-radius: 6px 0 0 6px;
 }
 
-/* What changes the width of a column: columns.js adds them. The one of the tree is on its
-   border, and the one of the page is only visible under the mouse. */
-.resizer {
+/* What changes the width of the tree, on its border: tree-width.js adds it */
+#resizer {
+  grid-area: 2 / 1;
+  justify-self: end;
+  z-index: 1;
   width: 11px; /* easier to catch than the line, which is one pixel in the middle */
+  margin: 0 -5px 1rem 0;
   border: solid transparent;
   border-width: 0 5px;
   background-clip: padding-box;
@@ -462,13 +456,6 @@ body:has(> #tree)::before {
   touch-action: none;
 
   &:hover, &:active { background-color: var(--muted) }
-}
-
-#tree + .resizer {
-  grid-area: 2 / 1;
-  justify-self: end;
-  z-index: 1;
-  margin: 0 -5px 1rem 0;
 }
 
 /* Medium screens: no room for both */
@@ -491,7 +478,7 @@ body:has(> #tree)::before {
   }
 
   main { grid-area: auto }
-  .resizer { display: none }
+  #resizer { display: none }
   body > header, main { padding: 1em }
 }
 

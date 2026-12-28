@@ -32,10 +32,10 @@ pub const TREE: File = File {
     contents: include_str!("../../static/tree.js"),
 };
 
-pub const COLUMNS: File = File {
-    path: "/columns.js",
+pub const TREE_WIDTH: File = File {
+    path: "/tree-width.js",
     mime_type: "text/javascript; charset=utf-8",
-    contents: include_str!("../../static/columns.js"),
+    contents: include_str!("../../static/tree-width.js"),
 };
 
 impl File {

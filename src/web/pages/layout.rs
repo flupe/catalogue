@@ -6,7 +6,7 @@ use crate::{
     model::{Id, Person},
     web::{
         address,
-        files::{APP, COLUMNS, STYLE, TREE},
+        files::{APP, STYLE, TREE, TREE_WIDTH},
         place::Trail,
         suggestions::Suggestions,
     },
@@ -105,7 +105,7 @@ impl Page {
                         }
                         script src=(TREE.address()) {}
                     }
-                    script src=(COLUMNS.address()) {}
+                    script src=(TREE_WIDTH.address()) {}
                     main { div #page { (self.contents) } }
                 }
             }
