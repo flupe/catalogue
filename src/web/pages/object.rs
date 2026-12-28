@@ -13,7 +13,7 @@ use crate::{
     editor::is_web,
     error::Result,
     formula::{Condition, Formula},
-    model::{Content, Id, Kind},
+    model::{Content, Id, Kind, Object},
     store::Entry,
     viewer::{Displayed, Viewer},
     web::{
@@ -44,7 +44,7 @@ pub fn object(
         via: trail.back_to(entry.id),
     };
     let contents = html! {
-        (breadcrumb(&steps, &trail, &object.title))
+        (breadcrumb(&steps, &trail, object))
         @if let Content::Bookmark { url } = &object.content {
             p.address {
                 @if is_web(url.as_str()) {
@@ -81,13 +81,17 @@ pub fn object(
 }
 
 /// The path that was followed, if there is one.
-fn breadcrumb(steps: &[Entry], trail: &Trail, title: &str) -> Html {
+fn breadcrumb(steps: &[Entry], trail: &Trail, current: &Object) -> Html {
+    // Bookmarks have no name, so no color either.
+    let color = |object: &Object| object.key().map(|_| owner_color(&object.owner));
     html! {
         @if !steps.is_empty() {
             nav.trail aria-label="Path" {
                 ol {
-                    @for step in steps { li { (link(step, trail.back_to(step.id))) } }
-                    li aria-current="page" { (title) }
+                    @for step in steps {
+                        li class=[color(&step.object)] { (link(step, trail.back_to(step.id))) }
+                    }
+                    li class=[color(current)] aria-current="page" { (current.title) }
                 }
             }
         }

@@ -106,7 +106,7 @@ button.main {
   background: var(--soft);
 }
 
-/* The owner in a full name, like public/movies, or a tag shown by its title */
+/* The owner in a full name, like public/movies, or a title that stands for it */
 .owner {
   font-weight: bold;
 
@@ -146,9 +146,11 @@ body > header {
 
   ol { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0 }
 
-  li + li::before { content: "›"; margin: 0 .6em; color: var(--muted) }
+  li + li::before { content: "›"; margin: 0 .6em; color: var(--muted); font-weight: normal }
 
-  [aria-current] { color: var(--muted) }
+  .owner a { color: inherit }
+
+  [aria-current]:not(.owner) { color: var(--muted) }
 }
 
 /* The address of a bookmark, above its title */
