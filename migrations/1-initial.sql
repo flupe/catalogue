@@ -25,6 +25,9 @@ CREATE TABLE object (
 CREATE UNIQUE INDEX object_name ON object (owner, key)
   WHERE key IS NOT NULL AND trashed IS NULL;
 
+-- To find the open queries quickly.
+CREATE INDEX object_open ON object (id) WHERE open;
+
 -- Who can read an object, in addition to its owner.
 CREATE TABLE reader (
   object INTEGER NOT NULL REFERENCES object ON DELETE CASCADE,

@@ -290,3 +290,26 @@ fn long_formula() {
     let formula = "kind:tag ".repeat(crate::formula::MAX_LENGTH / 9);
     w.check("g:public", &formula, "movies", "");
 }
+
+#[test]
+fn loops_are_only_suspected_where_they_can_be() {
+    let w = World::new();
+    let may_loop = |formula: &str| {
+        let queries = Queries::load(&w.0, &Person::Public, &w.formula(formula));
+        queries.unwrap().unwrap().may_loop()
+    };
+    w.tag("g:public", "todo", &[]);
+    w.tag("g:public", "done", &["alien"]);
+    w.open_query("g:public", "rest", "kind:bookmark not under:done");
+    w.put("rest", "todo");
+    assert!(!may_loop("under:todo"));
+    w.check("g:public", "under:todo", "brazil casablanca rest", "");
+    // Now, "rest" excludes its own results. Other tags are not affected.
+    w.put("todo", "done");
+    assert!(may_loop("under:todo"));
+    assert!(!may_loop("under:movies"));
+    // This one returns "todo", so it leads to "rest" as well.
+    w.open_query("g:public", "tags", "kind:tag");
+    w.put("tags", "movies");
+    assert!(may_loop("under:movies"));
+}

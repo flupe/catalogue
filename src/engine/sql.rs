@@ -142,15 +142,15 @@ impl<'a> Sql<'a> {
                  CROSS JOIN tagging ON tagging.tag = object.id WHERE {readable}"
             ),
         ];
-        let open = self.search.queries.open();
-        if !open.is_empty() {
-            let open: Vec<_> = open.iter().map(Id::to_string).collect();
+        let met = query.met_under(start);
+        if !met.is_empty() {
+            let ids: Vec<_> = met.iter().map(Id::to_string).collect();
             parts.push(format!(
                 "SELECT result.id FROM {name} CROSS JOIN object USING (id) \
                  CROSS JOIN {} AS result ON result.query = object.id \
                  WHERE {name}.id IN ({}) AND {readable}",
-                source.table(),
-                open.join(", "),
+                source.results_of(met),
+                ids.join(", "),
             ));
         }
         self.definitions

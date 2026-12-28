@@ -6,6 +6,8 @@
 //!   nothing changes: [`Search::in_rounds`]. This also works without a loop, but is
 //!   slower.
 
+use std::collections::BTreeSet;
+
 use jiff::civil::Date;
 use rusqlite::{Result, Transaction, params_from_iter, types::Value};
 
@@ -57,12 +59,17 @@ impl Source {
     }
 
     /// A table with the columns `query` and `id`, which contains at least the results
-    /// of the open queries.
-    pub fn table(self) -> &'static str {
+    /// of these queries.
+    pub fn results_of(self, queries: &BTreeSet<Id>) -> String {
         match self {
-            Self::SameQuery => "open_results",
-            Self::Certain => "certain",
-            Self::Possible => "possible",
+            Self::SameQuery => {
+                let parts = queries
+                    .iter()
+                    .map(|q| format!("SELECT {q} AS query, id FROM results{q}"));
+                format!("({})", parts.collect::<Vec<_>>().join(" UNION ALL "))
+            }
+            Self::Certain => "certain".to_owned(),
+            Self::Possible => "possible".to_owned(),
         }
     }
 }
@@ -70,8 +77,8 @@ impl Source {
 impl Search<'_> {
     pub fn run(&self) -> Result<Answer> {
         // SQLite refuses a `UNION` of more than 500 parts, and `at_once` makes one
-        // part for each open query.
-        if self.queries.may_loop() || self.queries.open().len() > 400 {
+        // part for each open query that `under:` may meet.
+        if self.queries.may_loop() || self.queries.most_met() > 400 {
             self.in_rounds()
         } else {
             self.at_once()
@@ -84,15 +91,6 @@ impl Search<'_> {
             let select = sql.select(query, Source::SameQuery)?;
             sql.definitions
                 .push(format!("results{id}(id) AS MATERIALIZED ({select})"));
-        }
-        let open = self.queries.open();
-        if !open.is_empty() {
-            let parts = open
-                .iter()
-                .map(|q| format!("SELECT {q}, id FROM results{q}"));
-            let all = parts.collect::<Vec<_>>().join(" UNION ALL ");
-            sql.definitions
-                .push(format!("open_results(query, id) AS MATERIALIZED ({all})"));
         }
         let text = sql.finish(&Source::SameQuery.results(SEARCH));
         Ok(Answer {
@@ -150,7 +148,10 @@ impl Search<'_> {
     /// and again until there is no new one. What is used inside `not` doesn't change
     /// meanwhile, so results are only ever added, and this ends.
     fn add_results(&self, source: Source) -> Result<()> {
-        let table = source.table();
+        let table = match source {
+            Source::Possible => "possible",
+            _ => "certain",
+        };
         let mut statements = Vec::new();
         for (id, query) in self.queries.iter() {
             let mut sql = Sql::new(self);
