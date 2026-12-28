@@ -226,7 +226,7 @@ h2.owner::after { content: "/"; color: var(--muted) }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .5em 1.25em;
+  gap: .5em .75em;
   margin: 1em 0;
 
   /* a title, then its name */
@@ -235,6 +235,9 @@ h2.owner::after { content: "/"; color: var(--muted) }
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 .5em;
+
+    /* a comma, right after the bubble */
+    &:not(:last-of-type)::after { content: ","; margin-left: -.4em }
   }
 
   .bubble { font-size: .875em }
