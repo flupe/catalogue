@@ -298,11 +298,16 @@ Tagging a bookmark with a private tag doesn't make the bookmark private.
 The form for adding a bookmark must show clearly who will be able to read it. By
 default, this is everyone signed in.
 
-## Browser extension
+## Adding the current page
 
-`extension/` adds a button to the browser. It opens the form to add a bookmark
-in a new tab, filled with the address and title of the current page. It works in
-Firefox and Chrome, and only sees a page when the button is pressed on it.
+The page "Add a bookmark" has a link to drag to the bookmarks bar. Clicking it
+on any page opens the form in a new tab, filled with its address and title. It's
+a bookmarklet: a bookmark with a small script instead of an address. A few sites
+prevent it from opening a tab.
+
+`extension/` is a browser extension that does the same with a button, and works
+on these sites too. Most people don't need it. It works in Firefox and Chrome,
+and only sees a page when the button is pressed on it.
 
 - **Chrome:** in `chrome://extensions`, turn on "Developer mode", choose "Load
   unpacked" and select the folder `extension/`.

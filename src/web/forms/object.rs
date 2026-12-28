@@ -18,6 +18,8 @@ pub struct ObjectForm<'a> {
     fields: &'a Fields,
     problem: Option<Problem>,
     preview: Option<Html>,
+    /// Address of the site, to offer a link that adds the current page.
+    bookmarklet_to: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -48,6 +50,17 @@ impl<'a> ObjectForm<'a> {
             fields,
             problem: None,
             preview: None,
+            bookmarklet_to: None,
+        }
+    }
+
+    /// Offers a link that adds the current page, if this form is for a bookmark and
+    /// doesn't already come from there.
+    pub fn with_bookmarklet(self, site_url: String) -> Self {
+        let is_useful = self.kind == Kind::Bookmark && self.fields.url.is_empty();
+        Self {
+            bookmarklet_to: is_useful.then_some(site_url),
+            ..self
         }
     }
 
@@ -84,6 +97,7 @@ impl<'a> ObjectForm<'a> {
                     " or a " a href="/add/query" { "query" } "."
                 }
             }
+            @if let Some(site_url) = &self.bookmarklet_to { (bookmarklet(site_url)) }
             (message(self.problem.as_ref()))
             form.fields action=(action) method="post" {
                 (default_button())
@@ -247,6 +261,23 @@ fn delete(place: &Place) -> Html {
         p.help { "It goes to the trash, where its owners can restore it." }
         form.fields action=(address::object_action(place, "delete")) method="post" {
             button { "Move to trash" }
+        }
+    }
+}
+
+/// A bookmark whose address is a script. It runs on the page being visited, and opens
+/// our form, already filled. Here, the browser refuses to run it: it's only made to be
+/// dragged.
+fn bookmarklet(site_url: &str) -> Html {
+    let form = serde_json::Value::from(format!("{site_url}/add?url="));
+    let script = format!(
+        "javascript:void open({form} + encodeURIComponent(location.href) + \
+         '&title=' + encodeURIComponent(document.title), '_blank', 'noopener')"
+    );
+    html! {
+        p.info.bookmarklet {
+            "To add the page you are visiting in one click, drag this to your bookmarks bar: "
+            a.bubble href=(script) { "Add to catalogue" }
         }
     }
 }

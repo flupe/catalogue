@@ -56,6 +56,10 @@ pre { overflow-x: auto }
 .help { margin: .25em 0 0 }
 .help + form { margin-top: 1em }
 
+/* It can't be dragged without a mouse */
+.bookmarklet a { cursor: grab; text-decoration: none }
+@media not (any-hover: hover) { .bookmarklet { display: none } }
+
 .warning, .error {
   border: 1px solid var(--problem);
   border-radius: var(--round);

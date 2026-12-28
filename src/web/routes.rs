@@ -102,6 +102,7 @@ async fn no_page(visitor: Visitor) -> Response {
 /// The form to add something, and what it does.
 fn adding(kind: Kind) -> MethodRouter<Arc<Site>> {
     let form = async move |visitor: Visitor, Query(mut fields): Query<Fields>| {
+        let site_url = visitor.site_url.clone();
         visitor
             .show_to_user(move |editor| {
                 // Bookmarks rather go in a more precise tag.
@@ -109,7 +110,9 @@ fn adding(kind: Kind) -> MethodRouter<Arc<Site>> {
                 if suggest_home && editor.viewer.own_home()?.is_some() {
                     fields.tags = Key::home().to_string();
                 }
-                Ok(ObjectForm::new(Purpose::New, kind, &fields).page(editor))
+                Ok(ObjectForm::new(Purpose::New, kind, &fields)
+                    .with_bookmarklet(site_url)
+                    .page(editor))
             })
             .await
     };

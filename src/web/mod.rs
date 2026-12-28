@@ -27,6 +27,7 @@ use axum::{
 use jiff::ZonedDateTime;
 use rusqlite::Transaction;
 use tower_http::csrf::CsrfLayer;
+use url::Url;
 
 use crate::{editor::Editor, model::Person, store::Pool, viewer::Viewer};
 use database::Database;
@@ -39,6 +40,8 @@ struct Site {
     /// Who is looking, when they are not logged in.
     default_viewer: Person,
     can_login: bool,
+    /// Public address, if we were told.
+    url: Option<Url>,
 }
 
 /// How people are identified.
@@ -53,23 +56,25 @@ pub enum Access {
 pub async fn router(pool: Pool, file: Option<&Path>, access: Access) -> anyhow::Result<Router> {
     let db = Database::new(pool);
     let routes = routes::routes();
-    let (routes, default_viewer, can_login) = match access {
+    let (routes, default_viewer, url) = match access {
         Access::Always(person) => {
             if person.is_user() {
                 let user = person.clone();
                 db.write(move |db| add_homes(db, user)).await?;
             }
-            (routes, person, false)
+            (routes, person, None)
         }
         Access::Login(config) => {
+            let url = config.url.clone();
             let routes = login::add_to(routes, config, db.clone(), file).await?;
-            (routes, Person::Public, true)
+            (routes, Person::Public, Some(url))
         }
     };
     let site = Site {
         db,
         default_viewer,
-        can_login,
+        can_login: url.is_some(),
+        url,
     };
     Ok(routes
         // Refuses the forms sent from other sites.

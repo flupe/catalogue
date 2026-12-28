@@ -4,7 +4,7 @@ use std::{convert::Infallible, sync::Arc};
 
 use axum::{
     extract::FromRequestParts,
-    http::{Method, StatusCode, request::Parts},
+    http::{Method, StatusCode, header, request::Parts},
     response::{IntoResponse, Redirect, Response},
 };
 use axum_login::AuthSession;
@@ -30,6 +30,8 @@ use crate::{
 pub struct Visitor {
     site: Arc<Site>,
     header: Header,
+    /// Address of the site for this person, like `https://catalogue.example.org`.
+    pub site_url: String,
 }
 
 impl FromRequestParts<Arc<Site>> for Visitor {
@@ -49,7 +51,17 @@ impl FromRequestParts<Arc<Site>> for Visitor {
             Method::GET => parts.uri.to_string(),
             _ => "/".to_owned(),
         };
+        let site_url = match &site.url {
+            Some(url) => url.origin().ascii_serialization(),
+            // Without a login, the site is only used directly, so this is right.
+            None => {
+                let host = parts.headers.get(header::HOST);
+                let host = host.and_then(|host| host.to_str().ok());
+                format!("http://{}", host.unwrap_or_default())
+            }
+        };
         Ok(Self {
+            site_url,
             site: site.clone(),
             header: Header {
                 person: user.map_or(site.default_viewer.clone(), |user| Person::User(user.name)),
