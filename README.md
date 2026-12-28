@@ -279,6 +279,9 @@ suggests cleanups (untagged bookmarks, duplicate URLs, malformed or
 contradictory queries, etc). The query language doesn't get filters that are
 only useful for this.
 
+What Wikipedia and others do, and what we could take from it, is in
+[docs/maintenance.md](docs/maintenance.md).
+
 ### Several bookmarks for one URL
 
 - The page of a bookmark also shows its other versions: the bookmarks with the
