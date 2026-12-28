@@ -57,18 +57,11 @@ pub fn object(
             }
         }
         h1 { (object.title) }
-        p.info {
-            (object.kind())
-            @if object.key().is_some() { " " span.bubble { (full_name(object)) } }
-            ", owned by " (object.owner) ", added by ~" (object.creator)
-            " on " (object.created)
-        }
+        (origin(object))
         (inclusions(viewer, place, &trail)?)
-        @if !object.description.is_empty() {
-            div.description { (markdown(&object.description)) }
-        }
+        (description(object))
         @match &object.content {
-            Content::Bookmark { url } => (same_address(viewer, entry.id, url.as_str())?),
+            Content::Bookmark { .. } => {}
             Content::Tag { .. } => (inside(viewer, place, &trail, direct, page)?),
             Content::Query { formula, open, .. } => {
                 (query(viewer, formula, *open)?)
@@ -78,6 +71,9 @@ pub fn object(
         @if viewer.can_change(object) {
             p { a.button href=(address::object_action(place, "edit")) { "Edit" } }
         }
+        @if let Content::Bookmark { url } = &object.content {
+            (versions(viewer, entry.id, url.as_str())?)
+        }
     };
     // Bookmarks aren't in the tree, but the tag or query before them is.
     let folders = match object.kind() {
@@ -85,6 +81,26 @@ pub fn object(
         Kind::Tag | Kind::Query => trail,
     };
     Ok(Page::new(&object.title, contents).at(folders))
+}
+
+/// What an object is, and where it comes from.
+fn origin(object: &Object) -> Html {
+    html! {
+        p.info {
+            (object.kind())
+            @if object.key().is_some() { " " span.bubble { (full_name(object)) } }
+            ", owned by " (object.owner) ", added by ~" (object.creator)
+            " on " (object.created)
+        }
+    }
+}
+
+fn description(object: &Object) -> Html {
+    html! {
+        @if !object.description.is_empty() {
+            div.description { (markdown(&object.description)) }
+        }
+    }
 }
 
 /// The path that was followed, if there is one.
@@ -177,13 +193,41 @@ fn first_ones(label: &str, items: Vec<Html>) -> Html {
     }
 }
 
-fn same_address(viewer: &Viewer, id: Id, url: &str) -> Result<Html> {
+/// The other bookmarks with the same address: each has its own title, tags and
+/// description.
+fn versions(viewer: &Viewer, id: Id, url: &str) -> Result<Html> {
     let others = viewer.same_address(Some(id), url)?;
-    Ok(section(
-        "Other bookmarks with the same address",
-        &Trail::default(),
-        &others,
-    ))
+    let mut versions = vec![];
+    for entry in &others {
+        versions.push((entry, viewer.tags_of(entry.id)?));
+    }
+    // The path to this bookmark doesn't lead to the others.
+    let trail = &Trail::default();
+    Ok(html! {
+        @if !versions.is_empty() {
+            section #versions {
+                h2 { "Other versions (" (versions.len()) ")" }
+                p.help { "Bookmarks with the same address." }
+                @for (entry, tags) in versions {
+                    article {
+                        h3 { (link(entry, trail.clone())) }
+                        (origin(&entry.object))
+                        @if !tags.is_empty() {
+                            div.tags {
+                                "In:"
+                                @for tag in &tags {
+                                    (contained_in(tag, trail, "", html! {
+                                        span.bubble { (full_name(&tag.object)) }
+                                    }))
+                                }
+                            }
+                        }
+                        (description(&entry.object))
+                    }
+                }
+            }
+        }
+    })
 }
 
 fn query(viewer: &Viewer, formula: &Formula, open: bool) -> Result<Html> {
@@ -242,8 +286,8 @@ fn inside(
         @if named.results.is_empty() && all_count == 0 && unsure.is_empty() {
             p.info { "Nothing here." }
         }
-        (section("Tags", trail, &tags))
-        (section("Queries", trail, &queries))
+        (section(viewer, "Tags", trail, &tags)?)
+        (section(viewer, "Queries", trail, &queries)?)
         @if all_count > 0 {
             div.heading {
                 h2 { "Bookmarks" }
@@ -254,7 +298,7 @@ fn inside(
                     }
                 }
             }
-            @if shown.is_empty() { p.info { "None directly inside." } } @else { (list(trail, &shown)) }
+            @if shown.is_empty() { p.info { "None directly inside." } } @else { (list(viewer, trail, &shown)?) }
             (links)
         }
         (undecided(viewer, &unsure, trail)?)

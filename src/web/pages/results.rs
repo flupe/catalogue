@@ -41,9 +41,9 @@ pub fn results(
             .filter(move |entry| entry.object.kind() == kind)
     };
     Ok(html! {
-        (section("Tags", &trail, of_kind(Kind::Tag)))
-        (section("Queries", &trail, of_kind(Kind::Query)))
-        (section("Bookmarks", &trail, of_kind(Kind::Bookmark)))
+        (section(viewer, "Tags", &trail, of_kind(Kind::Tag))?)
+        (section(viewer, "Queries", &trail, of_kind(Kind::Query))?)
+        (section(viewer, "Bookmarks", &trail, of_kind(Kind::Bookmark))?)
         (links)
         (undecided(viewer, &answer.undecided, &trail)?)
     })
@@ -77,7 +77,7 @@ pub fn undecided(viewer: &Viewer, ids: &[Id], trail: &Trail) -> Result<Html> {
     Ok(html! {
         @if !shown.is_empty() {
             div.warning {
-                (section(&format!("Undecided ({})", ids.len()), trail, &shown))
+                (section(viewer, &format!("Undecided ({})", ids.len()), trail, &shown)?)
                 @if ids.len() > shown.len() {
                     p.info { "and " (ids.len() - shown.len()) " others" }
                 }

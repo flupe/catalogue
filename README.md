@@ -281,8 +281,9 @@ only useful for this.
 
 ### Several bookmarks for one URL
 
-- When viewing a bookmark, the interface shows the other bookmarks with the same
-  URL that you can read.
+- The page of a bookmark also shows its other versions: the bookmarks with the
+  same URL that you can read, each with its title, tags and description.
+- In lists, a bookmark that has several versions says how many.
 - When adding a URL that you can already see, the interface says so, and offers
   to tag the existing bookmark or to create your own.
 - Filters look at each bookmark separately. Results with the same URL are then

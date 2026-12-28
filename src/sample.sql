@@ -34,13 +34,18 @@ INSERT INTO object (id, kind, title, owner, creator, created, url) VALUES
   (17, 'bookmark', 'The OCaml manual', '~lucas', 'lucas', date('now', '-5 days'),
     'https://ocaml.org/manual/'),
   (18, 'bookmark', 'Alien, on IMDb', 'public', 'lucas', date('now', '-3 days'),
-    'https://www.imdb.com/title/tt0078748/');
+    'https://www.imdb.com/title/tt0078748/'),
+  (19, 'bookmark', 'Alien (1979)', '~lucas', 'lucas', '2026-05-20',
+    'https://en.wikipedia.org/wiki/Alien_(film)');
 
 UPDATE object SET description = 'Found it while looking for why a join was *slow*. In short:
 
 - `EXPLAIN QUERY PLAN` shows how a query runs
 - **SCAN** reads a whole table, **SEARCH** uses an index'
   WHERE id = 10;
+
+UPDATE object SET description = 'Watch the *director''s cut*, but after the original.'
+  WHERE id = 19;
 
 INSERT INTO object (id, kind, title, owner, creator, created, key, formula, open) VALUES
   (20, 'query', 'Recent bookmarks', 'public', 'lucas', '2026-01-02', 'recent',
@@ -59,7 +64,7 @@ INSERT INTO object (id, kind, title, owner, creator, created, key, formula, open
     'paradox', 'not under:26', 0);
 
 INSERT INTO reader (object, person) VALUES
-  (5, 'public'), (13, 'public'), (17, 'public'), (24, 'public'),
+  (5, 'public'), (13, 'public'), (17, 'public'), (19, 'public'), (24, 'public'),
   (25, 'public'), (34, 'public');
 
 INSERT INTO tagging (tag, target, creator, created) VALUES
@@ -68,6 +73,7 @@ INSERT INTO tagging (tag, target, creator, created) VALUES
   (4, 12, 'peio', '2026-05-01'), (4, 5, 'peio', '2026-01-02'),
   (4, 21, 'lucas', '2026-01-02'), (4, 22, 'peio', '2026-01-02'),
   (5, 13, 'peio', '2026-06-01'), (6, 14, 'lucas', '2026-07-01'),
+  (6, 19, 'lucas', '2026-05-20'),
   (7, 16, 'lucas', '2026-01-02'), (7, 17, 'lucas', '2026-01-02'),
   (30, 1, 'lucas', '2026-01-02'), (30, 4, 'lucas', '2026-01-02'),
   (30, 20, 'lucas', '2026-01-02'), (32, 6, 'lucas', '2026-01-02'),

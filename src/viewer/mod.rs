@@ -17,7 +17,7 @@ use rusqlite::{Result, ToSql, Transaction, params_from_iter};
 use crate::{
     engine::{self, Answer},
     formula::{Condition, Formula, SyntaxError},
-    model::{Id, Key, Name, Object, Person},
+    model::{Content, Id, Key, Name, Object, Person},
     store::{self, Entry},
 };
 
@@ -108,6 +108,34 @@ impl<'a> Viewer<'a> {
     /// The bookmarks with this address, except one of them.
     pub fn same_address(&self, except: Option<Id>, url: &str) -> Result<Vec<Entry>> {
         self.select("url = ? AND id IS NOT ? ORDER BY id", &[&url, &except])
+    }
+
+    /// How many bookmarks have the same address as each of these, itself included.
+    /// Those that are alone are left out.
+    pub fn versions(&self, entries: &[&Entry]) -> Result<HashMap<Id, usize>> {
+        let urls: Vec<_> = (entries.iter())
+            .filter_map(|entry| match &entry.object.content {
+                Content::Bookmark { url } => Some((url.as_str(), entry.id)),
+                _ => None,
+            })
+            .collect();
+        let listed: Vec<_> = urls.iter().map(|(url, _)| url).collect();
+        let listed = serde_json::to_string(&listed).expect("texts can always be written");
+        let identities = self.identities.iter().map(|person| person as &dyn ToSql);
+        let counts: HashMap<String, usize> = (self.db)
+            .prepare_cached(&format!(
+                "SELECT url, count(*) FROM object
+                 WHERE {} AND url IN (SELECT value FROM json_each(?))
+                 GROUP BY url HAVING count(*) > 1",
+                self.readable()
+            ))?
+            .query_map(params_from_iter(identities.chain([&listed as _])), |row| {
+                Ok((row.get(0)?, row.get::<_, i64>(1)? as usize))
+            })?
+            .collect::<Result<_>>()?;
+        Ok((urls.into_iter())
+            .filter_map(|(url, id)| Some((id, *counts.get(url)?)))
+            .collect())
     }
 
     pub fn tags_and_queries(&self) -> Result<Vec<Entry>> {

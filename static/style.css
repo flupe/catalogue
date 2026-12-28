@@ -344,6 +344,19 @@ body:has(> #tree)::before {
   body > header, main { padding: 1em }
 }
 
+/* The other bookmarks with the same address */
+#versions article {
+  margin-top: 1em;
+  padding: 1em 1.25em;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+
+  h3 { margin: 0; font-size: 1em }
+  > * { margin: .5em 0 0 }
+  .description > :first-child { margin-top: 0 }
+  .description > :last-child { margin-bottom: 0 }
+}
+
 /* What contains an object: its tags, those it inherits, and queries */
 .tags {
   display: flex;

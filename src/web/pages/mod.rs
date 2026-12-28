@@ -44,7 +44,7 @@ pub fn home(viewer: &Viewer) -> Result<Page> {
                 code { "home" } "."
             }
         }
-        (section("Latest bookmarks", &Trail::default(), &viewer.latest_bookmarks(20)?))
+        (section(viewer, "Latest bookmarks", &Trail::default(), &viewer.latest_bookmarks(20)?)?)
         @if viewer.person.is_user() {
             p {
                 a href=(address::search("kind:bookmark")) { "All bookmarks" }
@@ -107,28 +107,39 @@ pub fn trash(editor: &Editor) -> Result<Page> {
 /// A list with a heading, or nothing if it's empty. `trail` is the path to the page
 /// where it is, included.
 pub fn section<'a>(
+    viewer: &Viewer,
     heading: &str,
     trail: &Trail,
     entries: impl IntoIterator<Item = &'a Entry>,
-) -> Html {
+) -> Result<Html> {
     let mut entries = entries.into_iter().peekable();
-    html! {
+    Ok(html! {
         @if entries.peek().is_some() {
             h2 { (heading) }
-            (list(trail, entries))
+            (list(viewer, trail, entries)?)
         }
-    }
+    })
 }
 
 /// `trail` is as in [`section`].
-pub fn list<'a>(trail: &Trail, entries: impl IntoIterator<Item = &'a Entry>) -> Html {
-    html! {
+pub fn list<'a>(
+    viewer: &Viewer,
+    trail: &Trail,
+    entries: impl IntoIterator<Item = &'a Entry>,
+) -> Result<Html> {
+    let entries: Vec<_> = entries.into_iter().collect();
+    let versions = viewer.versions(&entries)?;
+    Ok(html! {
         ul.entries {
             @for entry in entries {
-                li { (link(entry, trail.down_to(entry.id))) " " (summary(entry)) }
+                @let place = Place { id: entry.id, via: trail.down_to(entry.id) };
+                li {
+                    (link(entry, place.via.clone())) " "
+                    (summary(&place, entry, versions.get(&entry.id).copied()))
+                }
             }
         }
-    }
+    })
 }
 
 /// `via` is the path to this object. See `place.rs`.
@@ -164,11 +175,15 @@ fn full_name(object: &Object) -> Html {
     }
 }
 
-fn summary(entry: &Entry) -> Html {
+/// `versions` is how many bookmarks have the same address, if there are several.
+fn summary(place: &Place, entry: &Entry, versions: Option<usize>) -> Html {
     let object = &entry.object;
     html! {
         @match &object.content {
             Content::Bookmark { url } => span.info {
+                @if let Some(count) = versions {
+                    a href=(address::versions(place)) { (count) " versions" } ", "
+                }
                 (url.host_str().unwrap_or_default()) ", " (object.created)
             },
             _ => span.bubble { (full_name(object)) },

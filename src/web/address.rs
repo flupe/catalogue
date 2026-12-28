@@ -9,6 +9,11 @@ pub fn object(place: &Place) -> String {
     in_place(format!("/o/{}", place.id), place, &[])
 }
 
+/// The other bookmarks with the same address, on the page of a bookmark.
+pub fn versions(place: &Place) -> String {
+    object(place) + "#versions"
+}
+
 /// `action` is what to do with the object, like `edit`.
 pub fn object_action(place: &Place, action: &str) -> String {
     in_place(format!("/o/{}/{action}", place.id), place, &[])
