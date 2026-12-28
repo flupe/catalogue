@@ -167,6 +167,7 @@ Lucas, `@cinema/home` for a group, `users/home` and `public/home`.
 - When someone logs in, the site creates their home and those of their groups,
   if they are missing. Only their owner can see them, unless they add readers.
 - A home can't be deleted, and keeps its key and owner.
+- The name of a user or group is a link to their home, if you can see it.
 - Beside each page, except forms, a tree shows the tags and queries inside each
   home that you can see: yours, then those of your groups, then those of others.
   On phones, it is only on the home page.

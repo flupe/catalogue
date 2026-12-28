@@ -10,10 +10,10 @@ use maud::{Html, html};
 
 use super::{
     address,
-    pages::{Page, link},
+    pages::{Page, creator, link},
     place::{Place, Trail},
 };
-use crate::store::Entry;
+use crate::{error::Result, store::Entry, viewer::Viewer};
 pub use fields::{Button, Fields, See};
 use inputs::{completed, default_button, message, tags};
 pub use object::{ObjectForm, Purpose};
@@ -51,7 +51,7 @@ pub fn add_tags_again(entry: &Entry, place: &Place, typed: &str, problem: &Probl
 }
 
 /// The address of a new bookmark is already known. The form keeps what was typed.
-pub fn already_there(fields: &Fields, existing: &[Entry]) -> Page {
+pub fn already_there(viewer: &Viewer, fields: &Fields, existing: &[Entry]) -> Result<Page> {
     let (see, create) = (fields.see.to_string(), fields.creates_tags().to_string());
     let contents = html! {
         h1 { "This address is already here" }
@@ -67,7 +67,7 @@ pub fn already_there(fields: &Fields, existing: &[Entry]) -> Page {
                 @for entry in existing {
                     li {
                         span {
-                            (link(entry, Trail::default())) " " span.info { "by ~" (entry.object.creator) }
+                            (link(entry, Trail::default())) " " span.info { "by " (creator(viewer, &entry.object)?) }
                         }
                         @if !fields.tags.trim().is_empty() {
                             button name="do" value=(Button::AddTagsTo(entry.id)) {
@@ -81,5 +81,5 @@ pub fn already_there(fields: &Fields, existing: &[Entry]) -> Page {
             p.help { "A separate bookmark has its own title, description and readers." }
         }
     };
-    Page::new("Already there", contents).without_tree()
+    Ok(Page::new("Already there", contents).without_tree())
 }

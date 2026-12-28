@@ -123,6 +123,8 @@ button.main {
   border-radius: 999px; /* larger than possible, for half-circles */
   background: var(--soft);
   color: var(--text);
+
+  a:not(:hover) { text-decoration: none }
 }
 
 /* The owner in a full name, like public/movies, or a title that stands for it */
@@ -170,6 +172,7 @@ body > header {
   nav { display: contents }
 
   #account { display: flex; align-items: center; gap: 1em }
+  #account a { color: inherit; &:not(:hover) { text-decoration: none } }
 }
 
 /* The path followed to a page */

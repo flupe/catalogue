@@ -65,6 +65,7 @@ impl FromRequestParts<Arc<Site>> for Visitor {
             site: site.clone(),
             header: Header {
                 person: user.map_or(site.default_viewer.clone(), |user| Person::User(user.name)),
+                home: None,
                 can_login: site.can_login,
                 address,
             },
@@ -98,10 +99,11 @@ impl Visitor {
         status: StatusCode,
         page: impl FnOnce(&Viewer) -> Result<Page> + Send + 'static,
     ) -> Response {
-        let header = self.header.clone();
+        let mut header = self.header.clone();
         let work = move |db: &Transaction| {
             let viewer = Viewer::new(db, header.person.clone(), ZonedDateTime::now().date())?;
             let page = page(&viewer)?;
+            header.home = viewer.own_home()?;
             let tree = (page.path.as_ref()).map(|path| pages::tree(&viewer, path));
             let tree = tree.transpose()?;
             let suggestions = (viewer.person.is_user()).then(|| Suggestions::new(&viewer));

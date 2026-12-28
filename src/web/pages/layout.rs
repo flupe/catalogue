@@ -3,7 +3,7 @@
 use maud::{DOCTYPE, Html, html};
 
 use crate::{
-    model::Person,
+    model::{Id, Person},
     web::{
         address,
         files::{APP, COLUMNS, STYLE, TREE},
@@ -117,6 +117,8 @@ impl Page {
 #[derive(Clone)]
 pub struct Header {
     pub person: Person,
+    /// Their home, if it's known: a page about an error can't read it.
+    pub home: Option<Id>,
     pub can_login: bool,
     /// Address of the page, to come back to it after a login.
     pub address: String,
@@ -140,17 +142,26 @@ fn search(header: &Header, text: &str) -> Html {
 }
 
 fn account(header: &Header) -> Html {
+    let name = |name| {
+        html! {
+            @if let Some(home) = header.home {
+                a href=(address::object(&home.into())) { (name) }
+            } @else {
+                span { (name) }
+            }
+        }
+    };
     html! {
-        @if let Person::User(name) = &header.person {
+        @if let Person::User(user) = &header.person {
             nav {
                 a.button id="add" href="/add" { "Add" }
                 @if header.can_login {
                     form id="account" action="/logout" method="post" {
-                        span { (name) }
+                        (name(user))
                         button { "Log out" }
                     }
                 } @else {
-                    span id="account" { (name) }
+                    div id="account" { (name(user)) }
                 }
             }
         } @else if header.can_login {

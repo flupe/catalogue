@@ -5,9 +5,9 @@ use std::iter;
 use maud::{Html, html};
 
 use super::{
-    Page, full_name, link, list,
+    Page, creator, full_name, link, list,
     markdown::markdown,
-    new_owner,
+    new_owner, person,
     results::{broken, one_page, undecided},
     section,
 };
@@ -64,9 +64,9 @@ pub fn object(
                     }
                 }
                 h1 { (object.title) }
-                (tagged_with(viewer, place, &trail, &tags))
+                (tagged_with(viewer, place, &trail, &tags)?)
             }
-            (details(viewer, object, &trail, &inherited, &queries))
+            (details(viewer, object, &trail, &inherited, &queries)?)
             div {
                 (description(object))
                 @match &object.content {
@@ -102,62 +102,69 @@ fn details(
     trail: &Trail,
     inherited: &[Inherited],
     queries: &[Entry],
-) -> Html {
+) -> Result<Html> {
     let inherited = (inherited.iter())
         // They contain almost everything.
         .filter(|inherited| !inherited.tag.object.is_home())
         .map(|Inherited { tag, through }| {
-            let name = html! { span.bubble { (full_name(&tag.object)) } };
-            contained_in(tag, trail, &format!("through {through}"), name)
+            let name = html! { span.bubble { (full_name(viewer, &tag.object)?) } };
+            Ok(contained_in(
+                tag,
+                trail,
+                &format!("through {through}"),
+                name,
+            ))
         });
     let queries = queries.iter().map(|query| {
-        let name = html! { span.bubble { (full_name(&query.object)) } };
-        contained_in(query, trail, "", name)
+        let name = html! { span.bubble { (full_name(viewer, &query.object)?) } };
+        Ok(contained_in(query, trail, "", name))
     });
-    html! {
+    Ok(html! {
         dl.details {
             div { dt { "Kind" } dd { (object.kind()) } }
             @if object.key().is_some() {
-                div { dt { "Name" } dd { span.bubble { (full_name(object)) } } }
+                div { dt { "Name" } dd { span.bubble { (full_name(viewer, object)?) } } }
             }
-            div { dt { "Owner" } dd { (object.owner) } }
-            div { dt { "Added by" } dd { "~" (object.creator) } }
+            div { dt { "Owner" } dd { (person(viewer, &object.owner)?) } }
+            div { dt { "Added by" } dd { (creator(viewer, object)?) } }
             div { dt { "Added on" } dd { (object.created) } }
             // As in the form, which only they can open.
             @if viewer.can_change(object) {
-                div { dt { "Visible to" } dd { (readers(object)) } }
+                div { dt { "Visible to" } dd { (readers(viewer, object)?) } }
             }
-            (first_ones("Also in", inherited.collect()))
-            (first_ones("Matches", queries.collect()))
+            (first_ones("Also in", inherited.collect::<Result<_>>()?))
+            (first_ones("Matches", queries.collect::<Result<_>>()?))
         }
-    }
+    })
 }
 
 /// Everyone who can read an object, in words.
-fn readers(object: &Object) -> String {
+fn readers(viewer: &Viewer, object: &Object) -> Result<Html> {
     let includes = |person| object.owner == person || object.readers.contains(&person);
-    if includes(Person::Public) {
-        "everyone".to_owned()
-    } else if includes(Person::SignedUsers) {
-        "everyone signed in".to_owned()
-    } else if object.readers.is_empty() {
-        "only its owner".to_owned()
-    } else {
-        let readers: Vec<_> = object.readers.iter().map(Person::to_string).collect();
-        format!("its owner, {}", readers.join(", "))
-    }
+    Ok(html! {
+        @if includes(Person::Public) {
+            "everyone"
+        } @else if includes(Person::SignedUsers) {
+            "everyone signed in"
+        } @else if object.readers.is_empty() {
+            "only its owner"
+        } @else {
+            "its owner"
+            @for reader in &object.readers { ", " (person(viewer, reader)?) }
+        }
+    })
 }
 
 /// The same in one sentence, for the other versions of a bookmark.
-fn origin(object: &Object) -> Html {
-    html! {
+fn origin(viewer: &Viewer, object: &Object) -> Result<Html> {
+    Ok(html! {
         p.info {
             (object.kind())
-            @if object.key().is_some() { " " span.bubble { (full_name(object)) } }
-            ", owned by " (object.owner) ", added by ~" (object.creator)
-            " on " (object.created)
+            @if object.key().is_some() { " " span.bubble { (full_name(viewer, object)?) } }
+            ", owned by " (person(viewer, &object.owner)?)
+            ", added by " (creator(viewer, object)?) " on " (object.created)
         }
-    }
+    })
 }
 
 fn description(object: &Object) -> Html {
@@ -188,8 +195,8 @@ fn breadcrumb(steps: &[Entry], trail: &Trail, current: &Object) -> Html {
 }
 
 /// The tags of an object, which can be changed from there.
-fn tagged_with(viewer: &Viewer, place: &Place, trail: &Trail, tags: &[Entry]) -> Html {
-    html! {
+fn tagged_with(viewer: &Viewer, place: &Place, trail: &Trail, tags: &[Entry]) -> Result<Html> {
+    Ok(html! {
         @if !tags.is_empty() || viewer.person.is_user() {
             div.tags {
                 "Tagged with:"
@@ -197,19 +204,19 @@ fn tagged_with(viewer: &Viewer, place: &Place, trail: &Trail, tags: &[Entry]) ->
                     (contained_in(tag, trail, "", html! {
                         @if viewer.can_change(&tag.object) {
                             form.bubble action=(address::object_action(place, "untag")) method="post" {
-                                (full_name(&tag.object))
+                                (full_name(viewer, &tag.object)?)
                                 button.remove name="tag" value=(tag.id)
                                     aria-label=(format!("Remove from {}", tag.object.title)) { "×" }
                             }
                         } @else {
-                            span.bubble { (full_name(&tag.object)) }
+                            span.bubble { (full_name(viewer, &tag.object)?) }
                         }
                     }))
                 }
                 @if viewer.person.is_user() { (forms::add_tags(place)) }
             }
         }
-    }
+    })
 }
 
 /// Something that contains the object: its title, then its name.
@@ -263,13 +270,13 @@ fn versions(viewer: &Viewer, id: Id, url: &str) -> Result<Html> {
                 @for (entry, tags) in versions {
                     article {
                         h3 { (link(entry, trail.clone())) }
-                        (origin(&entry.object))
+                        (origin(viewer, &entry.object)?)
                         @if !tags.is_empty() {
                             div.tags {
                                 "Tagged with:"
                                 @for tag in &tags {
                                     (contained_in(tag, trail, "", html! {
-                                        span.bubble { (full_name(&tag.object)) }
+                                        span.bubble { (full_name(viewer, &tag.object)?) }
                                     }))
                                 }
                             }

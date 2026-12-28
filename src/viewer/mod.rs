@@ -172,14 +172,20 @@ impl<'a> Viewer<'a> {
 
     /// This person's own home. Visitors have none.
     pub fn own_home(&self) -> Result<Option<Id>> {
-        if !self.person.is_user() {
-            return Ok(None);
+        if self.person.is_user() {
+            self.home_of(&self.person)
+        } else {
+            Ok(None)
         }
-        let own = self.select(
+    }
+
+    /// The home of a user or group, if this person can see it.
+    pub fn home_of(&self, owner: &Person) -> Result<Option<Id>> {
+        let homes = self.select(
             "kind = 'tag' AND key = ? AND owner = ?",
-            &[&Key::home(), &self.person],
+            &[&Key::home(), owner],
         )?;
-        Ok(own.first().map(|home| home.id))
+        Ok(homes.first().map(|home| home.id))
     }
 
     /// What belongs to this person, but isn't in their home, at any depth.

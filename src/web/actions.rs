@@ -52,7 +52,7 @@ pub fn add(editor: &Editor, kind: Kind, fields: &Fields) -> Outcome {
     if fields.button != Button::Separate {
         let existing = already_there(editor, fields)?;
         if !existing.is_empty() {
-            let page = forms::already_there(fields, &existing);
+            let page = forms::already_there(editor.viewer, fields, &existing)?;
             return Err(Stop::Page(StatusCode::CONFLICT, page));
         }
     }

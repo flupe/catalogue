@@ -92,7 +92,7 @@ pub fn trash(editor: &Editor) -> Result<Page> {
                 li {
                     span {
                         (entry.object.title) " "
-                        span.info { "owned by " (entry.object.owner) }
+                        span.info { "owned by " (person(editor.viewer, &entry.object.owner)?) }
                     }
                     form action=(address::object_action(&entry.id.into(), "restore")) method="post" {
                         button { "Restore" }
@@ -135,7 +135,7 @@ pub fn list<'a>(
                 @let place = Place { id: entry.id, via: trail.down_to(entry.id) };
                 li {
                     (link(entry, place.via.clone())) " "
-                    (summary(&place, entry, versions.get(&entry.id).copied()))
+                    (summary(viewer, &place, entry, versions.get(&entry.id).copied())?)
                 }
             }
         }
@@ -166,19 +166,35 @@ fn new_owner(object: &Object, parent: Option<&Object>) -> Option<&'static str> {
     is_new.then(|| owner_color(&object.owner))
 }
 
-/// Like `public/movies`, with the color of the owner. Nothing for bookmarks.
-fn full_name(object: &Object) -> Html {
-    html! {
-        @if let Some(key) = object.key() {
-            span class=(owner_color(&object.owner)) { (object.owner) "/" } (key)
+/// The name of a user or group, which leads to their home, if it's visible.
+fn person(viewer: &Viewer, person: &Person) -> Result<Html> {
+    Ok(html! {
+        @match viewer.home_of(person)? {
+            Some(home) => a href=(address::object(&home.into())) { (person) },
+            None => (person),
         }
-    }
+    })
+}
+
+/// Who added an object, as in [`person`].
+pub fn creator(viewer: &Viewer, object: &Object) -> Result<Html> {
+    person(viewer, &Person::User(object.creator.clone()))
+}
+
+/// Like `public/movies`, with the color of the owner. Nothing for bookmarks.
+fn full_name(viewer: &Viewer, object: &Object) -> Result<Html> {
+    Ok(html! {
+        @if let Some(key) = object.key() {
+            span class=(owner_color(&object.owner)) { (person(viewer, &object.owner)?) "/" }
+            (key)
+        }
+    })
 }
 
 /// `versions` is how many bookmarks have the same address, if there are several.
-fn summary(place: &Place, entry: &Entry, versions: Option<usize>) -> Html {
+fn summary(viewer: &Viewer, place: &Place, entry: &Entry, versions: Option<usize>) -> Result<Html> {
     let object = &entry.object;
-    html! {
+    Ok(html! {
         @match &object.content {
             Content::Bookmark { url } => span.info {
                 @if let Some(count) = versions {
@@ -186,7 +202,7 @@ fn summary(place: &Place, entry: &Entry, versions: Option<usize>) -> Html {
                 }
                 (url.host_str().unwrap_or_default()) ", " (object.created)
             },
-            _ => span.bubble { (full_name(object)) },
+            _ => span.bubble { (full_name(viewer, object)?) },
         }
-    }
+    })
 }
