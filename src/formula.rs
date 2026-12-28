@@ -1,7 +1,7 @@
 //! The query language: its structure, and how to read and write it.
 //!
-//! Reading has two steps. [`grammar`] finds the structure: what `and`, `or`, `not`
-//! and the parentheses apply to. Then [`condition`] interprets each word, like
+//! Reading has two steps. `grammar` finds the structure: what `and`, `or`, `not`
+//! and the parentheses apply to. Then `condition` interprets each word, like
 //! `under:movies`.
 
 use std::fmt;
@@ -11,21 +11,31 @@ use url::Url;
 
 use crate::model::{Id, Kind, Name, Person};
 
-/// `T` is what is found at the leaves: words, then conditions.
+/// Leaves of type `T`, combined with `and`, `or` and `not`.
+///
+/// The same structure is used three times, with different leaves: the words of the
+/// text, then their meaning ([`Condition`]), then what the engine prepares from it.
+/// [`Expr::try_map`] goes from one to the next.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Expr<T> {
+    /// A leaf.
     Is(T),
     Not(Box<Self>),
     And(Box<Self>, Box<Self>),
     Or(Box<Self>, Box<Self>),
 }
 
-/// Tags and queries are mentioned by id, so that they can be renamed.
+/// A formula that has been read successfully: a search, or the content of a query.
 pub type Formula = Expr<Condition>;
 
+/// What a single word asks of an object. See the table in README.md.
+///
+/// Tags and queries are mentioned by id, so that they can be renamed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Condition {
+    /// Inside this tag or query, at any depth.
     Under(Id),
+    /// Directly inside this tag or query.
     Child(Id),
     Kind(Kind),
     Url(UrlPrefix),
@@ -36,6 +46,8 @@ pub enum Condition {
     ReadableBy(Person),
 }
 
+/// A date in a formula. An age like `30d` is kept as it is, so that a saved query
+/// follows the current date.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum When {
     On(Date),
@@ -44,7 +56,7 @@ pub enum When {
     YearsAgo(i32),
 }
 
-/// A domain, and the start of a path.
+/// What follows `url:`, a domain and the start of a path: `github.com/sqlite`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UrlPrefix {
     host: String,
@@ -52,6 +64,7 @@ pub struct UrlPrefix {
     path: String,
 }
 
+/// Why a formula couldn't be read, and where, to show it to the person typing.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct SyntaxError {
@@ -154,7 +167,7 @@ impl Formula {
     }
 }
 
-/// From what binds least tightly to what binds most.
+/// How tightly each operator binds, from least to most.
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 enum Level {
     Or,
@@ -344,9 +357,11 @@ mod grammar {
 
     use super::{Expr, MAX_NESTING};
 
+    /// One word of the text, not interpreted yet: `under:movies`.
     pub struct Word {
         /// In bytes.
         pub position: usize,
+        /// Without the quotes.
         pub text: String,
     }
 

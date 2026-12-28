@@ -1,4 +1,7 @@
 //! The contents of a catalogue, and who can read what.
+//!
+//! These are plain values, without any access to the database. [`Catalogue`] holds
+//! everything, and is the input of the query engine.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -11,19 +14,26 @@ use url::Url;
 
 use crate::formula::Formula;
 
+/// Identifies an object. Never changes, unlike its name or owner, so this is what
+/// taggings and formulas refer to.
 pub type Id = i64;
 
-/// Who can own or read something.
+/// Who can own or read something. Written `u:lucas` for a user and `g:cinema` for a
+/// group, where `g:signed-users` and `g:public` are special.
+///
+/// Names are in lower case.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Person {
     User(String),
     /// A group managed by the auth system.
     Group(String),
+    /// Everyone who has an account.
     SignedUsers,
     /// Everyone, including anonymous visitors.
     Public,
 }
 
+/// The text can't be read as a [`Person`].
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[error("invalid person {0:?}; examples: u:lucas, g:cinema, g:public")]
 pub struct InvalidPerson(String);
@@ -60,10 +70,14 @@ impl fmt::Display for Person {
     }
 }
 
-/// The short name of a tag or query, always in lower case.
+/// The short name of a tag or query, like `movies`. Two objects of the same owner
+/// can't have the same one.
+///
+/// Can only be made by parsing, so it's always valid and in lower case.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Key(String);
 
+/// The text can't be read as a [`Key`].
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[error("invalid name {0:?}: only letters, digits, and - _ . / # are possible")]
 pub struct InvalidKey(String);
@@ -87,13 +101,16 @@ impl fmt::Display for Key {
     }
 }
 
-/// How a tag or query is mentioned: `u:lucas/movies`, or only `movies`.
+/// How someone mentions a tag or query: `u:lucas/movies`, or only `movies`.
+/// [`Catalogue::find`] gives the object it means.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Name {
+    /// `None` for a short name, whose meaning depends on who writes it.
     pub owner: Option<Person>,
     pub key: Key,
 }
 
+/// The text can't be read as a [`Name`].
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidName {
     #[error(transparent)]
@@ -118,6 +135,7 @@ impl FromStr for Name {
     }
 }
 
+/// What an object is, without its contents. For `kind:` in formulas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Bookmark,
@@ -125,10 +143,13 @@ pub enum Kind {
     Query,
 }
 
+/// A bookmark, tag or query. They have much in common: all can be owned, shared,
+/// tagged and found by queries. What differs is in [`Content`].
 #[derive(Clone, Debug)]
 pub struct Object {
     pub id: Id,
     pub title: String,
+    /// Who can change it. The owner of a tag can also add it to objects.
     pub owner: Person,
     /// Who can read it, in addition to the owner.
     pub readers: Vec<Person>,
@@ -138,11 +159,21 @@ pub struct Object {
     pub content: Content,
 }
 
+/// What is specific to each kind of object.
 #[derive(Clone, Debug)]
 pub enum Content {
-    Bookmark { url: Url },
-    Tag { key: Key },
-    Query { key: Key, formula: Formula },
+    Bookmark {
+        url: Url,
+    },
+    /// Contains what is tagged with it: see [`Tagging`].
+    Tag {
+        key: Key,
+    },
+    /// Contains the results of its formula, computed by the engine.
+    Query {
+        key: Key,
+        formula: Formula,
+    },
 }
 
 impl Object {
@@ -154,6 +185,7 @@ impl Object {
         }
     }
 
+    /// `None` for bookmarks, which have no name.
     pub fn key(&self) -> Option<&Key> {
         match &self.content {
             Content::Bookmark { .. } => None,
@@ -162,20 +194,32 @@ impl Object {
     }
 }
 
+/// `target` is tagged with `tag`. The target can be any object, including another
+/// tag, which is how the hierarchy is made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tagging {
     pub tag: Id,
     pub target: Id,
 }
 
-/// Everything, whoever can see it.
+/// The whole catalogue at a given time, as loaded from the database for a request.
+///
+/// Everything is loaded, because a formula like `not under:movies` can depend on any
+/// object. This includes what the current user can't read, since each query runs
+/// with the rights of its owner. So check [`Catalogue::can_read`] before showing an
+/// object that doesn't come from the engine.
+///
+/// The lists are flat because they are only read from start to end: the engine goes
+/// through them once, and builds what it needs to find the contents of a tag
+/// directly (see [`Engine::new`](crate::engine::Engine::new)).
 #[derive(Clone, Debug)]
 pub struct Catalogue {
     pub objects: Vec<Object>,
-    /// Only between objects that are present.
+    /// Only between objects that are present: the engine panics otherwise.
     pub taggings: Vec<Tagging>,
-    /// The groups of each user.
+    /// The groups of each user, by name. They come from the auth system.
     pub groups: HashMap<String, HashSet<String>>,
+    /// For conditions like `after:30d`.
     pub today: Date,
 }
 
@@ -194,6 +238,7 @@ impl Catalogue {
         }
     }
 
+    /// Is `person` the owner or a reader, directly or through a group?
     pub fn can_read(&self, person: &Person, object: &Object) -> bool {
         self.includes(&object.owner, person)
             || object.readers.iter().any(|r| self.includes(r, person))

@@ -4,7 +4,7 @@
 //! The difficulty is that queries can depend on each other, or on themselves: a
 //! query placed under a tag adds its results to this tag, which other queries
 //! mention. So we start from approximate results, and improve them until nothing
-//! changes. See [`Engine::solve`].
+//! changes. See `Engine::solve`.
 
 use std::collections::HashMap;
 
@@ -18,16 +18,26 @@ use crate::{
 /// A set of objects, as positions in `Catalogue::objects`.
 type Set = FixedBitSet;
 
+/// The results of all the queries of a catalogue, ready to answer searches.
+///
+/// Objects are designated by their position in `Catalogue::objects` rather than by
+/// id, so that a set of objects is an array of bits, where unions and intersections
+/// are very fast.
 pub struct Engine<'a> {
     catalogue: &'a Catalogue,
+    /// Position of each object.
     positions: HashMap<Id, usize>,
     /// What each tag or query directly contains: what is tagged with it, or its
-    /// results. By position. There are two versions, because of contradictions.
+    /// results. `certain[i]` is about the object at position `i`, and is empty for
+    /// a bookmark.
     certain: Vec<Set>,
+    /// The same, with the undecided results in addition.
     possible: Vec<Set>,
+    /// The malformed queries. They contain nothing.
     malformed: Set,
 }
 
+/// What a search finds, limited to what the person searching can read.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Answer {
     pub results: Vec<Id>,
@@ -41,8 +51,9 @@ pub struct Answer {
 #[error("this mentions something that doesn't exist, or a broken query")]
 pub struct Malformed;
 
-/// A condition, prepared for a given person.
+/// A [`Condition`] prepared for a given person, to be evaluated many times.
 enum Step {
+    /// These two hold the position of the tag or query.
     Under(usize),
     Child(usize),
     /// Other conditions only depend on the object itself, so they are replaced by
@@ -50,17 +61,22 @@ enum Step {
     Fixed(Set),
 }
 
-/// A query, ready to be run.
+/// A query that isn't malformed, ready to be run.
 struct Program {
+    /// Position of the query.
     query: usize,
+    /// What its owner can read.
     view: Set,
     formula: Expr<Step>,
 }
 
 impl<'a> Engine<'a> {
+    /// Runs all the queries.
     pub fn new(catalogue: &'a Catalogue) -> Self {
         let objects = &catalogue.objects;
         let positions: HashMap<_, _> = objects.iter().enumerate().map(|(i, o)| (o.id, i)).collect();
+        // The only time we go through the taggings. Then `tagged[i]` directly gives
+        // what is tagged with the object at position `i`.
         let mut tagged = vec![Set::with_capacity(objects.len()); objects.len()];
         for tagging in &catalogue.taggings {
             tagged[positions[&tagging.tag]].insert(positions[&tagging.target]);
