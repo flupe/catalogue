@@ -7,6 +7,7 @@ mod actions;
 mod address;
 mod database;
 mod forms;
+mod livereload;
 mod login;
 mod pages;
 mod routes;
@@ -25,6 +26,7 @@ use tower_http::csrf::CsrfLayer;
 
 use crate::{model::Person, store::Pool};
 use database::Database;
+pub use livereload::with_livereload;
 pub use login::Config as LoginConfig;
 
 /// What all the requests share.

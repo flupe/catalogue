@@ -289,11 +289,21 @@ To try the site with a made-up catalogue, without a login, seen by everyone or
 by Lucas (who can also change it, until the server stops):
 
     cargo run
-    cargo run -- --viewer '~lucas'
-
-The quotes matter, because shells replace `~`.
+    cargo run -- --viewer lucas
 
 The other options are described by `cargo run -- --help`.
+
+### Design
+
+The HTML is in `src/web/pages/` and `src/web/forms/`, and the rest in `static/`.
+To see each change as soon as a file is saved, install `watchexec` and run:
+
+    watchexec --restart --watch src --watch static --watch Cargo.toml \
+      cargo run -- --livereload --viewer lucas
+
+This rebuilds and restarts the server, then the open pages reload themselves.
+The made-up catalogue also starts again from its original state. To keep
+changes, add `--db dev.db`.
 
 ### Login
 

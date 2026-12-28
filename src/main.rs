@@ -4,7 +4,7 @@ use std::{net::SocketAddr, path::PathBuf};
 
 use anyhow::{Context, ensure};
 use catalogue::{
-    model::Person,
+    model::{InvalidPerson, Person},
     store,
     web::{self, Access, LoginConfig},
 };
@@ -42,15 +42,19 @@ struct Options {
     #[arg(long, value_name = "FILE", requires = "issuer")]
     client_secret_file: Option<PathBuf>,
 
-    /// Without a login, who everyone is: for example '~lucas', with quotes because
-    /// shells replace ~. Anyone but public is only accepted on a local address.
-    #[arg(
-        long,
-        value_name = "PERSON",
-        default_value = "public",
-        conflicts_with = "issuer"
-    )]
-    viewer: Person,
+    /// Name of a user, to be logged in as them without a password. Only accepted on a
+    /// local address.
+    #[arg(long, value_name = "NAME", value_parser = user, conflicts_with = "issuer")]
+    viewer: Option<Person>,
+
+    /// Reload the open pages when the server restarts, to work on their design.
+    #[arg(long)]
+    livereload: bool,
+}
+
+/// Reads the name of a user, without the `~`.
+fn user(name: &str) -> Result<Person, InvalidPerson> {
+    format!("~{name}").parse()
 }
 
 /// `IssuerUrl` can't be read directly from an option.
@@ -63,13 +67,14 @@ impl Options {
         let (Some(issuer), Some(url), Some(file)) =
             (&self.issuer, &self.url, &self.client_secret_file)
         else {
+            let Some(user) = &self.viewer else {
+                return Ok(Access::Always(Person::Public));
+            };
             ensure!(
-                self.viewer == Person::Public || self.listen.ip().is_loopback(),
-                "--viewer would let anyone read everything that {} can, so it needs a local \
-                 address",
-                self.viewer
+                self.listen.ip().is_loopback(),
+                "--viewer would let anyone act as {user}, so it needs a local address"
             );
-            return Ok(Access::Always(self.viewer.clone()));
+            return Ok(Access::Always(user.clone()));
         };
         ensure!(
             matches!(url.scheme(), "http" | "https") && url.path() == "/" && url.query().is_none(),
@@ -103,14 +108,14 @@ async fn main() -> anyhow::Result<()> {
             db
         }
     };
+    let mut site = web::router(db, options.db.as_deref(), access).await?;
+    if options.livereload {
+        site = web::with_livereload(site);
+    }
     let listener = tokio::net::TcpListener::bind(options.listen)
         .await
         .with_context(|| format!("can't listen on {}", options.listen))?;
     println!("http://{}", listener.local_addr()?);
-    axum::serve(
-        listener,
-        web::router(db, options.db.as_deref(), access).await?,
-    )
-    .await?;
+    axum::serve(listener, site).await?;
     Ok(())
 }
