@@ -305,6 +305,9 @@ body > header {
   li li::before { width: 1.45em; height: .85em; border-width: 0 0 1px 1px }
   li li:has(> details)::before { width: .75em }
 
+  /* the first one goes up to the arrow, in the row of the parent */
+  li li:first-child::before { top: -.6em; height: 1.45em }
+
   /* down to the next one */
   li li:not(:last-child)::after { bottom: 0; border-left-width: 1px }
 }
