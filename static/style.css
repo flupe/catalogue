@@ -41,9 +41,9 @@ body {
   color: var(--text);
 }
 
-body > header, main { grid-column: 1 / -1 }
+body > header { grid-column: 1 / -1 }
 
-main { max-width: 1240px; padding: 1.5em }
+main { grid-area: 2 / 2; padding: 1.5em; container-type: inline-size }
 
 #page > :first-child { margin-top: 0 }
 
@@ -152,7 +152,8 @@ body > header {
   }
 
   #logo {
-    padding-left: 1.5rem;
+    justify-self: end;
+    padding: 0 1.5rem;
     font-weight: bold;
     text-decoration: none;
     color: inherit;
@@ -309,11 +310,10 @@ body > header {
 }
 
 #tree { grid-area: 2 / 1 }
-#tree ~ main { grid-area: 2 / 2; max-width: none; container-type: inline-size }
 
-/* The main column. On its right, there is another one for the details of an object,
-   empty on the other pages. */
-#tree ~ main #page { position: relative; max-width: 60rem }
+/* The main column. On its right, there is another one for the details of an object, or
+   for the end of a form. */
+#page { position: relative; max-width: 60rem }
 
 /* What an object is: on one line under its title, or in the right column */
 .details {
@@ -375,7 +375,7 @@ body:has(> #tree)::before {
 @media (max-width: 50em) {
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start }
   body > header { grid-template-columns: auto 1fr }
-  body > header #logo { padding: 0 }
+  body > header #logo { justify-self: start; padding: 0 }
   body > header #bar { padding-right: 0 }
   body:has(> #tree)::before { display: none }
 
@@ -388,7 +388,7 @@ body:has(> #tree)::before {
     &:not(.on-phones) { display: none }
   }
 
-  #tree ~ main { grid-area: auto }
+  main { grid-area: auto }
   #resizer { display: none }
   body > header, main { padding: 1em }
 }
@@ -512,8 +512,14 @@ summary { cursor: pointer; color: var(--muted) }
 
   .field { margin: 0 0 1.5em; padding: 0; border: 0; min-width: 0 }
 
-  @media (min-width: 50.01em) {
-    .columns { display: grid; grid-template-columns: minmax(0, 1fr) 22em; gap: 0 2.5em }
+  /* the same columns as the page */
+  @container (min-width: 54em) {
+    .columns {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 16.5rem;
+      gap: 0 1.5rem;
+      width: calc(100% + 18rem);
+    }
   }
 
   /* side by side if they fit, and otherwise each on its line */
@@ -540,6 +546,8 @@ summary { cursor: pointer; color: var(--muted) }
 
   textarea { display: block; min-height: 12em; resize: vertical }
 
+  /* a long choice continues beside its button, not under it */
+  fieldset > label { display: block; padding-left: 1.9em; text-indent: -1.9em }
   fieldset .complete { margin-top: .5em }
 }
 
