@@ -5,7 +5,9 @@ use std::iter;
 use maud::{Html, html};
 
 use super::{
-    Page, creator, full_name, link, list,
+    Page, creator, full_name,
+    icon::icon,
+    link, list,
     markdown::markdown,
     new_owner, person,
     results::{broken, one_page, undecided},
@@ -63,7 +65,7 @@ pub fn object(
                         }
                     }
                 }
-                h1 { (object.title) }
+                h1.with-icon { (icon(object.kind())) span { (object.title) } }
                 (tagged_with(viewer, place, &trail, &tags)?)
             }
             (details(viewer, object, &trail, &inherited, &queries)?)

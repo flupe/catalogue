@@ -21,6 +21,11 @@
   --users:     light-dark(#0b6b7a, #72cbd8);
   --public:    light-dark(#2b742f, #8fd08f);
 
+  /* the icon of each kind of object */
+  --bookmark:  var(--link);
+  --tag:       light-dark(#b08a00, #ead94c);
+  --query:     light-dark(#c9287a, #f58abf);
+
   --round: 15px; /* the corners of fields and boxes */
 }
 
@@ -137,6 +142,29 @@ button.main {
   &.public { color: var(--public) }
 
   a { color: inherit }
+}
+
+/* What kind of object it is */
+.icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The title of an object, with its icon on the first line */
+.with-icon {
+  display: flex;
+  gap: .4em;
+
+  .icon { height: 1.3em; fill: color-mix(in srgb, currentColor 18%, transparent) }
+  .bookmark { color: var(--bookmark) }
+  .tag      { color: var(--tag) }
+  .query    { color: var(--query) }
 }
 
 /* Header, with the same columns as the page: the logo is above the tree, and the search
@@ -258,15 +286,7 @@ body > header {
 
     span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   }
-  .wand {
-    flex: none;
-    width: 1em;
-    height: 1em;
-    fill: none;
-    stroke: var(--muted);
-    stroke-width: 1.3;
-    stroke-linecap: round;
-  }
+  .icon { color: var(--muted) }
 
   /* a slash after the homes, like in names */
   > ul > li > div > a::after, > ul > li > details > summary > a::after {

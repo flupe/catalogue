@@ -5,7 +5,7 @@
 
 use maud::{Html, html};
 
-use super::{home_title, new_owner};
+use super::{home_title, icon::icon, new_owner};
 use crate::{
     error::Result,
     formula::{Condition, Formula},
@@ -116,7 +116,7 @@ fn item(
         a class=[new_owner(object, parent)] href=(address::object(&place)) title=(tooltip)
             aria-current=[(here.ids() == node.path).then_some("location")] {
             span { (title) }
-            @if is_query { (wand()) }
+            @if is_query { (icon(Kind::Query)) }
         }
     };
     let is_on_path = here.ids().starts_with(&node.path);
@@ -135,15 +135,6 @@ fn item(
                     }
                 }
             }
-        }
-    }
-}
-
-/// A magic wand, for queries.
-fn wand() -> Html {
-    html! {
-        svg.wand viewBox="0 0 16 16" aria-hidden="true" {
-            path d="M2 14 9.5 6.5M12 1.5v5M9.5 4h5M5.5 1.5v3M4 3h3M13 9.5v3M11.5 11h3" {}
         }
     }
 }
