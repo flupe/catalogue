@@ -50,6 +50,8 @@ struct Parameters {
     q: String,
     /// Part of a long list, from 1. It's 0 if it's missing, which shows the first.
     page: usize,
+    /// On a tag or query: only the bookmarks directly inside.
+    direct: bool,
 }
 
 async fn home(visitor: Visitor) -> Response {
@@ -59,17 +61,20 @@ async fn home(visitor: Visitor) -> Response {
 async fn object(
     visitor: Visitor,
     place: Place,
-    Query(Parameters { page, .. }): Query<Parameters>,
+    Query(Parameters { page, direct, .. }): Query<Parameters>,
 ) -> Response {
     visitor
         .show(move |viewer| {
             let entry = viewer.get(place.id)?.ok_or(Error::NotFound)?;
-            pages::object(viewer, &entry, &place, page)
+            pages::object(viewer, &entry, &place, direct, page)
         })
         .await
 }
 
-async fn search(visitor: Visitor, Query(Parameters { q, page }): Query<Parameters>) -> Response {
+async fn search(
+    visitor: Visitor,
+    Query(Parameters { q, page, .. }): Query<Parameters>,
+) -> Response {
     visitor
         .show(move |viewer| pages::search(viewer, &q, page))
         .await

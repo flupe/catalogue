@@ -63,7 +63,18 @@ pub fn section<'a>(
     html! {
         @if entries.peek().is_some() {
             h2 { (heading) }
-            ul.entries { @for entry in entries { li { (link(entry, trail.down_to(entry.id))) " " (summary(entry)) } } }
+            (list(trail, entries))
+        }
+    }
+}
+
+/// `trail` is as in [`section`].
+pub fn list<'a>(trail: &Trail, entries: impl IntoIterator<Item = &'a Entry>) -> Html {
+    html! {
+        ul.entries {
+            @for entry in entries {
+                li { (link(entry, trail.down_to(entry.id))) " " (summary(entry)) }
+            }
         }
     }
 }

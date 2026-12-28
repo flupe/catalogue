@@ -14,10 +14,17 @@ pub fn object_action(place: &Place, action: &str) -> String {
     in_place(format!("/o/{}/{action}", place.id), place, &[])
 }
 
-/// One page of the contents of an object.
-pub fn object_page(place: &Place, page: usize) -> String {
+/// One page of the bookmarks of a tag or query: only those directly inside, or all.
+pub fn bookmarks_page(place: &Place, direct: bool, page: usize) -> String {
     let page = page.to_string();
-    in_place(format!("/o/{}", place.id), place, &[("page", &page)])
+    let mut parameters = vec![];
+    if direct {
+        parameters.push(("direct", "true"));
+    }
+    if page != "1" {
+        parameters.push(("page", &page));
+    }
+    in_place(format!("/o/{}", place.id), place, &parameters)
 }
 
 pub fn search(formula: &str) -> String {

@@ -233,6 +233,19 @@ body > header {
   hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0 }
 }
 
+/* A heading, and what changes the list below it */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1.5em;
+
+  nav { display: flex; flex-wrap: wrap; gap: 0 1.5em; font-size: .875em }
+
+  [aria-current] { font-weight: bold }
+}
+
 /* Links to the other pages of results */
 .pages { display: flex; gap: 1.5em; margin: 1.5em 0 }
 

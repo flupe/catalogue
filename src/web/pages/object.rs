@@ -3,17 +3,16 @@
 use maud::{Html, html};
 
 use super::{
-    Page, link,
+    Page, link, list,
     markdown::markdown,
-    results::{broken, results},
+    results::{broken, one_page, undecided},
     section,
 };
 use crate::{
     editor::is_web,
-    engine::Answer,
     error::Result,
     formula::{Condition, Formula},
-    model::{Content, Id},
+    model::{Content, Id, Kind},
     store::Entry,
     viewer::{Displayed, Viewer},
     web::{
@@ -22,8 +21,15 @@ use crate::{
     },
 };
 
-/// `page` is the part of its contents to show, from 1.
-pub fn object(viewer: &Viewer, entry: &Entry, place: &Place, page: usize) -> Result<Page> {
+/// On a tag or query, `direct` limits the bookmarks to those directly inside, and
+/// `page` is the part of them to show, from 1.
+pub fn object(
+    viewer: &Viewer,
+    entry: &Entry,
+    place: &Place,
+    direct: bool,
+    page: usize,
+) -> Result<Page> {
     let object = &entry.object;
     let mut steps = vec![];
     for id in place.via.ids() {
@@ -60,10 +66,10 @@ pub fn object(viewer: &Viewer, entry: &Entry, place: &Place, page: usize) -> Res
         }
         @match &object.content {
             Content::Bookmark { url } => (same_address(viewer, entry.id, url.as_str())?),
-            Content::Tag { .. } => (inside(viewer, entry, place, &trail, page)?),
+            Content::Tag { .. } => (inside(viewer, place, &trail, direct, page)?),
             Content::Query { formula, open, .. } => {
                 (query(viewer, formula, *open)?)
-                (inside(viewer, entry, place, &trail, page)?)
+                (inside(viewer, place, &trail, direct, page)?)
             }
         }
         @if viewer.can_change(object) {
@@ -132,30 +138,72 @@ fn query(viewer: &Viewer, formula: &Formula, open: bool) -> Result<Html> {
     })
 }
 
-/// What a tag or query contains.
+/// What a tag or query contains: the tags and queries directly inside, to walk down,
+/// then the bookmarks, by default at any depth.
 fn inside(
     viewer: &Viewer,
-    entry: &Entry,
     place: &Place,
     trail: &Trail,
+    direct: bool,
     page: usize,
 ) -> Result<Html> {
-    let Some(children) = viewer.search(&Formula::Is(Condition::Child(entry.id)))? else {
+    let child = || Formula::Is(Condition::Child(place.id));
+    let under = || Formula::Is(Condition::Under(place.id));
+    let is_bookmark = || Formula::Is(Condition::Kind(Kind::Bookmark));
+    let (Some(named), Some(direct_bookmarks), Some(all_bookmarks)) = (
+        viewer.search(&child().and(is_bookmark().negate()))?,
+        viewer.search(&child().and(is_bookmark()))?,
+        viewer.search(&under().and(is_bookmark()))?,
+    ) else {
         return Ok(broken());
     };
-    let under = viewer
-        .search(&Formula::Is(Condition::Under(entry.id)))?
-        .unwrap_or_default();
-    let name = entry.object.full_name().unwrap_or_default();
+
+    let (tags, queries): (Vec<_>, Vec<_>) = viewer
+        .sorted(&named.results, 0, named.results.len())?
+        .into_iter()
+        .partition(|entry| entry.object.kind() == Kind::Tag);
+    let (direct_count, all_count) = (direct_bookmarks.results.len(), all_bookmarks.results.len());
+    let bookmarks = if direct {
+        direct_bookmarks
+    } else {
+        all_bookmarks
+    };
+    let (shown, links) = one_page(viewer, &bookmarks.results, page, |page| {
+        address::bookmarks_page(place, direct, page)
+    })?;
+    let unsure = [named.undecided, bookmarks.undecided].concat();
+
     Ok(html! {
-        @if children == Answer::default() { p.info { "Nothing here." } }
-        @if under.results.len() > children.results.len() {
-            p {
-                a href=(address::search(&format!("under:{name}"))) {
-                    "Everything under it (" (under.results.len()) ")"
+        @if named.results.is_empty() && all_count == 0 && unsure.is_empty() {
+            p.info { "Nothing here." }
+        }
+        (section("Tags", trail, &tags))
+        (section("Queries", trail, &queries))
+        @if all_count > 0 {
+            div.heading {
+                h2 { "Bookmarks" }
+                @if direct_count < all_count {
+                    nav aria-label="Which bookmarks" {
+                        (choice(&format!("All ({all_count})"), place, false, direct))
+                        (choice(&format!("Directly inside ({direct_count})"), place, true, direct))
+                    }
                 }
             }
+            @if shown.is_empty() { p.info { "None directly inside." } } @else { (list(trail, &shown)) }
+            (links)
         }
-        (results(viewer, &children, trail, page, |page| address::object_page(place, page))?)
+        (undecided(viewer, &unsure, trail)?)
     })
+}
+
+/// Shows the bookmarks directly inside, or all of them. It's not a link if it's the
+/// current choice.
+fn choice(label: &str, place: &Place, direct: bool, current: bool) -> Html {
+    html! {
+        @if direct == current {
+            span aria-current="true" { (label) }
+        } @else {
+            a href=(address::bookmarks_page(place, direct, 1)) { (label) }
+        }
+    }
 }
