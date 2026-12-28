@@ -1,0 +1,6 @@
+//! A collaborative bookmark index. See README.md for what it does, and
+//! docs/semantics.md for what queries mean.
+
+pub mod engine;
+pub mod formula;
+pub mod model;

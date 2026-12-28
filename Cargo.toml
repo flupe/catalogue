@@ -1,0 +1,19 @@
+[package]
+name = "catalogue"
+version = "0.1.0"
+edition = "2024"
+description = "A collaborative bookmark index"
+publish = false
+
+[dependencies]
+fixedbitset = "0.5.9"
+jiff = "1.1.1"
+thiserror = "2.0.27"
+url = "2.5.9"
+winnow = "1.0.5"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "warn"
