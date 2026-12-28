@@ -13,6 +13,12 @@
   --focus:     light-dark(#e0a800, #d9ae3c);
   --problem:   light-dark(#b3261e, #f28b82);
 
+  /* who a tag or query belongs to */
+  --user:      light-dark(#7a35b0, #cba6f0);
+  --group:     light-dark(#96500a, #e8b36c);
+  --users:     light-dark(#0b6b7a, #72cbd8);
+  --public:    light-dark(#2b742f, #8fd08f);
+
   --round: 15px; /* the corners of fields and boxes */
 }
 
@@ -98,6 +104,16 @@ button.main {
   border: 1px solid var(--line);
   border-radius: 999px; /* larger than possible, for half-circles */
   background: var(--soft);
+}
+
+/* The owner in a full name, like public/movies */
+.owner {
+  font-weight: bold;
+
+  &.user   { color: var(--user) }
+  &.group  { color: var(--group) }
+  &.users  { color: var(--users) }
+  &.public { color: var(--public) }
 }
 
 /* Header, with the search field */

@@ -13,14 +13,17 @@ const known = JSON.parse($("#suggestions").textContent)
 // - kind: also its class in the list, to give it a style
 // - text: what to write
 // - about: an explanation
-const suggestion = (kind, text, about = "") => ({ kind, text, about })
+// - shown: what to show, if it's not the text
+const suggestion = (kind, text, about = "", shown = text) => ({ kind, text, about, shown })
 
 const persons = known.persons.map(name => suggestion("person", name))
 const groups  = known.groups.map(name =>
   suggestion("group", name, { public: "everyone", users: "everyone signed in" }[name])
 )
-const tags    = known.tags.map(({ name, title }) => suggestion("tag", name, title))
-const queries = known.queries.map(({ name, title }) => suggestion("query", name, title))
+const tags    = known.tags.map(tag => suggestion("tag", tag.name, tag.title, tag.full_name))
+const queries = known.queries.map(query =>
+  suggestion("query", query.name, query.title, query.full_name)
+)
 
 // the tags that the visitor can add to things
 const usableTags = tags.filter((_, i) => known.tags[i].usable)
@@ -55,7 +58,8 @@ const values = { // what can follow each condition
 // What starts with [typed] comes first, then what has a word that does.
 function matching(typed, items) {
   typed = typed.toLowerCase();
-  const starts = ({ text }) => text.toLowerCase().startsWith(typed);
+  const starts = ({ text, shown }) =>
+    [text, shown].some(name => name.toLowerCase().startsWith(typed));
   const hasWord = ({ text, about }) => {
     const all = (text + " " + about).toLowerCase();
     for (let i = all.indexOf(typed); i >= 0; i = all.indexOf(typed, i + 1))
@@ -77,6 +81,18 @@ function suggest(kind, word) {
   }
   const items = values[word.slice(0, colon).toLowerCase()] ?? [];
   return { start: colon + 1, items: matching(word.slice(colon + 1), items) };
+}
+
+// The HTML of a name. In a full name, like public/movies, the color of the owner depends
+// on who it is, like in the pages: see full_name in pages/mod.rs.
+function nameParts(name) {
+  const slash = name.indexOf("/") + 1
+  if (!slash) return [name]
+  const owner = document.createElement("span")
+  const kind  = { "~": "user", "@": "group" }[name[0]] ?? name.slice(0, slash - 1)
+  owner.classList.add("owner", kind)
+  owner.textContent = name.slice(0, slash)
+  return [owner, name.slice(slash)]
 }
 
 // increasing count for all autocomplete inputs on the page
@@ -130,7 +146,7 @@ function complete(input) {
   function show() {
     list.hidden = false
     input.setAttribute("aria-expanded", "true")
-    list.replaceChildren(...items.map(({ kind, text, about }, i) => {
+    list.replaceChildren(...items.map(({ kind, about, shown }, i) => {
       const li     = document.createElement("li");
       const bubble = document.createElement("span");
       const span   = document.createElement("span");
@@ -143,8 +159,8 @@ function complete(input) {
       li.setAttribute("role", "option")
       li.setAttribute("aria-selected", "false")
 
-      // textContent, never innerHTML: titles are written by users.
-      bubble.textContent = text
+      // text, never innerHTML: titles are written by users.
+      bubble.append(...nameParts(shown))
       span.textContent   = about
 
       li.append(bubble)

@@ -17,7 +17,7 @@ use crate::{
     engine::Answer,
     error::Result,
     formula::{Condition, Formula},
-    model::Content,
+    model::{Content, Object, Person},
     store::Entry,
     viewer::Viewer,
 };
@@ -141,6 +141,21 @@ pub fn link(entry: &Entry, via: Trail) -> Html {
     html! { a href=(address::object(&place)) { (entry.object.title) } }
 }
 
+/// Like `public/movies`, with a color that depends on the owner. Nothing for bookmarks.
+fn full_name(object: &Object) -> Html {
+    let kind = match object.owner {
+        Person::User(_) => "user",
+        Person::Group(_) => "group",
+        Person::SignedUsers => "users",
+        Person::Public => "public",
+    };
+    html! {
+        @if let Some(key) = object.key() {
+            span class={ "owner " (kind) } { (object.owner) "/" } (key)
+        }
+    }
+}
+
 fn summary(entry: &Entry) -> Html {
     let object = &entry.object;
     html! {
@@ -148,7 +163,7 @@ fn summary(entry: &Entry) -> Html {
             Content::Bookmark { url } => span.info {
                 (url.host_str().unwrap_or_default()) ", " (object.created)
             },
-            _ => span.bubble { (object.full_name().unwrap_or_default()) },
+            _ => span.bubble { (full_name(object)) },
         }
     }
 }

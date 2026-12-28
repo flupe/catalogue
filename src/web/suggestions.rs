@@ -31,6 +31,7 @@ pub struct Suggestions {
 struct Tag {
     /// Short if it's enough: `movies` rather than `public/movies`.
     name: String,
+    full_name: String,
     title: String,
     /// Can the person add it to things?
     usable: bool,
@@ -40,6 +41,7 @@ struct Tag {
 struct Query {
     /// As for tags.
     name: String,
+    full_name: String,
     title: String,
 }
 
@@ -59,17 +61,22 @@ impl Suggestions {
             // See `store::find`.
             let short = object.owner == viewer.person
                 || object.owner == Person::Public && !mine.contains(&key);
-            let name = if short { key } else { full_name };
+            let name = if short { key } else { full_name.clone() };
             let title = object.title.clone();
             if object.kind() == Kind::Tag {
                 let usable = viewer.can_change(object);
                 tags.push(Tag {
                     name,
+                    full_name,
                     title,
                     usable,
                 });
             } else {
-                queries.push(Query { name, title });
+                queries.push(Query {
+                    name,
+                    full_name,
+                    title,
+                });
             }
         }
 

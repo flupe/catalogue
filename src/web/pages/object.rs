@@ -3,7 +3,7 @@
 use maud::{Html, html};
 
 use super::{
-    Page, link, list,
+    Page, full_name, link, list,
     markdown::markdown,
     results::{broken, one_page, undecided},
     section,
@@ -56,7 +56,7 @@ pub fn object(
         h1 { (object.title) }
         p.info {
             (object.kind())
-            @if let Some(name) = object.full_name() { " " (name) }
+            @if object.key().is_some() { " " (full_name(object)) }
             ", owned by " (object.owner) ", added by ~" (object.creator)
             " on " (object.created)
         }
