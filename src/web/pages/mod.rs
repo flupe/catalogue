@@ -56,9 +56,18 @@ fn in_home(viewer: &Viewer, home: &Entry) -> Result<Html> {
     let shown = viewer.sorted(&inside, 0, MAX_IN_HOME)?;
     let is_own = home.object.owner == viewer.person && viewer.person.is_user();
     let trail = [home.id].into_iter().collect();
+    // Unless it was given another title.
+    let has_first_title = home.object.title == home.object.owner.to_string();
+    let title = if is_own && has_first_title {
+        "My home"
+    } else {
+        &home.object.title
+    };
     Ok(html! {
         @if is_own || !shown.is_empty() {
-            h2 { (link(home, Trail::default())) }
+            h2 class=(owner_color(&home.object.owner)) {
+                a href=(address::object(&home.id.into())) { (title) }
+            }
             @if shown.is_empty() {
                 p.info {
                     "This is your home. To see tags, queries or bookmarks here, tag them with "

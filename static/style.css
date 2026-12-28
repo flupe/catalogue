@@ -114,6 +114,8 @@ button.main {
   &.group  { color: var(--group) }
   &.users  { color: var(--users) }
   &.public { color: var(--public) }
+
+  a { color: inherit }
 }
 
 /* Header, with the search field */
@@ -147,8 +149,6 @@ body > header {
   ol { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0 }
 
   li + li::before { content: "›"; margin: 0 .6em; color: var(--muted); font-weight: normal }
-
-  .owner a { color: inherit }
 
   [aria-current]:not(.owner) { color: var(--muted) }
 }
