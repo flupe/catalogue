@@ -23,6 +23,15 @@ use crate::{
 pub fn object(viewer: &Viewer, entry: &Entry, page: usize) -> Result<Page> {
     let object = &entry.object;
     let contents = html! {
+        @if let Content::Bookmark { url } = &object.content {
+            p.address {
+                @if is_web(url.as_str()) {
+                    a href=(url) rel="noreferrer" { (url) }
+                } @else {
+                    (url)
+                }
+            }
+        }
         h1 { (object.title) }
         p.info {
             (object.kind())
@@ -35,7 +44,7 @@ pub fn object(viewer: &Viewer, entry: &Entry, page: usize) -> Result<Page> {
             div.description { (markdown(&object.description)) }
         }
         @match &object.content {
-            Content::Bookmark { url } => (bookmark(viewer, entry.id, url.as_str())?),
+            Content::Bookmark { url } => (same_address(viewer, entry.id, url.as_str())?),
             Content::Tag { .. } => (inside(viewer, entry, page)?),
             Content::Query { formula, open, .. } => {
                 (query(viewer, formula, *open)?)
@@ -71,14 +80,9 @@ fn tags(viewer: &Viewer, id: Id) -> Result<Html> {
     })
 }
 
-fn bookmark(viewer: &Viewer, id: Id, url: &str) -> Result<Html> {
+fn same_address(viewer: &Viewer, id: Id, url: &str) -> Result<Html> {
     let others = viewer.same_address(Some(id), url)?;
-    Ok(html! {
-        p {
-            @if is_web(url) { a href=(url) rel="noreferrer" { (url) } } @else { (url) }
-        }
-        (section("Other bookmarks with the same address", &others))
-    })
+    Ok(section("Other bookmarks with the same address", &others))
 }
 
 fn query(viewer: &Viewer, formula: &Formula, open: bool) -> Result<Html> {
