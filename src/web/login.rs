@@ -207,7 +207,7 @@ impl Login {
         let user = User { name };
         let name = user.name.clone();
         self.db
-            .write(move |db| store::set_groups(db, &name, &groups))
+            .write(move |db| anyhow::Ok(store::set_groups(db, &name, &groups)?))
             .await?;
         Ok(user)
     }

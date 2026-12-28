@@ -30,6 +30,9 @@ pub enum Error {
     Invalid(String),
     #[error(transparent)]
     Database(#[from] rusqlite::Error),
+    /// All the connections to the database are in use.
+    #[error(transparent)]
+    Busy(#[from] r2d2::Error),
 }
 
 type Result<T> = std::result::Result<T, Error>;

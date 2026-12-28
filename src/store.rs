@@ -5,6 +5,7 @@
 use std::{path::Path, str::FromStr};
 
 use jiff::civil::Date;
+use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::{
     Connection, Error, OptionalExtension, Params, Result, Row, ToSql, Transaction,
     functions::FunctionFlags,
@@ -24,17 +25,27 @@ mod migrations {
     refinery::embed_migrations!("migrations");
 }
 
+/// Several connections to the database. Each can only do one thing at a time, but
+/// they can all read at once, even while one of them writes.
+pub type Pool = r2d2::Pool<SqliteConnectionManager>;
+
 /// Opens the database, and creates it if needed.
-pub fn open(path: &Path) -> anyhow::Result<Connection> {
-    prepare(Connection::open(path)?)
+pub fn open(path: &Path) -> anyhow::Result<Pool> {
+    create_tables(&mut Connection::open(path)?)?;
+    let manager = SqliteConnectionManager::file(path).with_init(set_up);
+    Ok(Pool::new(manager)?)
 }
 
 /// An empty database that is never written to a file.
-pub fn open_in_memory() -> anyhow::Result<Connection> {
-    prepare(Connection::open_in_memory()?)
+pub fn open_in_memory() -> anyhow::Result<Pool> {
+    let manager = SqliteConnectionManager::memory().with_init(set_up);
+    // Without a file, connections don't wait for each other: they fail.
+    let pool = Pool::builder().max_size(1).build(manager)?;
+    create_tables(&mut *pool.get()?)?;
+    Ok(pool)
 }
 
-fn prepare(mut db: Connection) -> anyhow::Result<Connection> {
+fn create_tables(db: &mut Connection) -> anyhow::Result<()> {
     // Otherwise, our tables would be added to the file of another program.
     let (tables, ours): (u32, bool) = db.query_row(
         "SELECT count(*), coalesce(max(name = 'refinery_schema_history'), 0)
@@ -46,9 +57,15 @@ fn prepare(mut db: Connection) -> anyhow::Result<Connection> {
         tables == 0 || ours,
         "this database wasn't made by this version of Catalogue"
     );
+    // Lets others read during a write. The file remembers it.
     db.pragma_update(None, "journal_mode", "wal")?;
+    migrations::migrations::runner().run(db)?;
+    Ok(())
+}
+
+/// What SQLite forgets when a connection is closed.
+fn set_up(db: &mut Connection) -> Result<()> {
     db.pragma_update(None, "foreign_keys", true)?;
-    migrations::migrations::runner().run(&mut db)?;
     // Makes `UrlPrefix::matches` available in SQL.
     db.create_scalar_function(
         "url_matches",
@@ -64,8 +81,7 @@ fn prepare(mut db: Connection) -> anyhow::Result<Connection> {
             let url = url.and_then(|url| Url::parse(&url).ok());
             Ok(url.is_some_and(|url| prefix.matches(&url)))
         },
-    )?;
-    Ok(db)
+    )
 }
 
 /// Everyone that `person` counts as: themselves, their groups, and everyone. They

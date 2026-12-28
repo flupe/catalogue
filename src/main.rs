@@ -99,7 +99,7 @@ async fn main() -> anyhow::Result<()> {
         }
         None => {
             let db = store::open_in_memory()?;
-            db.execute_batch(include_str!("sample.sql"))?;
+            db.get()?.execute_batch(include_str!("sample.sql"))?;
             db
         }
     };

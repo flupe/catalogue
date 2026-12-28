@@ -1,7 +1,8 @@
 //! The examples of docs/semantics.md, then the permissions.
 
 use jiff::civil::date;
-use rusqlite::Connection;
+use r2d2::PooledConnection;
+use r2d2_sqlite::SqliteConnectionManager;
 
 use super::*;
 use crate::{
@@ -11,12 +12,12 @@ use crate::{
 };
 
 /// Objects are identified by their title. Tags and queries also have it as key.
-struct World(Connection);
+struct World(PooledConnection<SqliteConnectionManager>);
 
 impl World {
     /// Three public bookmarks. Only Alien is tagged with `movies`.
     fn new() -> Self {
-        let world = Self(store::open_in_memory().unwrap());
+        let world = Self(store::open_in_memory().unwrap().get().unwrap());
         for title in ["alien", "brazil", "casablanca"] {
             world.bookmark("g:public", title);
         }

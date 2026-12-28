@@ -6,10 +6,7 @@ pub mod login;
 mod pages;
 mod suggestions;
 
-use std::{
-    convert::Infallible,
-    sync::{Arc, Mutex, PoisonError},
-};
+use std::{convert::Infallible, sync::Arc};
 
 use axum::{
     Router,
@@ -22,7 +19,7 @@ use axum::{
 use axum_login::{AuthManagerLayerBuilder, AuthSession};
 use jiff::ZonedDateTime;
 use maud::{Html, html};
-use rusqlite::{Connection, Transaction, TransactionBehavior};
+use rusqlite::{Transaction, TransactionBehavior};
 use serde::Deserialize;
 use tower_http::csrf::CsrfLayer;
 use tower_sessions::{
@@ -34,6 +31,7 @@ use tower_sessions_rusqlite_store::{RusqliteStore, tokio_rusqlite};
 use crate::{
     editor::{Editor, Error},
     model::{Id, Kind, Person},
+    store::Pool,
     viewer::Viewer,
 };
 use actions::Stop;
@@ -42,10 +40,10 @@ use login::Login;
 use pages::{Header, Page};
 use suggestions::Suggestions;
 
-/// The database, used by one request at a time. This is enough for a handful of
-/// users.
+/// The database. Requests can read it at the same time, but SQLite only lets one
+/// write at a time.
 #[derive(Clone, Debug)]
-pub struct Database(Arc<Mutex<Connection>>);
+pub struct Database(Pool);
 
 impl Database {
     /// Runs `f` with everything in the same state.
@@ -55,7 +53,7 @@ impl Database {
     ) -> Result<T, E>
     where
         T: Send + 'static,
-        E: From<rusqlite::Error> + Send + 'static,
+        E: From<rusqlite::Error> + From<r2d2::Error> + Send + 'static,
     {
         self.run(TransactionBehavior::Deferred, f).await
     }
@@ -67,9 +65,9 @@ impl Database {
     ) -> Result<T, E>
     where
         T: Send + 'static,
-        E: From<rusqlite::Error> + Send + 'static,
+        E: From<rusqlite::Error> + From<r2d2::Error> + Send + 'static,
     {
-        // Sessions have their own connection. This waits for it from the start.
+        // Waits for the other writes from the start, rather than failing in the middle.
         self.run(TransactionBehavior::Immediate, f).await
     }
 
@@ -82,12 +80,12 @@ impl Database {
     ) -> Result<T, E>
     where
         T: Send + 'static,
-        E: From<rusqlite::Error> + Send + 'static,
+        E: From<rusqlite::Error> + From<r2d2::Error> + Send + 'static,
     {
         let db = self.0.clone();
         let work = move || {
-            // If another request panicked, its transaction was cancelled.
-            let mut db = db.lock().unwrap_or_else(PoisonError::into_inner);
+            // Waits if they are all in use.
+            let mut db = db.get()?;
             let transaction = db.transaction_with_behavior(behavior)?;
             let result = f(&transaction)?;
             transaction.commit()?;
@@ -119,11 +117,11 @@ pub enum Access {
 /// `file` is the one of the database, where the sessions are kept too. Without it,
 /// they are only kept until the server stops.
 pub async fn router(
-    db: Connection,
+    db: Pool,
     file: Option<&std::path::Path>,
     access: Access,
 ) -> anyhow::Result<Router> {
-    let db = Database(Arc::new(Mutex::new(db)));
+    let db = Database(db);
     let mut router = Router::new()
         .route("/", get(home))
         .route("/search", get(search))
@@ -284,6 +282,13 @@ impl Visitor {
                 "This page doesn't exist, or you can't see it.",
             ),
             Error::Invalid(message) => self.message(StatusCode::BAD_REQUEST, message),
+            Error::Busy(error) => {
+                tracing::error!("no free connection to the database: {error}");
+                self.message(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "The site is too busy. Try again in a moment.",
+                )
+            }
             Error::Database(error) => {
                 tracing::error!("database: {error}");
                 self.message(
@@ -304,6 +309,12 @@ enum Refusal {
     NotLoggedIn,
     Error(Error),
     Page(StatusCode, Html),
+}
+
+impl From<r2d2::Error> for Refusal {
+    fn from(error: r2d2::Error) -> Self {
+        Self::Error(error.into())
+    }
 }
 
 impl From<rusqlite::Error> for Refusal {
