@@ -6,7 +6,7 @@ use crate::{
     model::Person,
     web::{
         address,
-        files::{APP, STYLE, TREE},
+        files::{APP, COLUMNS, STYLE, TREE},
         place::Trail,
         suggestions::Suggestions,
     },
@@ -103,8 +103,9 @@ impl Page {
                         nav id="tree" class=[self.tree_on_phones.then_some("on-phones")] aria-label="Hierarchy" {
                             (tree)
                         }
+                        script src=(TREE.address()) {}
                     }
-                    script src=(TREE.address()) {}
+                    script src=(COLUMNS.address()) {}
                     main { div #page { (self.contents) } }
                 }
             }

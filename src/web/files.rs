@@ -32,6 +32,12 @@ pub const TREE: File = File {
     contents: include_str!("../../static/tree.js"),
 };
 
+pub const COLUMNS: File = File {
+    path: "/columns.js",
+    mime_type: "text/javascript; charset=utf-8",
+    contents: include_str!("../../static/columns.js"),
+};
+
 impl File {
     /// Its address for the pages, which changes with its contents. So browsers can keep
     /// it forever, and going from page to page doesn't wait for it.
