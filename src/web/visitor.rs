@@ -103,8 +103,8 @@ impl Visitor {
             let viewer = Viewer::new(db, header.person.clone(), ZonedDateTime::now().date())?;
             let suggestions = Suggestions::new(&viewer)?;
             let page = page(&viewer)?;
-            let tree = pages::tree(&viewer, &page.path)?;
-            Ok(page.render(&header, Some((&suggestions, &tree))))
+            let tree = (page.path.as_ref()).map(|path| pages::tree(&viewer, path));
+            Ok(page.render(&header, Some((&suggestions, tree.transpose()?))))
         };
         match self.site.db.read(work).await {
             Ok(html) => (status, html).into_response(),

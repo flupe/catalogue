@@ -133,7 +133,7 @@ impl<'a> ObjectForm<'a> {
             @if let Some(results) = &self.preview { h2 { "Preview" } (results) }
             @if let Purpose::Edit { place, is_home: false } = self.purpose { (delete(place)) }
         };
-        Page::new(heading, contents)
+        Page::new(heading, contents).without_tree()
     }
 
     fn is_home(&self) -> bool {

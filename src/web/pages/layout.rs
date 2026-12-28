@@ -17,8 +17,8 @@ pub struct Page {
     title: String,
     /// The text of the search field.
     search: String,
-    /// Where to open the tree.
-    pub path: Trail,
+    /// Where to open the tree, if there is one.
+    pub path: Option<Trail>,
     /// There is only room for it on the home page.
     tree_on_phones: bool,
     contents: Html,
@@ -29,7 +29,7 @@ impl Page {
         Self {
             title: title.to_owned(),
             search: String::new(),
-            path: Trail::default(),
+            path: Some(Trail::default()),
             tree_on_phones: false,
             contents,
         }
@@ -45,7 +45,15 @@ impl Page {
 
     /// The page of a tag, a query, or something inside it, which has this path.
     pub fn at(self, path: Trail) -> Self {
-        Self { path, ..self }
+        Self {
+            path: Some(path),
+            ..self
+        }
+    }
+
+    /// For forms, which are better alone.
+    pub fn without_tree(self) -> Self {
+        Self { path: None, ..self }
     }
 
     pub fn with_tree_on_phones(self) -> Self {
@@ -60,8 +68,8 @@ impl Page {
         Self::new(text, html! { p { (text) } })
     }
 
-    /// The whole page. The suggestions and the tree are missing if something went wrong.
-    pub fn render(&self, header: &Header, sides: Option<(&Suggestions, &Html)>) -> Html {
+    /// The whole page. The suggestions are missing if something went wrong.
+    pub fn render(&self, header: &Header, sides: Option<(&Suggestions, Option<Html>)>) -> Html {
         html! {
             (DOCTYPE)
             html lang="en" {
@@ -72,7 +80,7 @@ impl Page {
                     meta name="color-scheme" content="light dark";
                     title { (self.title) " - catalogue" }
                     link rel="stylesheet" href=(STYLE.address());
-                    @if let Some((suggestions, _)) = sides {
+                    @if let Some((suggestions, _)) = &sides {
                         (suggestions.render())
                         script src=(APP.address()) defer {}
                     }
@@ -89,7 +97,7 @@ impl Page {
                         }
                         (account(header))
                     }
-                    @if let Some((_, tree)) = sides {
+                    @if let Some((_, Some(tree))) = &sides {
                         nav id="tree" class=[self.tree_on_phones.then_some("on-phones")] aria-label="Hierarchy" {
                             (tree)
                         }

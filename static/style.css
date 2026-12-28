@@ -39,6 +39,10 @@ body {
 }
 
 body > header, header + main { grid-column: 1 / -1 }
+
+/* Without a tree */
+header + main { width: 100%; max-width: 50em; justify-self: center }
+
 main > :first-child { margin-top: 0 }
 
 /* Text */

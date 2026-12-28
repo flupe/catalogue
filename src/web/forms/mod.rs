@@ -47,7 +47,7 @@ pub fn add_tags_again(entry: &Entry, place: &Place, typed: &str, problem: &Probl
             }
         }
     };
-    Page::new(&heading, contents)
+    Page::new(&heading, contents).without_tree()
 }
 
 /// The address of a new bookmark is already known. The form keeps what was typed.
@@ -81,5 +81,5 @@ pub fn already_there(fields: &Fields, existing: &[Entry]) -> Page {
             p.help { "A separate bookmark has its own title, description and readers." }
         }
     };
-    Page::new("Already there", contents)
+    Page::new("Already there", contents).without_tree()
 }
