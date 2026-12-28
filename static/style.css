@@ -221,13 +221,15 @@ h2.owner::after { content: "/"; color: var(--muted) }
   }
 }
 
-/* The tags of an object */
+/* What contains an object: its tags, those it inherits, and queries */
 .tags {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .5em .75em;
   margin: 1em 0;
+
+  + .tags, + details { margin-top: -.5em }
 
   /* a title, then its name */
   .tagged {
@@ -313,6 +315,8 @@ h2.owner::after { content: "/"; color: var(--muted) }
 
   [aria-current] { font-weight: bold }
 }
+
+summary { cursor: pointer; color: var(--muted) }
 
 /* Links to the other pages of results */
 .pages { display: flex; gap: 1.5em; margin: 1.5em 0 }

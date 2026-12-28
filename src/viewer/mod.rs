@@ -3,6 +3,8 @@
 //! Pages must read everything through [`Viewer`], which leaves out what the person
 //! can't read. Nothing they can't see should appear, not even in a count.
 
+mod inclusions;
+
 use std::{
     cell::Cell,
     collections::{BTreeSet, HashMap},
@@ -17,6 +19,8 @@ use crate::{
     model::{Id, Key, Name, Object, Person},
     store::{self, Entry},
 };
+
+pub use inclusions::{Inclusions, Inherited};
 
 /// Someone looking at the catalogue. All that they see in one page comes from the
 /// same transaction, so it's consistent.

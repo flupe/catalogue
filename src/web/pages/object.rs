@@ -15,7 +15,7 @@ use crate::{
     formula::{Condition, Formula},
     model::{Content, Id, Kind, Object},
     store::Entry,
-    viewer::{Displayed, Viewer},
+    viewer::{Displayed, Inclusions, Inherited, Viewer},
     web::{
         address, forms,
         place::{Place, Trail},
@@ -61,7 +61,7 @@ pub fn object(
             ", owned by " (object.owner) ", added by ~" (object.creator)
             " on " (object.created)
         }
-        (tags(viewer, place, &trail)?)
+        (inclusions(viewer, place, &trail)?)
         @if !object.description.is_empty() {
             div.description { (markdown(&object.description)) }
         }
@@ -98,29 +98,75 @@ fn breadcrumb(steps: &[Entry], trail: &Trail, current: &Object) -> Html {
     }
 }
 
-/// The tags of an object, which can be changed from there.
-fn tags(viewer: &Viewer, place: &Place, trail: &Trail) -> Result<Html> {
-    let tags = viewer.tags_of(place.id)?;
+/// The tags of an object, which can be changed from there, then the tags that it
+/// inherits and the queries that it matches.
+fn inclusions(viewer: &Viewer, place: &Place, trail: &Trail) -> Result<Html> {
+    let Inclusions {
+        tags,
+        mut inherited,
+        queries,
+    } = viewer.inclusions(place.id)?;
+    // They contain almost everything.
+    inherited.retain(|inherited| !inherited.tag.object.is_home());
+    let inherited = inherited.iter().map(|Inherited { tag, through }| {
+        let name = html! { span.bubble { (full_name(&tag.object)) } };
+        contained_in(tag, trail, &format!("through {through}"), name)
+    });
+    let queries = queries.iter().map(|query| {
+        let name = html! { span.bubble { (full_name(&query.object)) } };
+        contained_in(query, trail, "", name)
+    });
+    let has_first_line = !tags.is_empty() || viewer.person.is_user();
     Ok(html! {
-        div.tags {
-            @if !tags.is_empty() { "In:" }
-            @for tag in &tags {
-                div.tagged {
-                    (link(tag, trail.back_to(tag.id)))
-                    @if viewer.can_change(&tag.object) {
-                        form.bubble action=(address::object_action(place, "untag")) method="post" {
-                            (full_name(&tag.object))
-                            button.remove name="tag" value=(tag.id)
-                                aria-label=(format!("Remove from {}", tag.object.title)) { "×" }
+        @if has_first_line {
+            div.tags {
+                "In:"
+                @for tag in &tags {
+                    (contained_in(tag, trail, "", html! {
+                        @if viewer.can_change(&tag.object) {
+                            form.bubble action=(address::object_action(place, "untag")) method="post" {
+                                (full_name(&tag.object))
+                                button.remove name="tag" value=(tag.id)
+                                    aria-label=(format!("Remove from {}", tag.object.title)) { "×" }
+                            }
+                        } @else {
+                            span.bubble { (full_name(&tag.object)) }
                         }
-                    } @else {
-                        span.bubble { (full_name(&tag.object)) }
-                    }
+                    }))
                 }
+                @if viewer.person.is_user() { (forms::add_tags(place)) }
             }
-            @if viewer.person.is_user() { (forms::add_tags(place)) }
         }
+        (first_ones(if has_first_line { "Also in:" } else { "In:" }, inherited.collect()))
+        (first_ones("Matches:", queries.collect()))
     })
+}
+
+/// Something that contains the object: its title, then its name.
+fn contained_in(entry: &Entry, trail: &Trail, explanation: &str, name: Html) -> Html {
+    let explanation = Some(explanation).filter(|text| !text.is_empty());
+    html! {
+        div.tagged title=[explanation] { (link(entry, trail.back_to(entry.id))) (name) }
+    }
+}
+
+/// How many inherited tags, and queries, are visible at first.
+const FIRST_ONES: usize = 10;
+
+/// A line that can be unfolded if it's long, or nothing if it's empty.
+fn first_ones(label: &str, items: Vec<Html>) -> Html {
+    let (first, others) = items.split_at(items.len().min(FIRST_ONES));
+    html! {
+        @if !first.is_empty() {
+            div.tags { (label) @for item in first { (item) } }
+        }
+        @if !others.is_empty() {
+            details {
+                summary { "and " (others.len()) " more" }
+                div.tags { @for item in others { (item) } }
+            }
+        }
+    }
 }
 
 fn same_address(viewer: &Viewer, id: Id, url: &str) -> Result<Html> {

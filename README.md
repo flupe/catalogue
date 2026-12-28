@@ -149,6 +149,8 @@ Rules:
 - Everyone sees their own version of the hierarchy (contents and counts), built
   only from what they can read. Something reachable only through a tag you can't
   see doesn't appear there for you.
+- The page of an object shows its tags, those that it inherits from them (except
+  homes), and the queries that it matches.
 - Anyone can organise shared tags their own way, by tagging them with their own
   tags.
 - Whoever can add to a tag also adds to everything above it. If Peio puts
