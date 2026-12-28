@@ -105,20 +105,17 @@ fn tags(viewer: &Viewer, place: &Place, trail: &Trail) -> Result<Html> {
         div.tags {
             @if !tags.is_empty() { "In:" }
             @for tag in &tags {
-                @let place_of_tag = Place { id: tag.id, via: trail.back_to(tag.id) };
-                @let link = html! {
-                    a href=(address::object(&place_of_tag)) title=(tag.object.title) {
-                        (full_name(&tag.object))
+                div.tagged {
+                    (link(tag, trail.back_to(tag.id)))
+                    @if viewer.can_change(&tag.object) {
+                        form.bubble action=(address::object_action(place, "untag")) method="post" {
+                            (full_name(&tag.object))
+                            button.remove name="tag" value=(tag.id)
+                                aria-label=(format!("Remove from {}", tag.object.title)) { "×" }
+                        }
+                    } @else {
+                        span.bubble { (full_name(&tag.object)) }
                     }
-                };
-                @if viewer.can_change(&tag.object) {
-                    form.bubble action=(address::object_action(place, "untag")) method="post" {
-                        (link)
-                        button.remove name="tag" value=(tag.id)
-                            aria-label=(format!("Remove from {}", tag.object.title)) { "×" }
-                    }
-                } @else {
-                    span.bubble { (link) }
                 }
             }
             @if viewer.person.is_user() { (forms::add_tags(place)) }
