@@ -6,7 +6,8 @@ use serde::Deserialize;
 
 use crate::{
     error::Result,
-    model::{Content, Id, Object, Person},
+    model::{Content, Id, Person},
+    store::Entry,
     viewer::Viewer,
 };
 
@@ -15,7 +16,7 @@ use crate::{
 /// of the fields.
 ///
 /// The address of a new form can contain some of them, to fill it: `/add?url=...`.
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Fields {
     pub url: String,
@@ -26,6 +27,8 @@ pub struct Fields {
     /// Names, separated by commas.
     pub tags: String,
     pub description: String,
+    /// Of the object being edited, when the form was opened.
+    pub version: i64,
     /// Like `~lucas`. If it's empty, whoever fills the form.
     pub owner: String,
     pub see: See,
@@ -106,8 +109,10 @@ impl fmt::Display for Button {
 
 impl Fields {
     /// To edit this object.
-    pub fn of_object(viewer: &Viewer, object: &Object) -> Result<Self> {
+    pub fn of_entry(viewer: &Viewer, entry: &Entry) -> Result<Self> {
+        let object = &entry.object;
         let mut fields = Self {
+            version: entry.version,
             title: object.title.clone(),
             key: object.key().map(ToString::to_string).unwrap_or_default(),
             description: object.description.clone(),
@@ -133,6 +138,37 @@ impl Fields {
             }
         };
         Ok(fields)
+    }
+
+    /// What is different in `current`, with the label of each field.
+    pub fn differences(&self, current: &Self) -> Vec<(&'static str, String)> {
+        let open = |fields: &Self| if fields.open { "yes" } else { "no" }.to_owned();
+        let see = |fields: &Self| match fields.see {
+            See::Owner => "only its owner".to_owned(),
+            See::Signed => "everyone signed in".to_owned(),
+            See::Public => "everyone".to_owned(),
+            See::People => format!("its owner and {}", fields.people),
+        };
+        // Browsers send line breaks as \r\n.
+        let lines = |fields: &Self| fields.description.replace('\r', "").trim().to_owned();
+        [
+            ("Address", self.url.clone(), current.url.clone()),
+            ("Title", self.title.clone(), current.title.clone()),
+            ("Name", self.key.clone(), current.key.clone()),
+            ("Formula", self.formula.clone(), current.formula.clone()),
+            (
+                "Its results also belong to its tags",
+                open(self),
+                open(current),
+            ),
+            ("Description", lines(self), lines(current)),
+            ("Owner", self.owner.clone(), current.owner.clone()),
+            ("Who can see it", see(self), see(current)),
+        ]
+        .into_iter()
+        .filter(|(_, typed, current)| typed != current)
+        .map(|(label, _, current)| (label, current))
+        .collect()
     }
 
     /// Can we create the tags that don't exist?

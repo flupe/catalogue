@@ -26,6 +26,29 @@ impl Problem {
         Self::Other(html! { (message.to_string()) })
     }
 
+    /// Someone else changed the object while the form was open. `differences` is what
+    /// it contains now, where that isn't what was typed.
+    pub fn changed(differences: &[(&str, String)]) -> Self {
+        Self::Other(html! {
+            p {
+                "Nothing was saved yet, because this was changed after you opened the form. "
+                @if differences.is_empty() {
+                    "It's now the same as what you typed."
+                } @else {
+                    "What you typed is still below. Saving again will replace these:"
+                }
+            }
+            @if !differences.is_empty() {
+                dl.current {
+                    @for (label, current) in differences {
+                        dt { (label) }
+                        dd { @if current.is_empty() { "(empty)" } @else { (current) } }
+                    }
+                }
+            }
+        })
+    }
+
     pub fn syntax(formula: &str, error: &SyntaxError) -> Self {
         Self::Other(syntax_error(formula, error))
     }

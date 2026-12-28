@@ -135,12 +135,10 @@ fn adding(kind: Kind) -> MethodRouter<Arc<Site>> {
 async fn edit_form(visitor: Visitor, place: Place) -> Response {
     visitor
         .show_to_user(move |editor| {
-            let object = editor.owned(place.id)?.object;
-            let fields = Fields::of_object(editor.viewer, &object)?;
-            Ok(
-                ObjectForm::new(Purpose::edit(&place, &object), object.kind(), &fields)
-                    .page(editor),
-            )
+            let entry = editor.owned(place.id)?;
+            let fields = Fields::of_entry(editor.viewer, &entry)?;
+            let object = &entry.object;
+            Ok(ObjectForm::new(Purpose::edit(&place, object), object.kind(), &fields).page(editor))
         })
         .await
 }

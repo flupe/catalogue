@@ -38,6 +38,7 @@ body {
   display: grid;
   /* the tree has a margin of 1rem on its left */
   --columns: calc(1rem + clamp(8rem, var(--tree-width, 19rem), 50vw)) minmax(0, 1fr);
+
   /* The page and the search field above it. This leaves 18rem to what is on the right of
      the search field. */
   --page-size: min(50rem, 100cqw - 18rem);
@@ -82,6 +83,14 @@ pre { overflow-x: auto }
 
   > :first-child { margin-top: 0 }
   > :last-child  { margin-bottom: 0 }
+}
+
+/* What someone else has changed, while a form was open */
+.current {
+  margin: 0;
+
+  dt { font-weight: bold }
+  dd { margin: 0 0 .5em; white-space: pre-line }
 }
 
 /* Fields and buttons */

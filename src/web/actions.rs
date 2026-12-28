@@ -95,13 +95,29 @@ pub fn preview(editor: &Editor, fields: &Fields) -> Result<Page> {
 }
 
 pub fn edit(editor: &Editor, place: &Place, fields: &Fields) -> Outcome {
-    let old = editor.owned(place.id)?.object;
+    let current = editor.owned(place.id)?;
+    let old = &current.object;
+    if fields.version != current.version {
+        let current = Fields::of_entry(editor.viewer, &current)?;
+        let differences = fields.differences(&current);
+        // Saving again then replaces what the form has just shown.
+        let fields = Fields {
+            version: current.version,
+            ..fields.clone()
+        };
+        let form = ObjectForm::new(Purpose::edit(place, old), old.kind(), &fields);
+        let page = form
+            .with_problem(Problem::changed(&differences))
+            .page(editor);
+        return Err(Stop::Page(StatusCode::CONFLICT, page));
+    }
     let save = || {
-        editor.replace(place.id, &fields.edited_object(editor, &old)?)?;
+        let new = fields.edited_object(editor, old)?;
+        editor.replace(place.id, current.version, &new)?;
         Ok(place.clone())
     };
     finish(save(), |problem| {
-        let form = ObjectForm::new(Purpose::edit(place, &old), old.kind(), fields);
+        let form = ObjectForm::new(Purpose::edit(place, old), old.kind(), fields);
         form.with_problem(problem).page(editor)
     })
 }

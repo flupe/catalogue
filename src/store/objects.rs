@@ -40,6 +40,8 @@ pub fn find(db: &Connection, viewer: &Person, name: &Name) -> Result<Option<Id>>
 #[derive(Clone, Debug)]
 pub struct Entry {
     pub id: Id,
+    /// Increases when the object is replaced.
+    pub version: i64,
     pub object: Object,
 }
 
@@ -72,6 +74,7 @@ fn read_entry(db: &Connection, row: &Row) -> Result<Entry> {
         .collect::<Result<_>>()?;
     Ok(Entry {
         id,
+        version: row.get("version")?,
         object: Object {
             title: row.get("title")?,
             description: row.get("description")?,
@@ -117,7 +120,8 @@ fn save(db: &Transaction, id: Option<Id>, object: &Object) -> Result<Id> {
              ON CONFLICT (id) DO UPDATE SET \
                title = excluded.title, description = excluded.description, \
                owner = excluded.owner, url = excluded.url, key = excluded.key, \
-               formula = excluded.formula, open = excluded.open \
+               formula = excluded.formula, open = excluded.open, \
+               version = version + 1 \
              RETURNING id",
         )?
         .query_row(

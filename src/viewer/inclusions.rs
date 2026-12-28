@@ -96,7 +96,7 @@ mod tests {
         for person in ["~lucas", "~peio", "public"] {
             let viewer = Viewer::new(&db, person.parse().unwrap(), date(2026, 12, 31)).unwrap();
             let all = viewer.select("true ORDER BY id", &[]).unwrap();
-            for Entry { id, object } in &all {
+            for Entry { id, object, .. } in &all {
                 let Inclusions {
                     tags,
                     inherited,

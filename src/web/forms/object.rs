@@ -101,6 +101,9 @@ impl<'a> ObjectForm<'a> {
             (message(self.problem.as_ref()))
             form.fields action=(action) method="post" {
                 (default_button())
+                @if matches!(self.purpose, Purpose::Edit { .. }) {
+                    input type="hidden" name="version" value=(self.fields.version);
+                }
                 @match self.kind {
                     Kind::Bookmark => (self.bookmark()),
                     Kind::Tag => (self.tag()),

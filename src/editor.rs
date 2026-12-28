@@ -4,6 +4,9 @@
 //! caller must cancel the transaction if there is an error, because part of the
 //! change could already be done.
 
+#[cfg(test)]
+mod tests;
+
 use rusqlite::{ErrorCode, params_from_iter};
 
 use crate::{
@@ -85,9 +88,14 @@ impl<'a> Editor<'a> {
         Ok(id)
     }
 
-    /// Replaces everything in an object, except its kind, creator and date.
-    pub fn replace(&self, id: Id, new: &Object) -> Result<()> {
-        let old = self.owned(id)?.object;
+    /// Replaces everything in an object, except its kind, creator and date. `version`
+    /// is the one that was edited: if there is another one since, nothing is changed.
+    pub fn replace(&self, id: Id, version: i64, new: &Object) -> Result<()> {
+        let current = self.owned(id)?;
+        if version != current.version {
+            return Err(Error::Invalid("someone else has just changed this".into()));
+        }
+        let old = current.object;
         if old.is_home() && !(new.is_home() && new.owner == old.owner) {
             return Err(Error::Invalid(
                 "a home can't change its name or owner".into(),

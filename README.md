@@ -299,6 +299,12 @@ What Wikipedia and others do, and what we could take from it, is in
 - We trust users to delete a bookmark only when they really want it gone for
   everyone. To remove it from your own hierarchy, untag it instead.
 
+### Editing at the same time
+
+If someone changes an object while you are editing it, nothing is saved at
+first. The form comes back with what you typed, and shows what is different now.
+You can then adapt it, or save again to replace their changes.
+
 ### Visibility of new bookmarks
 
 Tagging a bookmark with a private tag doesn't make the bookmark private.
@@ -481,8 +487,8 @@ From the core to the pages:
 
 Commands:
 
-- `cargo test`: run the tests. They only cover formulas and queries,
-  on purpose.
+- `cargo test`: run the tests. They only cover formulas, queries, and who can
+  change what, on purpose.
 - `cargo clippy --all-targets`: check the code
 - `cargo fmt`: format it
 - `nix develop`: a shell with all these tools
