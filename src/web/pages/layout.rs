@@ -93,7 +93,7 @@ fn account(header: &Header) -> Html {
                         button { "Log out" }
                     }
                 } @else {
-                    span { (name) }
+                    span id="account" { (name) }
                 }
             }
         } @else if header.can_login {

@@ -413,10 +413,18 @@ summary { cursor: pointer; color: var(--muted) }
   .explainer { color: var(--muted); font-style: italic }
 }
 
-/* Small screens: the search field has its own line */
+/* Small screens: the logo and who is logged in, then the search field and "Add" */
 @media (max-width: 40em) {
   body > header {
-    #logo { margin-right: auto }
-    #search { order: 1; flex-basis: 100% }
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 1em .75em;
+
+    #account, #login { grid-area: 1 / 2 / auto / -1; justify-self: end }
+    #search { grid-area: 2 / 1 / auto / 3 }
+    #search:last-child, #search:has(+ #login) { grid-column-end: -1 }
   }
+
+  /* large enough for a finger */
+  .tags .remove { padding: .25em .75em; margin-right: -.5em }
 }
