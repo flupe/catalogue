@@ -1,5 +1,5 @@
 //! Formulas, with colors and links. Without them, the text is the same as the one of
-//! [`Formula::display`], except for the spaces.
+//! [`Formula::display`].
 
 use std::collections::HashMap;
 
@@ -14,9 +14,6 @@ use crate::{
     viewer::Viewer,
     web::address,
 };
-
-/// Longer parts, in characters, have each of their conditions on its own line.
-const MAX_LINE: usize = 60;
 
 /// The formula of a query, for someone who can see all that it mentions.
 pub fn formula(viewer: &Viewer, formula: &Formula) -> Result<Html> {
@@ -44,14 +41,14 @@ impl Writer<'_> {
             Expr::And(..) => "and",
             Expr::Or(..) => "or",
         };
-        let is_long = self.is_long(formula);
         Ok(html! {
             @for (i, operand) in operands(formula).into_iter().enumerate() {
-                @let line = html! {
-                    @if i > 0 { " " span.operator { (operator) } " " }
+                @if i > 0 { " " }
+                // The style breaks long lines between these.
+                span.part {
+                    @if i > 0 { span.operator { (operator) } " " }
                     (self.inside(formula, operand)?)
-                };
-                @if is_long { div { (line) } } @else { (line) }
+                }
             }
         })
     }
@@ -64,19 +61,8 @@ impl Writer<'_> {
             (_, Expr::And(..) | Expr::Or(..)) => true,
         };
         Ok(html! {
-            @if needs_parentheses { "(" }
-            @if self.is_long(part) && matches!(part, Expr::And(..) | Expr::Or(..)) {
-                div.nested { (text) }
-            } @else {
-                (text)
-            }
-            @if needs_parentheses { ")" }
+            @if needs_parentheses { "(" (text) ")" } @else { (text) }
         })
-    }
-
-    fn is_long(&self, formula: &Formula) -> bool {
-        let name = |id| self.mentions.get(&id)?.object.full_name();
-        formula.display(name).chars().count() > MAX_LINE
     }
 
     fn condition(&self, condition: &Condition) -> Result<Html> {

@@ -167,8 +167,6 @@ button.main {
   align-items: baseline;
   gap: .5em 1.5em;
   margin: 1em 0;
-
-  &:has(.formula > div) { display: block } /* the link is under a formula on several lines */
 }
 
 .formula {
@@ -176,8 +174,12 @@ button.main {
 
   .field { color: var(--muted) }
   .operator { font-weight: bold }
-  .nested { padding-left: 2ch }
-  .condition { display: inline-block } /* on one line, if it fits */
+  /* These stay on one line if they fit there. Otherwise, a part starts on its own line,
+     and what it contains is indented after the first line. */
+  .part, .condition { display: inline-block }
+  /* The first part has no operator, and its contents wouldn't have enough room. */
+  .part + .part { padding-left: 2ch; text-indent: -2ch }
+  .part, .condition { text-indent: 0 }
 
   .icon { margin-right: .3em; vertical-align: -.125em }
 
