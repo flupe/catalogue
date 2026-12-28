@@ -186,6 +186,7 @@ body > header {
   margin-left: 1.5em;
 
   li { position: relative }
+  li:first-child { border-top: 0 }
 
   /* the branch: from the item above to the middle of the first line, then right */
   li::before {
