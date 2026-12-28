@@ -1,6 +1,7 @@
 //! The HTML of each page. `html!` escapes all the texts that it includes.
 
 mod layout;
+mod markdown;
 mod object;
 mod results;
 mod search;

@@ -31,7 +31,10 @@ INSERT INTO object (id, kind, title, owner, creator, created, url) VALUES
   (18, 'bookmark', 'Alien, on IMDb', 'public', 'lucas', date('now', '-3 days'),
     'https://www.imdb.com/title/tt0078748/');
 
-UPDATE object SET description = 'Found it while looking for why a join was slow.'
+UPDATE object SET description = 'Found it while looking for why a join was *slow*. In short:
+
+- `EXPLAIN QUERY PLAN` shows how a query runs
+- **SCAN** reads a whole table, **SEARCH** uses an index'
   WHERE id = 10;
 
 INSERT INTO object (id, kind, title, owner, creator, created, key, formula, open) VALUES

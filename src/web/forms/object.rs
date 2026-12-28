@@ -76,7 +76,7 @@ impl<'a> ObjectForm<'a> {
                     Kind::Tag => (self.tag()),
                     Kind::Query => (self.query()),
                 }
-                (field("description", "Description", "", html! {
+                (field("description", "Description", "In Markdown.", html! {
                     // The first line break is ignored by browsers.
                     textarea id="description" name="description" {
                         "\n" (self.fields.description)

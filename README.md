@@ -76,7 +76,7 @@ service. We can add an admin group later if this becomes a problem.
 
 - a URL
 - a title: one line of freeform text
-- a description: rich text
+- a description, in Markdown
 - archived versions (optional), readable by whoever can read the bookmark
 - owner, reader, creator, creation date
 
@@ -88,7 +88,7 @@ one. See [Several bookmarks for one URL](#several-bookmarks-for-one-url).
 - a key: a short name, can change. It contains letters (accents included),
   digits, and any of `-` `_` `.` `#`. Case is ignored.
 - a title: the readable name, can change
-- a description: rich text
+- a description, in Markdown
 - owner, reader, creator, creation date
 
 Keys are unique per owner, and a tag is displayed as `owner/key`. For example:
@@ -111,7 +111,7 @@ A saved filter over objects (bookmarks, tags and queries).
   owner can't have a tag and a query with the same key, so `owner/key` is never
   ambiguous.
 - a title
-- a description: rich text
+- a description, in Markdown
 - a formula, see [Query language](#query-language)
 - open or closed (the default): whether its results also belong to its tags
 - owner, reader, creator, creation date

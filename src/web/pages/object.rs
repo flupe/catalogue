@@ -4,6 +4,7 @@ use maud::{Html, html};
 
 use super::{
     Page, link,
+    markdown::markdown,
     results::{broken, results},
     section,
 };
@@ -31,7 +32,7 @@ pub fn object(viewer: &Viewer, entry: &Entry, page: usize) -> Result<Page> {
         }
         (tags(viewer, entry.id)?)
         @if !object.description.is_empty() {
-            div.description { (object.description) }
+            div.description { (markdown(&object.description)) }
         }
         @match &object.content {
             Content::Bookmark { url } => (bookmark(viewer, entry.id, url.as_str())?),
