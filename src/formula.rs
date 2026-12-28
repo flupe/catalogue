@@ -13,9 +13,8 @@ use crate::model::{Id, Kind, Name, Person};
 
 /// Leaves of type `T`, combined with `and`, `or` and `not`.
 ///
-/// The same structure is used three times, with different leaves: the words of the
-/// text, then their meaning ([`Condition`]), then what the engine prepares from it.
-/// [`Expr::try_map`] goes from one to the next.
+/// The same structure is used twice, with different leaves: the words of the text,
+/// then their meaning ([`Condition`]). [`Expr::try_map`] goes from one to the other.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Expr<T> {
     /// A leaf.
@@ -59,9 +58,9 @@ pub enum When {
 /// What follows `url:`, a domain and the start of a path: `github.com/sqlite`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UrlPrefix {
-    host: String,
+    pub(crate) host: String,
     /// Without a final slash.
-    path: String,
+    pub(crate) path: String,
 }
 
 /// Why a formula couldn't be read, and where, to show it to the person typing.
@@ -101,6 +100,18 @@ impl<T> Expr<T> {
             Self::Or(a, b) => a.try_map(f)?.or(b.try_map(f)?),
         })
     }
+
+    /// Calls `f` on each leaf.
+    pub fn for_each(&self, f: &mut impl FnMut(&T)) {
+        match self {
+            Self::Is(leaf) => f(leaf),
+            Self::Not(a) => a.for_each(f),
+            Self::And(a, b) | Self::Or(a, b) => {
+                a.for_each(f);
+                b.for_each(f);
+            }
+        }
+    }
 }
 
 impl Formula {
@@ -117,6 +128,14 @@ impl Formula {
                 message: format!("longer than {MAX_LENGTH} characters"),
             });
         }
+        Self::parse_any_length(text, me, find)
+    }
+
+    fn parse_any_length(
+        text: &str,
+        me: &Person,
+        find: impl Fn(&Name) -> Option<Id>,
+    ) -> Result<Self, SyntaxError> {
         let error = |bytes: usize, message| SyntaxError {
             position: text[..bytes].chars().count(),
             message,
@@ -133,6 +152,20 @@ impl Formula {
     pub fn display(&self, name: impl Fn(Id) -> Option<String>) -> String {
         self.write(Level::Or, &|id| {
             name(id).unwrap_or_else(|| "(unknown)".to_owned())
+        })
+    }
+
+    /// The text to store in the database. Tags and queries are mentioned by id, as if
+    /// it was their name: `under:12`.
+    pub fn to_stored(&self) -> String {
+        self.display(|id| Some(id.to_string()))
+    }
+
+    /// Reads what [`Formula::to_stored`] writes. This can be a bit longer than what
+    /// was typed, so the length isn't limited.
+    pub fn from_stored(text: &str) -> Result<Self, SyntaxError> {
+        Self::parse_any_length(text, &Person::Public, |name| {
+            name.key.to_string().parse().ok()
         })
     }
 
@@ -231,9 +264,7 @@ impl Condition {
         match self {
             Self::Under(id) => format!("under:{}", name(*id)),
             Self::Child(id) => format!("child:{}", name(*id)),
-            Self::Kind(Kind::Bookmark) => "kind:bookmark".to_owned(),
-            Self::Kind(Kind::Tag) => "kind:tag".to_owned(),
-            Self::Kind(Kind::Query) => "kind:query".to_owned(),
+            Self::Kind(kind) => format!("kind:{kind}"),
             Self::Url(prefix) => format!("url:{prefix}"),
             Self::Before(when) => format!("before:{when}"),
             Self::After(when) => format!("after:{when}"),
@@ -501,7 +532,9 @@ mod tests {
         ];
         let name = |id| Some(["g:public/movies", "u:lucas/films"][id as usize - 1].to_owned());
         for (text, expected) in same.into_iter().map(|s| (s, s)).chain(different) {
-            assert_eq!(parse(text).unwrap().display(name), expected);
+            let formula = parse(text).unwrap();
+            assert_eq!(formula.display(name), expected);
+            assert_eq!(Formula::from_stored(&formula.to_stored()), Ok(formula));
         }
     }
 

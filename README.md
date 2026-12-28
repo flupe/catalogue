@@ -113,6 +113,7 @@ A saved filter over objects (bookmarks, tags and queries).
 - a title
 - a description: rich text
 - a formula, see [Query language](#query-language)
+- open or closed (the default): whether its results also belong to its tags
 - owner, reader, creator, creation date
 
 Queries can be tagged, so they can be placed anywhere in the hierarchy, like a
@@ -171,8 +172,11 @@ Rules:
   results are then filtered by what the owner of the mentioning query can read.
 - Queries can mention each other in a loop, or mention themselves. See
   [Contradictory queries](#contradictory-queries).
-- Placing a query under a tag places the query there, AND its results. The
-  interface shows which elements were tagged directly, and which come from a
+- Placing a query under a tag files the query there. Its results are only placed
+  there too if the query is **open**. For example `recent`, everything recent
+  under `movies`, is filed under `movies` and stays closed. But an open query
+  for everything from `imdb.com`, placed under `movies`, makes it all movies.
+  The interface shows which elements were tagged directly, and which come from a
   query.
 - If a formula mentions a tag or query that the viewer can't read, then the
   viewer should not be able to read the entire formula. They however can still
@@ -180,9 +184,10 @@ Rules:
 
 ### Contradictory queries
 
-Results are under the tags of the query, so a query can contradict itself. For
-example "everything not under `movies`", placed under `movies`: its results are
-then under `movies`, so they no longer match.
+The results of an open query are under its tags, so it can contradict itself.
+For example "everything not under `movies`", placed under `movies`: its results
+are then under `movies`, so they no longer match. Queries that mention each
+other can do the same, open or not.
 
 - This is decided for each object separately: it's a result, or not a result, or
   *undecided* if the formula contradicts itself.
@@ -190,8 +195,8 @@ then under `movies`, so they no longer match.
   and lists them.
 - The same rule applies to all loops. For example `foo := not under:foo` has no
   results, and everything is undecided.
-- Loops without exclusion are fine: "everything under `movies`", placed under
-  `movies`, just adds nothing new.
+- Loops without exclusion are fine: "everything under `movies`", open and placed
+  under `movies`, just adds nothing new.
 - This is not an error when saving, because the loop may involve objects that
   the user can't see. The interface warns when it can.
 
@@ -220,8 +225,8 @@ created-by:me after:30d
 | `readable-by:PERSON` | what the person can actually read |
 | `not Q`, `Q and Q`, `Q or Q` | logical connectors, with parentheses |
 
-- The results of a query placed under a tag are matched by `under:TAG`, but not
-  by `child:TAG`.
+- The results of an open query placed under a tag are matched by `under:TAG`,
+  but not by `child:TAG`. Those of a closed query are matched by neither.
 - `url:example.org` includes subdomains. A path can be added, e.g.
   `url:github.com/sqlite`.
 - A DATE is `2026-12-25`, `25/12/2026`, or an age: `30d`, `6m` or `1y`. The day
@@ -276,12 +281,14 @@ The form for adding a bookmark must show clearly who will be able to read it.
 ## Development
 
 The pages will be made by the server. The only JavaScript is for suggestions
-while typing, and everything works without it. Nothing is cached: the catalogue
-is loaded, and queries are run, for each request.
+while typing, and everything works without it. Nothing is cached: queries are
+run by SQLite at each request.
 
-- `src/model.rs`: objects, persons, and who can read what
+- `src/model.rs`: objects, persons and names
 - `src/formula.rs`: the query language
-- `src/engine.rs`: finds the results of queries
+- `migrations/`: the tables of the database
+- `src/store.rs`: opens the database, and says who can read what
+- `src/engine.rs`: finds the results of queries, by translating them to SQL
 - `static/`: the style and the JavaScript
 
 Commands:
@@ -290,8 +297,8 @@ Commands:
 - `cargo clippy --all-targets`: check the code
 - `cargo fmt`: format it
 
-Libraries still to come: `axum` (web server), `maud` (HTML), `sqlx` (SQLite),
-`axum-login` (sessions), `openidconnect` (login), `clap` (options).
+Libraries still to come: `axum` (web server), `maud` (HTML), `axum-login`
+(sessions), `openidconnect` (login), `clap` (options).
 
 ## Open questions
 

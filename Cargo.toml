@@ -6,8 +6,9 @@ description = "A collaborative bookmark index"
 publish = false
 
 [dependencies]
-fixedbitset = "0.5.9"
 jiff = "1.1.1"
+rusqlite = { version = "0.43", features = ["bundled", "functions"] }
+rusqlite_migration = "2.9.0"
 thiserror = "2.0.27"
 url = "2.5.9"
 winnow = "1.0.5"

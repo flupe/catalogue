@@ -1,0 +1,190 @@
+//! The database: opening it, who can read what, and finding things by name.
+//!
+//! The tables are described in `migrations/`.
+
+use std::path::Path;
+
+use jiff::civil::Date;
+use rusqlite::{
+    Connection, OptionalExtension, Result, ToSql, Transaction,
+    functions::FunctionFlags,
+    params, params_from_iter,
+    types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef},
+};
+use rusqlite_migration::{M, Migrations};
+use url::Url;
+
+use crate::{
+    formula::{Formula, UrlPrefix},
+    model::{Content, Id, Name, Object, Person},
+};
+
+/// The changes to the tables since the first version, in order. Never modify one
+/// that is already in use: add another.
+const MIGRATIONS: &[M] = &[M::up(include_str!("../migrations/1-initial.sql"))];
+
+/// Opens the database, and creates it if needed.
+pub fn open(path: &Path) -> rusqlite_migration::Result<Connection> {
+    prepare(Connection::open(path)?)
+}
+
+/// An empty database that is never written to a file, for tests.
+pub fn open_in_memory() -> rusqlite_migration::Result<Connection> {
+    prepare(Connection::open_in_memory()?)
+}
+
+fn prepare(mut db: Connection) -> rusqlite_migration::Result<Connection> {
+    db.pragma_update(None, "journal_mode", "wal")?;
+    db.pragma_update(None, "foreign_keys", true)?;
+    Migrations::from_slice(MIGRATIONS).to_latest(&mut db)?;
+    // Makes `UrlPrefix::matches` available in SQL.
+    db.create_scalar_function(
+        "url_matches",
+        3,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |args| {
+            let prefix = UrlPrefix {
+                host: args.get(0)?,
+                path: args.get(1)?,
+            };
+            // Only bookmarks have an address.
+            let url: Option<String> = args.get(2)?;
+            let url = url.and_then(|url| Url::parse(&url).ok());
+            Ok(url.is_some_and(|url| prefix.matches(&url)))
+        },
+    )?;
+    Ok(db)
+}
+
+/// Everyone that `person` counts as: themselves, their groups, and everyone. They
+/// can read an object if one of these is its owner or a reader.
+pub fn identities(db: &Connection, person: &Person) -> Result<Vec<Person>> {
+    let mut all = vec![person.clone()];
+    if let Person::User(name) = person {
+        let mut groups = db.prepare_cached("SELECT person FROM membership WHERE user = ?")?;
+        for group in groups.query_map([name], |row| row.get(0))? {
+            all.push(group?);
+        }
+    }
+    if *person != Person::Public {
+        all.extend([Person::SignedUsers, Person::Public]);
+    }
+    Ok(all)
+}
+
+/// The SQL condition for a row of `object` to be readable. `identities` are the
+/// names of the SQL parameters that contain the [`identities`] of the person.
+///
+/// This is the only place that decides who can read what. What is in the trash
+/// isn't readable, so it doesn't exist for anyone.
+pub fn readable(identities: &[String]) -> String {
+    let persons = identities.join(", ");
+    format!(
+        "(object.trashed IS NULL AND (object.owner IN ({persons}) OR EXISTS (\
+         SELECT 1 FROM reader WHERE object = object.id AND person IN ({persons}))))"
+    )
+}
+
+/// Can someone with these [`identities`] read this object?
+pub fn can_read(db: &Connection, identities: &[Person], object: Id) -> Result<bool> {
+    let params: Vec<_> = (1..=identities.len()).map(|i| format!("?{i}")).collect();
+    let readable = readable(&params);
+    db.prepare_cached(&format!(
+        "SELECT 1 FROM object WHERE id = {object} AND {readable}"
+    ))?
+    .exists(params_from_iter(identities))
+}
+
+/// The tag or query with this name, if `viewer` can read it. A short name means
+/// one's own, or else a public one.
+pub fn find(db: &Connection, viewer: &Person, name: &Name) -> Result<Option<Id>> {
+    let identities = identities(db, viewer)?;
+    let owned_by = |owner: &Person| {
+        let id = db
+            .prepare_cached(
+                "SELECT id FROM object WHERE owner = ? AND key = ? AND trashed IS NULL",
+            )?
+            .query_row(params![owner, name.key.to_string()], |row| row.get(0))
+            .optional()?;
+        Ok(match id {
+            Some(id) if can_read(db, &identities, id)? => Some(id),
+            _ => None,
+        })
+    };
+    match &name.owner {
+        Some(owner) => owned_by(owner),
+        None => match owned_by(viewer)? {
+            Some(id) => Ok(Some(id)),
+            None => owned_by(&Person::Public),
+        },
+    }
+}
+
+/// Adds an object. This doesn't check any permission.
+pub fn add(db: &Transaction, object: &Object) -> Result<Id> {
+    let key = object.key().map(ToString::to_string);
+    let (url, formula, open) = match &object.content {
+        Content::Bookmark { url } => (Some(url.as_str()), None, None),
+        Content::Tag { .. } => (None, None, None),
+        Content::Query { formula, open, .. } => (None, Some(formula), Some(open)),
+    };
+    db.prepare_cached(
+        "INSERT INTO object (kind, title, owner, creator, created, url, key, formula, open) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )?
+    .execute(params![
+        object.kind().to_string(),
+        object.title,
+        object.owner,
+        object.creator,
+        object.created.to_string(),
+        url,
+        key,
+        formula,
+        open,
+    ])?;
+    let id = db.last_insert_rowid();
+    for reader in &object.readers {
+        db.prepare_cached("INSERT OR IGNORE INTO reader VALUES (?, ?)")?
+            .execute(params![id, reader])?;
+    }
+    Ok(id)
+}
+
+/// Tags an object. Does nothing if it's already tagged. This doesn't check any
+/// permission.
+pub fn add_tagging(
+    db: &Transaction,
+    tag: Id,
+    target: Id,
+    creator: &str,
+    created: Date,
+) -> Result<()> {
+    db.prepare_cached("INSERT OR IGNORE INTO tagging VALUES (?, ?, ?, ?)")?
+        .execute(params![tag, target, creator, created.to_string()])?;
+    Ok(())
+}
+
+impl ToSql for Person {
+    fn to_sql(&self) -> Result<ToSqlOutput<'_>> {
+        Ok(self.to_string().into())
+    }
+}
+
+impl FromSql for Person {
+    fn column_result(value: ValueRef) -> FromSqlResult<Self> {
+        value.as_str()?.parse().map_err(FromSqlError::other)
+    }
+}
+
+impl ToSql for Formula {
+    fn to_sql(&self) -> Result<ToSqlOutput<'_>> {
+        Ok(self.to_stored().into())
+    }
+}
+
+impl FromSql for Formula {
+    fn column_result(value: ValueRef) -> FromSqlResult<Self> {
+        Self::from_stored(value.as_str()?).map_err(FromSqlError::other)
+    }
+}

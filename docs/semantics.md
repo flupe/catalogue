@@ -1,6 +1,7 @@
 # Semantics of queries
 
-This is what `src/engine.rs` implements. Its tests are the examples below.
+What the results of a query are. This is what `src/engine.rs` implements, and
+its tests are the examples below.
 
 ## Point of view
 
@@ -12,6 +13,21 @@ objects that P can read.
 - A search is evaluated from the point of view of the person searching.
 - What is displayed is then limited to what the viewer can read.
 
+## Open and closed queries
+
+Placing a query under a tag always places the query itself there. Its owner
+chooses whether its results are placed there too:
+
+- A **closed** query is only filed under its tags. This is the default. For
+  example `recent := under:movies and after:30d`, tagged with `movies`: it's
+  there because it's about movies, and says nothing new about its results.
+- An **open** query also puts its results under its tags. For example
+  `imdb := url:imdb.com`, tagged with `movies`: everything from IMDb is then
+  under `movies`.
+
+This only matters when `under:` meets the query on its way. A formula that names
+a query always gets its results, open or closed.
+
 ## Rules
 
 `results(Q)` are the objects that the owner of Q can read, and that satisfy the
@@ -19,21 +35,36 @@ formula of Q.
 
 From the point of view of P, among the objects that P can read:
 
-- x is a **child** of a query Q if x is in `results(Q)`.
 - x is a **child** of a tag T if x is tagged with T.
-- x is **under** C if x is a child of C, or if x is under a child of C.
+- x is a **child** of a query Q if x is in `results(Q)`.
+- x is **under** C if x is a child of C, or a child of a tag or *open* query
+  that is itself under C.
 
-`child:C` and `under:C` mean exactly this. If a query is tagged with T, its
-results are therefore under T, but they are not children of T. If one of these
-results is a tag or a query, its contents are under T too.
+`child:C` and `under:C` mean exactly this:
+
+| | Closed query Q | Open query Q |
+|---|---|---|
+| `child:Q` | its results | its results |
+| `under:Q` | its results, and what is under them | the same |
+| `child:T`, Q being tagged with T | Q | Q |
+| `under:T`, Q being tagged with T | Q | Q, and what is under Q |
 
 Only what follows from these rules is true. So `foo := under:foo` has no
 results: nothing justifies adding one.
 
-## Contradictions
+## Loops
 
-A formula can depend on its own results. For each object, there are three
-possible outcomes:
+Queries can depend on each other in a loop, by naming each other, or because
+`under:` meets an open query.
+
+Without `not` in the loop, there is nothing special. For example, these two both
+contain everything from both sites:
+
+- `a := url:imdb.com or child:b`
+- `b := url:letterboxd.com or child:a`
+
+If the loop goes through a `not`, a formula can contradict itself. For each
+object, there are then three possible outcomes:
 
 - it is a result;
 - it is not a result;
@@ -61,20 +92,23 @@ results, and nothing is undecided.
 **A query that excludes the tag it is placed under.**
 `other := kind:bookmark and not under:movies`, tagged with `movies`
 
-- Alien is tagged with `movies`, whatever `other` contains. It is not a result.
-- If Brazil is a result, then it is under `movies` through `other`, so it must
-  not be a result. Brazil is undecided, and so is Casablanca.
+- If `other` is closed, there is no loop. Brazil and Casablanca are its results,
+  and they are not under `movies`.
+- If `other` is open, Alien is still not a result, since it is tagged with
+  `movies` whatever `other` contains. But if Brazil is a result, then it is
+  under `movies` through `other`, so it must not be a result. Brazil is
+  undecided, and so is Casablanca.
 
 **The same with `child:`.**
-`other := kind:bookmark and not child:movies`, tagged with `movies`
+`other := kind:bookmark and not child:movies`, tagged with `movies`, and open
 
 Brazil and Casablanca are results. This puts them under `movies`, but they are
 still not children of it, so there is no contradiction. More generally,
 `child:TAG` only depends on taggings, so it never causes a contradiction.
 
 **Two queries that exclude each other.**
-`p := kind:bookmark and not under:b`, tagged with `a`, and
-`q := kind:bookmark and not under:a`, tagged with `b`
+`p := url:brazil.org and not child:q`, and
+`q := url:brazil.org and not child:p`
 
 Brazil could be a result of `p` and not `q`, or of `q` and not `p`. Nothing says
 which, so it is undecided in both.
@@ -83,11 +117,11 @@ which, so it is undecided in both.
 
 "Undecided" carries over: if x is undecided in `foo`, it's also undecided in
 `not under:foo`. A contradiction only affects the objects concerned, for the
-people whose point of view includes it. Without `not`, nothing is ever
-undecided. The outcome never depends on the order in which things were created.
+people whose point of view includes it. The outcome never depends on the order
+in which things were created.
 
 This is known as the *well-founded semantics* of logic programs (Van Gelder,
-Ross and Schlipf), computed here with an *alternating fixpoint*.
+Ross and Schlipf).
 
 As usual with three values, `f or not f` may be undecided. But `not not f` is
 the same as `f`, and `not (f and g)` the same as `not f or not g`.
@@ -100,6 +134,6 @@ A formula is malformed if it mentions:
   distinguishable), or
 - a malformed query.
 
-A malformed query has no results. Placed under a tag, it adds nothing. Since
-formulas mentioning it are malformed too, `not under:malformed` doesn't return
-everything. Mentioning oneself, or each other, is not malformed.
+A malformed query has no results. Placed under a tag, it adds nothing, even if
+it's open. Since formulas mentioning it are malformed too, `not under:malformed`
+doesn't return everything. Mentioning oneself, or each other, is not malformed.

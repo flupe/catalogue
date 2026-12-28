@@ -1,13 +1,8 @@
-//! The contents of a catalogue, and who can read what.
+//! What a catalogue is made of: objects, persons and names.
 //!
-//! These are plain values, without any access to the database. [`Catalogue`] holds
-//! everything, and is the input of the query engine.
+//! These are plain values, without any access to the database.
 
-use std::{
-    collections::{HashMap, HashSet},
-    fmt,
-    str::FromStr,
-};
+use std::{fmt, str::FromStr};
 
 use jiff::civil::Date;
 use url::Url;
@@ -102,7 +97,7 @@ impl fmt::Display for Key {
 }
 
 /// How someone mentions a tag or query: `u:lucas/movies`, or only `movies`.
-/// [`Catalogue::find`] gives the object it means.
+/// [`store::find`](crate::store::find) gives the object it means.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Name {
     /// `None` for a short name, whose meaning depends on who writes it.
@@ -143,11 +138,20 @@ pub enum Kind {
     Query,
 }
 
+impl fmt::Display for Kind {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            Self::Bookmark => "bookmark",
+            Self::Tag => "tag",
+            Self::Query => "query",
+        })
+    }
+}
+
 /// A bookmark, tag or query. They have much in common: all can be owned, shared,
 /// tagged and found by queries. What differs is in [`Content`].
 #[derive(Clone, Debug)]
 pub struct Object {
-    pub id: Id,
     pub title: String,
     /// Who can change it. The owner of a tag can also add it to objects.
     pub owner: Person,
@@ -165,7 +169,8 @@ pub enum Content {
     Bookmark {
         url: Url,
     },
-    /// Contains what is tagged with it: see [`Tagging`].
+    /// Contains what is tagged with it. This can be any object, including another
+    /// tag, which is how the hierarchy is made.
     Tag {
         key: Key,
     },
@@ -173,6 +178,8 @@ pub enum Content {
     Query {
         key: Key,
         formula: Formula,
+        /// Do its results also belong to its tags?
+        open: bool,
     },
 }
 
@@ -190,71 +197,6 @@ impl Object {
         match &self.content {
             Content::Bookmark { .. } => None,
             Content::Tag { key } | Content::Query { key, .. } => Some(key),
-        }
-    }
-}
-
-/// `target` is tagged with `tag`. The target can be any object, including another
-/// tag, which is how the hierarchy is made.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Tagging {
-    pub tag: Id,
-    pub target: Id,
-}
-
-/// The whole catalogue at a given time, as loaded from the database for a request.
-///
-/// Everything is loaded, because a formula like `not under:movies` can depend on any
-/// object. This includes what the current user can't read, since each query runs
-/// with the rights of its owner. So check [`Catalogue::can_read`] before showing an
-/// object that doesn't come from the engine.
-///
-/// The lists are flat because they are only read from start to end: the engine goes
-/// through them once, and builds what it needs to find the contents of a tag
-/// directly (see [`Engine::new`](crate::engine::Engine::new)).
-#[derive(Clone, Debug)]
-pub struct Catalogue {
-    pub objects: Vec<Object>,
-    /// Only between objects that are present: the engine panics otherwise.
-    pub taggings: Vec<Tagging>,
-    /// The groups of each user, by name. They come from the auth system.
-    pub groups: HashMap<String, HashSet<String>>,
-    /// For conditions like `after:30d`.
-    pub today: Date,
-}
-
-impl Catalogue {
-    /// Is everyone in `b` also in `a`?
-    pub fn includes(&self, a: &Person, b: &Person) -> bool {
-        use Person::{Group, Public, SignedUsers, User};
-        match (a, b) {
-            (Public, _) => true,
-            (_, Public) => false,
-            (SignedUsers, _) => true,
-            (Group(group), User(user)) => {
-                self.groups.get(user).is_some_and(|all| all.contains(group))
-            }
-            _ => a == b,
-        }
-    }
-
-    /// Is `person` the owner or a reader, directly or through a group?
-    pub fn can_read(&self, person: &Person, object: &Object) -> bool {
-        self.includes(&object.owner, person)
-            || object.readers.iter().any(|r| self.includes(r, person))
-    }
-
-    /// The tag or query with this name, if `viewer` can read it. A short name means
-    /// one's own, or else a public one.
-    pub fn find(&self, viewer: &Person, name: &Name) -> Option<&Object> {
-        let owned_by = |owner: &Person| {
-            self.objects.iter().find(|o| {
-                o.owner == *owner && o.key() == Some(&name.key) && self.can_read(viewer, o)
-            })
-        };
-        match &name.owner {
-            Some(owner) => owned_by(owner),
-            None => owned_by(viewer).or_else(|| owned_by(&Person::Public)),
         }
     }
 }
