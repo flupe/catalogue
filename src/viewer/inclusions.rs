@@ -2,6 +2,9 @@
 //!
 //! This follows the rules of docs/semantics.md in the other direction. `under:` goes
 //! down from a tag, and this goes up from an object.
+//!
+//! This runs every query in full. docs/inclusions.md describes a faster way, in case
+//! it becomes too slow.
 
 use std::collections::{HashSet, VecDeque};
 
