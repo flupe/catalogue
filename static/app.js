@@ -9,7 +9,7 @@ const known = JSON.parse(document.getElementById("suggestions").textContent);
 
 // Each suggestion is [what to write, explanation].
 const people = known.people.map(name => [name, {
-  "g:public": "everyone", "g:signed-users": "everyone signed in",
+  public: "everyone", users: "everyone signed in",
 }[name] ?? ""]);
 const me = known.me ? [["me", known.me]] : [];
 const names = known.names.map(({ name, title }) => [name, title]);
@@ -31,7 +31,7 @@ const values = { // what can follow each condition
   "under": names,
   "child": names,
   "kind": [["bookmark", ""], ["tag", ""], ["query", ""]],
-  "created-by": [...me, ...people.filter(([name]) => name.startsWith("u:"))],
+  "created-by": [...me, ...people.filter(([name]) => name.startsWith("~"))],
   "owned-by": [...me, ...people],
   "readable-by": [...me, ...people],
 };

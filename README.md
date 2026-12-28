@@ -31,17 +31,17 @@ between a tag and an object.
 
 The subjects of permissions:
 
-- A user, e.g. `u:lucas` or `u:peio`.
-- A named group. Groups and their members are managed by the external auth
-  system (to be determined).
-- `g:signed-users`: every signed-in user, also determined by the auth system.
-- `g:public`: everyone, including anonymous visitors.
+- A user, e.g. `~lucas` or `~peio`.
+- A named group, e.g. `@cinema`. Groups and their members are managed by the
+  external auth system.
+- `users`: every signed-in user.
+- `public`: everyone, including anonymous visitors.
 - An anonymous group: a list of users and named groups, written directly on an
   object. This allows sharing with someone quickly, without going through the
   auth system. It can only be a reader, never an owner.
 
-Users are written `u:name` and groups `g:name`, so they can't be confused, even
-when they have the same name.
+Only `users` and `public` have no prefix, like `me` in formulas. So a user or a
+group from the auth system can have any of these names, without confusion.
 
 ### Permissions
 
@@ -55,10 +55,10 @@ Rules:
 
 - Who can read is always owner + reader. A private object has no reader besides
   its owner.
-- Editing always requires being signed in. So an object owned by `g:public` is
+- Editing always requires being signed in. So an object owned by `public` is
   readable by everyone, and editable by any signed-in user.
 - An owner can give an object to a group they belong to. For example, Peio can
-  make `u:peio/movies` public property: it becomes `g:public/movies`, provided
+  make `~peio/movies` public property: it becomes `public/movies`, provided
   that this tag doesn't exist yet.
 
 Objects have a unique internal id, which is what references use, so they survive
@@ -86,7 +86,7 @@ one. See [Several bookmarks for one URL](#several-bookmarks-for-one-url).
 ### Tag
 
 - a key: a short name, can change. It contains letters (accents included),
-  digits, and any of `-` `_` `.` `/` `#`. Case is ignored.
+  digits, and any of `-` `_` `.` `#`. Case is ignored.
 - a title: the readable name, can change
 - a description: rich text
 - owner, reader, creator, creation date
@@ -95,12 +95,12 @@ Keys are unique per owner, and a tag is displayed as `owner/key`. For example:
 
 | Tag | Who can read | Who can edit and use it |
 |---|---|---|
-| `u:lucas/compsci` | lucas, plus its reader | lucas |
-| `g:signed-users/compsci` | signed-in users, plus reader | signed-in users |
-| `g:public/compsci` | everyone | signed-in users |
+| `~lucas/compsci` | lucas, plus its reader | lucas |
+| `users/compsci` | signed-in users, plus reader | signed-in users |
+| `public/compsci` | everyone | signed-in users |
 
-- `u:lucas/videos`, with no reader: a private tag, nobody else can see it.
-- `u:peio/movies`, with reader `g:public`: anyone can browse Peio's selection,
+- `~lucas/videos`, with no reader: a private tag, nobody else can see it.
+- `~peio/movies`, with reader `public`: anyone can browse Peio's selection,
   only Peio can add to it.
 
 ### Query
@@ -152,8 +152,8 @@ Rules:
 - Anyone can organise shared tags their own way, by tagging them with their own
   tags.
 - Whoever can add to a tag also adds to everything above it. If Peio puts
-  `g:public/sci-fi` under `u:peio/movies`, any signed-in user can make things
-  appear under `u:peio/movies`.
+  `public/sci-fi` under `~peio/movies`, any signed-in user can make things
+  appear under `~peio/movies`.
 
 ### Queries
 
@@ -163,8 +163,8 @@ Rules:
 - The tags and queries mentioned in a formula are looked up from the point of
   view of the query's owner. One that the owner can't read doesn't exist for
   them, so a formula that mentions it is malformed, exactly as if the name had
-  a typo. For example `u:lucas/secret` means something in a query owned by
-  `u:lucas`, but not in one owned by `g:public`.
+  a typo. For example `~lucas/secret` means something in a query owned by
+  `~lucas`, but not in one owned by `public`.
 - A malformed query returns nothing, and its error doesn't reveal whether the
   tag exists. A valid query can become malformed, if its owner loses access to
   something it mentions, or if that is deleted.
@@ -233,10 +233,10 @@ created-by:me after:30d
   itself is not included.
 - `not` binds tightest, then `and`, then `or`. A space means `and`.
 - `movies` alone means your own tag or query if you have one, and otherwise
-  `g:public/movies`. The full name is used once the query is saved.
+  `public/movies`. The full name is used once the query is saved.
 - A value with spaces or parentheses must be quoted, e.g. `url:"x.org/a_(b)"`.
-- `owned-by:u:lucas` doesn't include what their groups own.
-- `readable-by:u:peio` includes public objects.
+- `owned-by:~lucas` doesn't include what their groups own.
+- `readable-by:~peio` includes public objects.
 - `me` can be used as a PERSON. It is replaced by the actual user when the query
   is saved.
 - Sorting and limits are display settings, not part of the formula.
@@ -246,7 +246,7 @@ created-by:me after:30d
 
 ### Search page
 
-- A search is an unsaved query, which runs as the current user (or as `g:public`
+- A search is an unsaved query, which runs as the current user (or as `public`
   for visitors). It can be saved as a query.
 - The interface can offer controls that modify the formula, e.g. a select box
   for `kind:`.
@@ -289,7 +289,9 @@ To try the site with a made-up catalogue, without a login, seen by everyone or
 by Lucas (who can also change it, until the server stops):
 
     cargo run
-    cargo run -- --viewer u:lucas
+    cargo run -- --viewer '~lucas'
+
+The quotes matter, because shells replace `~`.
 
 The other options are described by `cargo run -- --help`.
 

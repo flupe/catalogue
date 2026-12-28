@@ -201,7 +201,7 @@ fn readers(fields: &Fields) -> Html {
             (completed(html! {
                 input id="people" name="people" value=(fields.people) data-complete="person"
                     autocomplete="off" spellcheck="false" aria-label="Other people"
-                    placeholder="u:peio g:cinema";
+                    placeholder="~peio @cinema";
             }))
         }
     }

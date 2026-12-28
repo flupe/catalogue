@@ -20,7 +20,7 @@ pub fn identities(db: &Connection, person: &Person) -> Result<Vec<Person>> {
     Ok(all)
 }
 
-/// Replaces the groups of a user, whose name is given without `u:`.
+/// Replaces the groups of a user, whose name is given without `~`.
 pub fn set_groups(db: &Transaction, user: &str, groups: &[Person]) -> Result<()> {
     db.execute("DELETE FROM membership WHERE user = ?", [user])?;
     for group in groups {

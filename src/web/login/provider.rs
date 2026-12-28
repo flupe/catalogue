@@ -34,7 +34,7 @@ pub struct Provider {
 
 /// Who has logged in, according to the provider.
 pub struct Identity {
-    /// Without `u:`.
+    /// Without `~`.
     pub name: String,
     pub groups: Vec<Person>,
 }
@@ -179,15 +179,15 @@ impl Provider {
         let name = user
             .preferred_username()
             .context("the provider didn't give a preferred_username")?;
-        let Person::User(name) = format!("u:{}", name.as_str()).parse()? else {
+        let Person::User(name) = format!("~{}", name.as_str()).parse()? else {
             bail!("this isn't a user");
         };
         let mut groups = Vec::new();
         for group in &user.additional_claims().groups {
-            match format!("g:{group}").parse() {
+            match format!("@{group}").parse() {
                 Ok(person @ Person::Group(_)) => groups.push(person),
-                // One could also be named like our special groups, "public" for example.
-                _ => tracing::warn!("ignored the group {group:?} of u:{name}"),
+                // Some characters aren't possible in names.
+                _ => tracing::warn!("ignored the group {group:?} of ~{name}"),
             }
         }
         Ok(Identity { name, groups })

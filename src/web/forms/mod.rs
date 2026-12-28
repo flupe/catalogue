@@ -65,7 +65,7 @@ pub fn already_there(fields: &Fields, existing: &[Entry]) -> Page {
             ul {
                 @for entry in existing {
                     li {
-                        (link(entry)) " " span.info { "by u:" (entry.object.creator) } " "
+                        (link(entry)) " " span.info { "by ~" (entry.object.creator) } " "
                         @if !fields.tags.trim().is_empty() {
                             button name="do" value=(Button::AddTagsTo(entry.id)) {
                                 "Add my tags to it"

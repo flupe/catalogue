@@ -108,7 +108,7 @@ impl Object {
         }
     }
 
-    /// How to mention it in a formula, like `u:lucas/movies`. `None` for bookmarks.
+    /// How to mention it in a formula, like `~lucas/movies`. `None` for bookmarks.
     pub fn full_name(&self) -> Option<String> {
         self.key().map(|key| format!("{}/{key}", self.owner))
     }

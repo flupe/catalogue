@@ -19,9 +19,9 @@ impl World {
     fn new() -> Self {
         let world = Self(store::open_in_memory().unwrap().get().unwrap());
         for title in ["alien", "brazil", "casablanca"] {
-            world.bookmark("g:public", title);
+            world.bookmark("public", title);
         }
-        world.tag("g:public", "movies", &["alien"]);
+        world.tag("public", "movies", &["alien"]);
         world
     }
 
@@ -131,135 +131,130 @@ impl World {
 #[test]
 fn hierarchy() {
     let w = World::new();
-    w.tag("g:public", "horror", &["brazil"]);
+    w.tag("public", "horror", &["brazil"]);
     w.put("horror", "movies");
-    w.check("g:public", "child:movies", "alien horror", "");
-    w.check("g:public", "under:movies", "alien brazil horror", "");
+    w.check("public", "child:movies", "alien horror", "");
+    w.check("public", "under:movies", "alien brazil horror", "");
     w.check(
-        "g:public",
+        "public",
         "under:movies not under:horror",
         "alien horror",
         "",
     );
     // A cycle: each one is under itself.
     w.put("movies", "horror");
-    w.check("g:public", "under:horror", "alien brazil movies horror", "");
+    w.check("public", "under:horror", "alien brazil movies horror", "");
 }
 
 #[test]
 fn open_and_closed_queries() {
     let w = World::new();
-    w.query("g:public", "closed", "url:brazil.org");
-    w.open_query("g:public", "open", "url:casablanca.org");
+    w.query("public", "closed", "url:brazil.org");
+    w.open_query("public", "open", "url:casablanca.org");
     w.put("closed", "movies");
     w.put("open", "movies");
-    w.check("g:public", "child:movies", "alien closed open", "");
-    w.check(
-        "g:public",
-        "under:movies",
-        "alien casablanca closed open",
-        "",
-    );
+    w.check("public", "child:movies", "alien closed open", "");
+    w.check("public", "under:movies", "alien casablanca closed open", "");
     for condition in ["child", "under"] {
-        w.check("g:public", &format!("{condition}:closed"), "brazil", "");
-        w.check("g:public", &format!("{condition}:open"), "casablanca", "");
+        w.check("public", &format!("{condition}:closed"), "brazil", "");
+        w.check("public", &format!("{condition}:open"), "casablanca", "");
     }
 }
 
 #[test]
 fn loop_without_exclusion() {
     let w = World::new();
-    w.query("g:public", "foo", "under:foo");
-    w.check("g:public", "under:foo", "", "");
-    w.query("g:public", "a", "url:alien.org");
-    w.query("g:public", "b", "url:brazil.org or child:a");
+    w.query("public", "foo", "under:foo");
+    w.check("public", "under:foo", "", "");
+    w.query("public", "a", "url:alien.org");
+    w.query("public", "b", "url:brazil.org or child:a");
     w.set("a", "url:alien.org or child:b");
-    w.check("g:public", "child:a", "alien brazil", "");
-    w.check("g:public", "child:b", "alien brazil", "");
+    w.check("public", "child:a", "alien brazil", "");
+    w.check("public", "child:b", "alien brazil", "");
 }
 
 #[test]
 fn query_that_excludes_itself() {
     let w = World::new();
-    w.query("g:public", "foo", "kind:tag");
+    w.query("public", "foo", "kind:tag");
     w.set("foo", "not under:foo");
     let all = "alien brazil casablanca movies foo";
-    w.check("g:public", "under:foo", "", all);
-    w.check("g:public", "not under:foo", "", all);
+    w.check("public", "under:foo", "", all);
+    w.check("public", "not under:foo", "", all);
 }
 
 #[test]
 fn query_that_excludes_its_tag() {
     let w = World::new();
     let formula = "kind:bookmark not under:movies";
-    w.query("g:public", "other", formula);
+    w.query("public", "other", formula);
     w.put("other", "movies");
-    w.check("g:public", "child:other", "brazil casablanca", "");
-    w.check("g:public", "under:movies", "alien other", "");
+    w.check("public", "child:other", "brazil casablanca", "");
+    w.check("public", "under:movies", "alien other", "");
 
     let w = World::new();
-    w.open_query("g:public", "other", formula);
+    w.open_query("public", "other", formula);
     w.put("other", "movies");
     let undecided = "brazil casablanca";
-    w.check("g:public", "child:other", "", undecided);
-    w.check("g:public", "under:movies", "alien other", undecided);
+    w.check("public", "child:other", "", undecided);
+    w.check("public", "under:movies", "alien other", undecided);
     // Only depends on what is tagged, so there is no contradiction.
     w.set("other", "kind:bookmark not child:movies");
-    w.check("g:public", "child:other", "brazil casablanca", "");
+    w.check("public", "child:other", "brazil casablanca", "");
 }
 
 #[test]
 fn queries_that_exclude_each_other() {
     let w = World::new();
-    w.query("g:public", "p", "kind:tag");
-    w.query("g:public", "q", "url:brazil.org not child:p");
+    w.query("public", "p", "kind:tag");
+    w.query("public", "q", "url:brazil.org not child:p");
     w.set("p", "url:brazil.org not child:q");
-    w.check("g:public", "child:p", "", "brazil");
-    w.check("g:public", "child:q", "", "brazil");
+    w.check("public", "child:p", "", "brazil");
+    w.check("public", "child:q", "", "brazil");
 }
 
 #[test]
 fn queries_run_as_their_owner() {
     let w = World::new();
-    w.0.execute("INSERT INTO membership VALUES ('peio', 'g:cinema')", [])
+    w.0.execute("INSERT INTO membership VALUES ('peio', '@cinema')", [])
         .unwrap();
-    w.bookmark("u:lucas", "diary");
-    w.bookmark("g:cinema", "tickets");
-    w.query("u:lucas", "all", "kind:bookmark");
+    w.bookmark("~lucas", "diary");
+    w.bookmark("@cinema", "tickets");
+    w.query("~lucas", "all", "kind:bookmark");
     w.run(
-        "INSERT INTO reader SELECT id, 'g:public' FROM object WHERE title = ?",
+        "INSERT INTO reader SELECT id, 'public' FROM object WHERE title = ?",
         "all",
     );
     // Lucas isn't in the group, and Peio can't read the diary.
-    w.check("u:lucas", "child:all", "alien brazil casablanca diary", "");
-    w.check("u:peio", "child:all", "alien brazil casablanca", "");
-    w.check("u:peio", "owned-by:g:cinema", "tickets", "");
-    let private = "readable-by:u:peio not readable-by:g:public";
-    w.check("u:peio", private, "tickets", "");
-    w.check("g:public", private, "", "");
+    w.check("~lucas", "child:all", "alien brazil casablanca diary", "");
+    w.check("~peio", "child:all", "alien brazil casablanca", "");
+    w.check("~peio", "owned-by:@cinema", "tickets", "");
+    let private = "readable-by:~peio not readable-by:public";
+    w.check("~peio", private, "tickets", "");
+    w.check("public", private, "", "");
 }
 
 #[test]
 fn under_ignores_what_the_person_cannot_read() {
     let w = World::new();
-    w.tag("u:lucas", "secret", &["brazil"]);
+    w.tag("~lucas", "secret", &["brazil"]);
     w.put("secret", "movies");
-    w.check("u:lucas", "under:movies", "alien brazil secret", "");
-    w.check("g:public", "under:movies", "alien", "");
+    w.check("~lucas", "under:movies", "alien brazil secret", "");
+    w.check("public", "under:movies", "alien", "");
 }
 
 #[test]
 fn malformed_queries() {
     let w = World::new();
-    w.tag("u:lucas", "secret", &["brazil"]);
-    w.query("u:lucas", "mine", "under:secret");
-    w.query("g:public", "ours", "not under:secret");
-    w.open_query("g:public", "other", "not under:ours");
+    w.tag("~lucas", "secret", &["brazil"]);
+    w.query("~lucas", "mine", "under:secret");
+    w.query("public", "ours", "not under:secret");
+    w.open_query("public", "other", "not under:ours");
     w.put("other", "movies");
-    assert!(!w.is_malformed("u:lucas", "under:mine"));
-    assert!(w.is_malformed("g:public", "under:ours"));
-    assert!(w.is_malformed("g:public", "under:other"));
-    w.check("g:public", "under:movies", "alien other", "");
+    assert!(!w.is_malformed("~lucas", "under:mine"));
+    assert!(w.is_malformed("public", "under:ours"));
+    assert!(w.is_malformed("public", "under:other"));
+    w.check("public", "under:movies", "alien other", "");
 }
 
 #[test]
@@ -269,28 +264,28 @@ fn trash() {
         "UPDATE object SET trashed = '2026-02-01' WHERE title = ?",
         "alien",
     );
-    w.check("g:public", "under:movies", "", "");
+    w.check("public", "under:movies", "", "");
     w.run(
         "UPDATE object SET trashed = '2026-02-01' WHERE title = ?",
         "movies",
     );
-    assert!(w.is_malformed("g:public", "under:movies"));
+    assert!(w.is_malformed("public", "under:movies"));
 }
 
 #[test]
 fn dates_exclude_the_day_itself() {
     let w = World::new();
-    w.check("g:public", "after:2026-01-01", "", "");
-    w.check("g:public", "kind:tag before:2026-01-02", "movies", "");
-    w.check("g:public", "after:1y kind:tag", "movies", "");
-    w.check("g:public", "after:6m", "", "");
+    w.check("public", "after:2026-01-01", "", "");
+    w.check("public", "kind:tag before:2026-01-02", "movies", "");
+    w.check("public", "after:1y kind:tag", "movies", "");
+    w.check("public", "after:6m", "", "");
 }
 
 #[test]
 fn long_formula() {
     let w = World::new();
     let formula = "kind:tag ".repeat(crate::formula::MAX_LENGTH / 9);
-    w.check("g:public", &formula, "movies", "");
+    w.check("public", &formula, "movies", "");
 }
 
 #[test]
@@ -300,18 +295,18 @@ fn loops_are_only_suspected_where_they_can_be() {
         let queries = Queries::load(&w.0, &Person::Public, &w.formula(formula));
         queries.unwrap().unwrap().may_loop()
     };
-    w.tag("g:public", "todo", &[]);
-    w.tag("g:public", "done", &["alien"]);
-    w.open_query("g:public", "rest", "kind:bookmark not under:done");
+    w.tag("public", "todo", &[]);
+    w.tag("public", "done", &["alien"]);
+    w.open_query("public", "rest", "kind:bookmark not under:done");
     w.put("rest", "todo");
     assert!(!may_loop("under:todo"));
-    w.check("g:public", "under:todo", "brazil casablanca rest", "");
+    w.check("public", "under:todo", "brazil casablanca rest", "");
     // Now, "rest" excludes its own results. Other tags are not affected.
     w.put("todo", "done");
     assert!(may_loop("under:todo"));
     assert!(!may_loop("under:movies"));
     // This one returns "todo", so it leads to "rest" as well.
-    w.open_query("g:public", "tags", "kind:tag");
+    w.open_query("public", "tags", "kind:tag");
     w.put("tags", "movies");
     assert!(may_loop("under:movies"));
 }

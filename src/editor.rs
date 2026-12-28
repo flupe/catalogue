@@ -17,7 +17,7 @@ use crate::{
 /// Someone who is logged in, and can make changes.
 pub struct Editor<'a> {
     pub viewer: &'a Viewer<'a>,
-    /// Without `u:`.
+    /// Without `~`.
     pub name: &'a str,
 }
 

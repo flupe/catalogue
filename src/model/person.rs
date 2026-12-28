@@ -2,8 +2,8 @@
 
 use std::{fmt, str::FromStr};
 
-/// Who can own or read something. Written `u:lucas` for a user and `g:cinema` for a
-/// group, where `g:signed-users` and `g:public` are special.
+/// Who can own or read something. Written `~lucas` for a user and `@cinema` for a
+/// group. The special groups `users` and `public` have no prefix.
 ///
 /// Names are in lower case.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -19,7 +19,7 @@ pub enum Person {
 
 /// The text can't be read as a [`Person`].
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
-#[error("invalid person {0:?}; examples: u:lucas, g:cinema, g:public")]
+#[error("invalid person {0:?}; examples: ~lucas, @cinema, users, public")]
 pub struct InvalidPerson(String);
 
 impl Person {
@@ -34,29 +34,31 @@ impl FromStr for Person {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let invalid = || InvalidPerson(s.to_owned());
-        let (kind, name) = s.split_once(':').ok_or_else(invalid)?;
-        let name = name.to_lowercase();
+        let lower = s.to_lowercase();
+        let (person, name): (fn(String) -> Self, _) = match lower.as_str() {
+            "users" => return Ok(Self::SignedUsers),
+            "public" => return Ok(Self::Public),
+            other => match (other.strip_prefix('~'), other.strip_prefix('@')) {
+                (Some(name), _) => (Self::User, name),
+                (_, Some(name)) => (Self::Group, name),
+                _ => return Err(invalid()),
+            },
+        };
         // These characters would be ambiguous in a formula.
         if name.is_empty() || name.contains(|c: char| c.is_whitespace() || "/:()\"".contains(c)) {
             return Err(invalid());
         }
-        match (kind, name.as_str()) {
-            ("u" | "U", _) => Ok(Self::User(name)),
-            ("g" | "G", "public") => Ok(Self::Public),
-            ("g" | "G", "signed-users") => Ok(Self::SignedUsers),
-            ("g" | "G", _) => Ok(Self::Group(name)),
-            _ => Err(invalid()),
-        }
+        Ok(person(name.to_owned()))
     }
 }
 
 impl fmt::Display for Person {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Self::User(name) => write!(f, "u:{name}"),
-            Self::Group(name) => write!(f, "g:{name}"),
-            Self::SignedUsers => write!(f, "g:signed-users"),
-            Self::Public => write!(f, "g:public"),
+            Self::User(name) => write!(f, "~{name}"),
+            Self::Group(name) => write!(f, "@{name}"),
+            Self::SignedUsers => write!(f, "users"),
+            Self::Public => write!(f, "public"),
         }
     }
 }

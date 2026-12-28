@@ -74,7 +74,7 @@ impl Condition {
             Self::Url(prefix) => format!("url:{prefix}"),
             Self::Before(when) => format!("before:{when}"),
             Self::After(when) => format!("after:{when}"),
-            Self::CreatedBy(user) => format!("created-by:u:{user}"),
+            Self::CreatedBy(user) => format!("created-by:~{user}"),
             Self::OwnedBy(person) => format!("owned-by:{person}"),
             Self::ReadableBy(person) => format!("readable-by:{person}"),
         }

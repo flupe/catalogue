@@ -26,7 +26,7 @@ pub fn object(viewer: &Viewer, entry: &Entry, page: usize) -> Result<Page> {
         p.info {
             (object.kind())
             @if let Some(name) = object.full_name() { " " (name) }
-            ", owned by " (object.owner) ", added by u:" (object.creator)
+            ", owned by " (object.owner) ", added by ~" (object.creator)
             " on " (object.created)
         }
         (tags(viewer, entry.id)?)

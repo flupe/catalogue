@@ -1,7 +1,7 @@
 use super::*;
 use crate::model::{Name, Person};
 
-/// "movies" is known as 1, and "u:lucas/films" as 2.
+/// "movies" is known as 1, and "~lucas/films" as 2.
 fn find(name: &Name) -> Option<Id> {
     match (&name.owner, name.key.to_string().as_str()) {
         (None | Some(Person::Public), "movies") => Some(1),
@@ -17,25 +17,26 @@ fn parse(text: &str) -> Result<Formula, SyntaxError> {
 #[test]
 fn reads_and_writes() {
     let same = [
-        "under:g:public/movies",
-        "not child:u:lucas/films",
+        "under:public/movies",
+        "not child:~lucas/films",
         "kind:tag or kind:query and not (kind:bookmark or kind:tag)",
         "kind:tag and (kind:query and kind:tag)",
         "(kind:tag or kind:query) and url:example.org",
         "url:\"x.org/a_(b)\" and url:github.com/sqlite",
         "after:2026-12-25 and before:30d or after:6m and before:1y",
-        "created-by:u:peio and owned-by:g:cinema and readable-by:g:signed-users",
+        "created-by:~peio and owned-by:@cinema and readable-by:users",
+        "owned-by:public and owned-by:@public and owned-by:@users",
     ];
     let different = [
-        ("  UNDER:Movies ", "under:g:public/movies"),
+        ("  UNDER:Movies ", "under:public/movies"),
         ("kind:tag kind:query", "kind:tag and kind:query"),
         ("not(kind:tag)kind:query", "not kind:tag and kind:query"),
         ("((kind:tag))", "kind:tag"),
         ("after:25/12/2026", "after:2026-12-25"),
         ("url:https://X.org/", "url:x.org"),
-        ("created-by:me", "created-by:u:lucas"),
+        ("created-by:me", "created-by:~lucas"),
     ];
-    let name = |id| Some(["g:public/movies", "u:lucas/films"][id as usize - 1].to_owned());
+    let name = |id| Some(["public/movies", "~lucas/films"][id as usize - 1].to_owned());
     for (text, expected) in same.into_iter().map(|s| (s, s)).chain(different) {
         let formula = parse(text).unwrap();
         assert_eq!(formula.display(name), expected);
@@ -58,7 +59,9 @@ fn errors() {
         ("before:2026-02-30", 0, "invalid date"),
         ("before:25/12/26", 0, "invalid date"),
         ("owned-by:lucas", 0, "invalid person"),
-        ("created-by:g:cinema", 0, "not groups"),
+        ("created-by:@cinema", 0, "not groups"),
+        ("under:movies/old", 0, "invalid person"),
+        ("under:public/a/b", 0, "invalid name"),
         ("colour:red", 0, "unknown condition"),
     ] {
         let error = parse(text).unwrap_err();

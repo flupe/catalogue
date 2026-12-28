@@ -19,7 +19,7 @@ use crate::{
 pub struct Suggestions {
     /// The tags and queries.
     names: Vec<Name>,
-    /// Like `u:peio` or `g:cinema`.
+    /// Like `~peio` or `@cinema`.
     people: BTreeSet<String>,
     /// If someone is logged in.
     me: Option<String>,
@@ -27,7 +27,7 @@ pub struct Suggestions {
 
 #[derive(Serialize)]
 struct Name {
-    /// Short if it's enough: `movies` rather than `g:public/movies`.
+    /// Short if it's enough: `movies` rather than `public/movies`.
     name: String,
     title: String,
     /// Is it a tag that the person can add to things?

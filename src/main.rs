@@ -42,12 +42,12 @@ struct Options {
     #[arg(long, value_name = "FILE", requires = "issuer")]
     client_secret_file: Option<PathBuf>,
 
-    /// Without a login, who everyone is: for example u:lucas. Anyone but g:public is
-    /// only accepted on a local address.
+    /// Without a login, who everyone is: for example '~lucas', with quotes because
+    /// shells replace ~. Anyone but public is only accepted on a local address.
     #[arg(
         long,
         value_name = "PERSON",
-        default_value = "g:public",
+        default_value = "public",
         conflicts_with = "issuer"
     )]
     viewer: Person,

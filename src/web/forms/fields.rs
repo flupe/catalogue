@@ -26,7 +26,7 @@ pub struct Fields {
     /// Names, separated by spaces.
     pub tags: String,
     pub description: String,
-    /// Like `u:lucas`. If it's empty, whoever fills the form.
+    /// Like `~lucas`. If it's empty, whoever fills the form.
     pub owner: String,
     pub see: See,
     /// If `see` is `People`: persons, separated by spaces.

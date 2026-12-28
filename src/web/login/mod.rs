@@ -44,7 +44,7 @@ pub struct Login {
 /// Someone who is logged in.
 #[derive(Clone, Debug)]
 pub struct User {
-    /// Without `u:`.
+    /// Without `~`.
     pub name: String,
 }
 

@@ -115,7 +115,7 @@ impl<'a> Viewer<'a> {
         let readable = self.readable();
         let mut people = self.db.prepare_cached(&format!(
             "SELECT owner FROM object WHERE {readable}
-             UNION SELECT 'u:' || creator FROM object WHERE {readable}
+             UNION SELECT '~' || creator FROM object WHERE {readable}
              UNION SELECT person FROM reader JOIN object ON id = reader.object WHERE {readable}"
         ))?;
         people
