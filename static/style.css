@@ -104,6 +104,7 @@ button.main {
   border: 1px solid var(--line);
   border-radius: 999px; /* larger than possible, for half-circles */
   background: var(--soft);
+  color: var(--text);
 }
 
 /* The owner in a full name, like public/movies, or a title that stands for it */

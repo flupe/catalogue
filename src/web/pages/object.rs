@@ -57,7 +57,7 @@ pub fn object(
         h1 { (object.title) }
         p.info {
             (object.kind())
-            @if object.key().is_some() { " " (full_name(object)) }
+            @if object.key().is_some() { " " span.bubble { (full_name(object)) } }
             ", owned by " (object.owner) ", added by ~" (object.creator)
             " on " (object.created)
         }
@@ -105,17 +105,20 @@ fn tags(viewer: &Viewer, place: &Place, trail: &Trail) -> Result<Html> {
         div.tags {
             @if !tags.is_empty() { "In:" }
             @for tag in &tags {
-                @let color = owner_color(&tag.object.owner);
-                @let name = tag.object.full_name();
+                @let place_of_tag = Place { id: tag.id, via: trail.back_to(tag.id) };
+                @let link = html! {
+                    a href=(address::object(&place_of_tag)) title=(tag.object.title) {
+                        (full_name(&tag.object))
+                    }
+                };
                 @if viewer.can_change(&tag.object) {
-                    form class={ "bubble " (color) } title=[name] action=(address::object_action(place, "untag"))
-                        method="post" {
-                        (link(tag, trail.back_to(tag.id)))
+                    form.bubble action=(address::object_action(place, "untag")) method="post" {
+                        (link)
                         button.remove name="tag" value=(tag.id)
                             aria-label=(format!("Remove from {}", tag.object.title)) { "×" }
                     }
                 } @else {
-                    span class={ "bubble " (color) } title=[name] { (link(tag, trail.back_to(tag.id))) }
+                    span.bubble { (link) }
                 }
             }
             @if viewer.person.is_user() { (forms::add_tags(place)) }
