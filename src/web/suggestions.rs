@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use crate::{
     error::Result,
-    model::{Content, Id, Kind, Person},
+    model::{Kind, Person},
     viewer::Viewer,
 };
 
@@ -23,8 +23,6 @@ pub struct Suggestions {
     groups: Vec<String>,
     tags: Vec<Tag>,
     queries: Vec<Query>,
-    /// From the most recent.
-    bookmarks: Vec<Bookmark>,
     /// Who is logged in, if someone is.
     me: Option<String>,
 }
@@ -43,15 +41,6 @@ struct Query {
     /// As for tags.
     name: String,
     title: String,
-}
-
-#[derive(Serialize)]
-struct Bookmark {
-    /// Its page is `/o/{id}`.
-    id: Id,
-    title: String,
-    /// Like `en.wikipedia.org`.
-    site: String,
 }
 
 impl Suggestions {
@@ -84,17 +73,6 @@ impl Suggestions {
             }
         }
 
-        let bookmarks = viewer.bookmarks()?.into_iter().filter_map(|entry| {
-            let Content::Bookmark { url } = &entry.object.content else {
-                return None;
-            };
-            Some(Bookmark {
-                id: entry.id,
-                site: url.host_str().unwrap_or_default().to_owned(),
-                title: entry.object.title,
-            })
-        });
-
         let mut people = viewer.people()?;
         people.extend(viewer.identities().iter().map(ToString::to_string));
         let (persons, groups) = (people.into_iter()).partition(|name| name.starts_with('~'));
@@ -104,7 +82,6 @@ impl Suggestions {
             groups,
             tags,
             queries,
-            bookmarks: bookmarks.collect(),
             me: (viewer.person.is_user()).then(|| viewer.person.to_string()),
         })
     }
