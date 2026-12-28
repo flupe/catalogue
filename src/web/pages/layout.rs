@@ -94,15 +94,7 @@ impl Page {
                 body {
                     header {
                         a id="logo" href="/" { "catalogue" }
-                        @if header.person.is_user() {
-                            form id="search" action="/search" {
-                                div.complete {
-                                    input type="search" name="q" value=(self.search)
-                                        aria-label="Search" placeholder="under:movies after:30d"
-                                        data-complete="query" autocomplete="off" spellcheck="false";
-                                }
-                            }
-                        }
+                        (search(header, &self.search))
                         (account(header))
                     }
                     @if let Some(tree) = tree {
@@ -125,6 +117,23 @@ pub struct Header {
     pub can_login: bool,
     /// Address of the page, to come back to it after a login.
     pub address: String,
+}
+
+/// The search field. Visitors can see it, but not use it.
+fn search(header: &Header, text: &str) -> Html {
+    html! {
+        form id="search" action="/search" {
+            div.complete {
+                @if header.person.is_user() {
+                    input type="search" name="q" value=(text) aria-label="Search"
+                        placeholder="under:movies after:30d" data-complete="query"
+                        autocomplete="off" spellcheck="false";
+                } @else {
+                    input type="search" aria-label="Search" placeholder="Log in to search" disabled;
+                }
+            }
+        }
+    }
 }
 
 fn account(header: &Header) -> Html {

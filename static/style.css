@@ -84,6 +84,8 @@ input, textarea, select {
 
 input:is([type=radio], [type=checkbox]) { accent-color: var(--link) }
 
+input:disabled { background: var(--soft); cursor: not-allowed }
+
 ::placeholder { color: var(--muted); opacity: 1 }
 
 button, .button {
@@ -146,8 +148,6 @@ body > header {
 
     input { padding: .75em 1em }
   }
-
-  #login { margin-left: auto }
 
   nav { display: contents }
 
@@ -537,6 +537,7 @@ summary { cursor: pointer; color: var(--muted) }
 
     #account, #login { grid-area: 1 / 2 / auto / -1; justify-self: end }
     #search { grid-area: 2 / 1 / auto / 3 }
+    #search:last-child, #search:has(+ #login) { grid-column-end: -1 }
   }
 
   /* large enough for a finger */
