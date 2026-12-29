@@ -148,6 +148,12 @@ fn adding(kind: Kind) -> MethodRouter<Arc<Site>> {
         let site_url = visitor.site_url.clone();
         visitor
             .show_to_user(move |editor| {
+                // From the page of a tag, which may be private.
+                let tag = fields.tags.parse().ok();
+                let tag = tag.and_then(|name| editor.viewer.find(&name));
+                if let Some(tag) = tag.and_then(|id| editor.viewer.get(id)) {
+                    fields.see_like(&tag.object, &editor.viewer.person);
+                }
                 // Bookmarks rather go in a more precise tag.
                 let suggest_home = kind != Kind::Bookmark && fields.tags.is_empty();
                 if suggest_home && editor.viewer.own_home().is_some() {

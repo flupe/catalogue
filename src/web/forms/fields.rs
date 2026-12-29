@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use crate::{
     error::Result,
-    model::{Content, Id, Person},
+    model::{Content, Id, Object, Person},
     store::Entry,
     viewer::Viewer,
 };
@@ -148,6 +148,24 @@ impl Fields {
             }
         };
         Ok(fields)
+    }
+
+    /// Proposes to show the object to those who can see this tag, besides `me`.
+    pub fn see_like(&mut self, tag: &Object, me: &Person) {
+        let mut people = tag.readers.clone();
+        people.push(tag.owner.clone());
+        people.retain(|person| person != me);
+        self.see = if people.contains(&Person::Public) {
+            See::Public
+        } else if people.contains(&Person::SignedUsers) {
+            See::Signed
+        } else if people.is_empty() {
+            See::Owner
+        } else {
+            let people: Vec<_> = people.iter().map(Person::to_string).collect();
+            self.people = people.join(" ");
+            See::People
+        };
     }
 
     /// What is different in `current`, with the label of each field.
