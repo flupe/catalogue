@@ -45,7 +45,7 @@ impl fmt::Display for Key {
 }
 
 /// How someone mentions a tag or query: `~lucas/movies`, or only `movies`.
-/// [`store::find`](crate::store::find) gives the object it means.
+/// [`Viewer::find`](crate::viewer::Viewer::find) gives the object it means.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Name {
     /// `None` for a short name, whose meaning depends on who writes it.

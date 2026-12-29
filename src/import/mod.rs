@@ -11,7 +11,7 @@ use url::Url;
 use crate::{
     editor::{Editor, is_web},
     error::Result,
-    model::{Content, Id, Key, Kind, Name, Object, Person},
+    model::{Content, Id, Key, Kind, Object, Person},
 };
 pub use file::{Found, read};
 
@@ -26,6 +26,8 @@ pub struct Import<'a> {
     made: HashMap<Vec<Key>, Id>,
     /// The names of these tags.
     used: HashSet<Key>,
+    /// The bookmarks of the file, by address.
+    bookmarks: HashMap<Url, Id>,
 }
 
 impl<'a> Import<'a> {
@@ -36,6 +38,7 @@ impl<'a> Import<'a> {
             readers,
             made: HashMap::new(),
             used: HashSet::new(),
+            bookmarks: HashMap::new(),
         }
     }
 
@@ -46,10 +49,11 @@ impl<'a> Import<'a> {
             let Some(url) = web_address(found) else {
                 continue;
             };
-            let id = match self.editor.saved_address(&url)? {
-                Some(id) => id,
-                None => (self.editor).add(&self.bookmark(found, url), &found.description)?,
+            let id = match self.bookmarks.get(&url) {
+                Some(id) => *id,
+                None => self.bookmark(found, &url)?,
             };
+            self.bookmarks.insert(url, id);
             let mut tags = vec![];
             if with_folders {
                 if !found.folders.is_empty() {
@@ -70,17 +74,22 @@ impl<'a> Import<'a> {
         Ok(())
     }
 
-    fn bookmark(&self, found: &Found, url: Url) -> Object {
+    /// Adds a bookmark, unless there is already one with this address.
+    fn bookmark(&self, found: &Found, url: &Url) -> Result<Id> {
+        if let Some(existing) = self.editor.viewer.at_address(url).first() {
+            return Ok(existing.id);
+        }
         let today = self.editor.viewer.today;
         let title = if found.title.is_empty() {
             url.to_string()
         } else {
             found.title.clone()
         };
-        Object {
+        let bookmark = Object {
             created: found.added.unwrap_or(today).min(today),
-            ..self.object(title, Content::Bookmark { url })
-        }
+            ..self.object(title, Content::Bookmark { url: url.clone() })
+        };
+        self.editor.add(&bookmark, &found.description)
     }
 
     fn object(&self, title: String, content: Content) -> Object {
@@ -114,16 +123,9 @@ impl<'a> Import<'a> {
             if key == Key::home() || self.used.contains(&key) {
                 continue;
             }
-            let name = Name {
-                owner: Some(self.editor.viewer.person.clone()),
-                key: key.clone(),
-            };
-            let existing = match self.editor.saved_name(&name)? {
-                Some(id) => Some(self.editor.saved(id)?),
-                None => None,
-            };
-            let id = match existing {
-                Some(entry) if entry.object.kind() == Kind::Tag => entry.id,
+            let owner = &self.editor.viewer.person;
+            let id = match self.editor.named(owner, &key) {
+                Some(id) if self.editor.get(id)?.kind() == Kind::Tag => id,
                 Some(_) => continue,
                 None => {
                     let title = if title.is_empty() { "Folder" } else { title };

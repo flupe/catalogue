@@ -115,9 +115,9 @@ From the core to the pages:
 - `src/model/`: objects, persons and names
 - `src/formula/`: the query language
 - `migrations/`: the tables of the database
-- `src/store/`: opens the database, reads and writes objects, and says who can
-  read what
-- `src/engine/`: finds the results of queries, in memory
+- `src/store/`: opens the database, reads and saves objects
+- `src/engine/`: the catalogue in memory, who can read what, and the results of
+  queries
 - `src/viewer/`: what someone can see. Pages read everything through it.
 - `src/import/`: adds the bookmarks exported by a browser
 - `src/editor.rs`: what someone can change. All changes go through it.

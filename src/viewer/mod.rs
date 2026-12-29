@@ -29,7 +29,7 @@ pub struct Viewer<'a> {
     /// For what isn't in memory. In the same state as `view`, until something is
     /// changed.
     pub(crate) db: &'a Transaction<'a>,
-    view: View<'a>,
+    pub(crate) view: View<'a>,
     pub person: Person,
     pub today: Date,
 }
@@ -44,7 +44,7 @@ impl<'a> Viewer<'a> {
         }
     }
 
-    /// Everyone that this person counts as. See [`store::counts_as`].
+    /// Everyone that this person counts as. See [`Graph::identities`].
     pub fn identities(&self) -> &[Person] {
         &self.view.identities
     }

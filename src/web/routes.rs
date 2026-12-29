@@ -109,7 +109,9 @@ async fn not_filed(
 }
 
 async fn trash(visitor: Visitor) -> Response {
-    visitor.show_to_user(pages::trash).await
+    visitor
+        .show_to_user(|editor| Ok(pages::trash(editor)))
+        .await
 }
 
 async fn no_page(visitor: Visitor) -> Response {

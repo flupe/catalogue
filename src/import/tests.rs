@@ -63,12 +63,13 @@ fn makes_tags_from_folders() {
     let lucas: Person = "~lucas".parse().unwrap();
     let graph = load();
     let viewer = Viewer::new(&db, &graph, lucas.clone());
-    let editor = Editor::new(&viewer).unwrap();
-    editor.add_homes().unwrap();
-    let home = Viewer::new(&db, &load(), lucas.clone()).own_home().unwrap();
+    Editor::new(&viewer).unwrap().add_homes().unwrap();
     // The second time changes nothing.
     for _ in 0..2 {
-        let mut import = Import::new(&editor, vec![home], vec![]);
+        let graph = load();
+        let viewer = Viewer::new(&db, &graph, lucas.clone());
+        let editor = Editor::new(&viewer).unwrap();
+        let mut import = Import::new(&editor, vec![viewer.own_home().unwrap()], vec![]);
         import.add(&read(FILE), true).unwrap();
         let count = |text: &str| {
             let graph = load();

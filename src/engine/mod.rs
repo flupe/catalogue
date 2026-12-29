@@ -27,8 +27,7 @@ pub use view::View;
 /// [`Id`] as `u64`.
 type Set = RoaringTreemap;
 
-/// The objects and their links. Only the descriptions and what is in the trash aren't
-/// there.
+/// The objects and their links. Only the descriptions aren't there.
 ///
 /// It never changes: another one is loaded when the catalogue does.
 #[derive(Debug)]
@@ -36,6 +35,8 @@ pub struct Graph {
     /// For conditions like `after:30d`.
     pub today: Date,
     objects: BTreeMap<Id, Entry>,
+    /// What was deleted, starting with the last one. For the rest, it doesn't exist.
+    trash: Vec<Entry>,
     /// The tags and queries, by owner and name.
     named: HashMap<Person, HashMap<Key, Id>>,
     /// The bookmarks with each address.

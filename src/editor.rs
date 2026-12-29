@@ -7,12 +7,13 @@
 #[cfg(test)]
 mod tests;
 
-use rusqlite::{ErrorCode, params_from_iter};
-use url::Url;
+use std::{cell::RefCell, collections::HashMap};
+
+use rusqlite::ErrorCode;
 
 use crate::{
     error::{Error, Result},
-    model::{Content, Id, Key, Kind, Name, Object, Person},
+    model::{Content, Id, Key, Kind, Object, Person},
     store::{self, Entry},
     viewer::Viewer,
 };
@@ -22,13 +23,20 @@ pub struct Editor<'a> {
     pub viewer: &'a Viewer<'a>,
     /// Without `~`.
     pub name: &'a str,
+    /// What was added since the start, which the viewer can't see. The rest of what an
+    /// editor changes isn't needed again.
+    added: RefCell<HashMap<Id, Object>>,
 }
 
 impl<'a> Editor<'a> {
     /// This person must be logged in. For others, what needs an editor doesn't exist.
     pub fn new(viewer: &'a Viewer) -> Result<Self> {
         match &viewer.person {
-            Person::User(name) => Ok(Self { viewer, name }),
+            Person::User(name) => Ok(Self {
+                viewer,
+                name,
+                added: RefCell::default(),
+            }),
             _ => Err(Error::NotFound),
         }
     }
@@ -41,21 +49,20 @@ impl<'a> Editor<'a> {
             .ok_or(Error::NotFound)
     }
 
-    // The three below also find what this editor has just changed, unlike the viewer.
-
-    pub fn saved(&self, id: Id) -> Result<Entry> {
-        let entry = store::get(self.viewer.db, self.viewer.identities(), id)?;
-        entry.ok_or(Error::NotFound)
+    /// Something that this person can see, even if this editor has just added it.
+    pub fn get(&self, id: Id) -> Result<Object> {
+        let added = self.added.borrow().get(&id).cloned();
+        let entry = || self.viewer.get(id).map(|entry| entry.object.clone());
+        added.or_else(entry).ok_or(Error::NotFound)
     }
 
-    pub fn saved_name(&self, name: &Name) -> Result<Option<Id>> {
-        Ok(store::find(self.viewer.db, &self.viewer.person, name)?)
-    }
-
-    /// One of the bookmarks with this address.
-    pub fn saved_address(&self, url: &Url) -> Result<Option<Id>> {
-        let identities = self.viewer.identities();
-        Ok(store::find_address(self.viewer.db, identities, url)?)
+    /// The same, for a tag or query with this owner and name.
+    pub fn named(&self, owner: &Person, key: &Key) -> Option<Id> {
+        let added = self.added.borrow();
+        let mut added = added.iter().filter(|(_, object)| object.owner == *owner);
+        let added = added.find(|(_, object)| object.key() == Some(key));
+        let entry = || self.viewer.view.named(owner, key).map(|entry| entry.id);
+        added.map(|(id, _)| *id).or_else(entry)
     }
 
     /// A new tag to put on `object`. Those who can see the object can also see the
@@ -78,11 +85,7 @@ impl<'a> Editor<'a> {
     /// their owners can see them, until they decide otherwise.
     pub fn add_homes(&self) -> Result<()> {
         for owner in self.viewer.identities() {
-            let name = Name {
-                owner: Some(owner.clone()),
-                key: Key::home(),
-            };
-            if self.viewer.find(&name).is_none() {
+            if self.viewer.home_of(owner).is_none() {
                 let home = Object {
                     title: owner.to_string(),
                     owner: owner.clone(),
@@ -99,9 +102,10 @@ impl<'a> Editor<'a> {
 
     pub fn add(&self, object: &Object, description: &str) -> Result<Id> {
         self.check(object)?;
+        self.check_mentions(None, object)?;
         let id =
             store::add(self.viewer.db, object, description).map_err(|e| name_taken(e, object))?;
-        self.check_mentions(object)?;
+        self.added.borrow_mut().insert(id, object.clone());
         Ok(id)
     }
 
@@ -119,11 +123,11 @@ impl<'a> Editor<'a> {
             ));
         }
         self.check(new)?;
-        store::replace(self.viewer.db, id, new, description).map_err(|e| name_taken(e, new))?;
         // A query can already be broken, and must stay possible to rename.
         if old.formula() != new.formula() || old.owner != new.owner {
-            self.check_mentions(new)?;
+            self.check_mentions(Some(id), new)?;
         }
+        store::replace(self.viewer.db, id, new, description).map_err(|e| name_taken(e, new))?;
         Ok(())
     }
 
@@ -154,16 +158,20 @@ impl<'a> Editor<'a> {
     }
 
     /// A query runs with the rights of its owner, so they must be able to read what
-    /// it mentions. This is checked once the query is saved, since it can mention
-    /// itself.
-    fn check_mentions(&self, object: &Object) -> Result<()> {
+    /// it mentions. It can mention itself, once it has an `id`.
+    fn check_mentions(&self, id: Option<Id>, object: &Object) -> Result<()> {
         let Some(formula) = object.formula() else {
             return Ok(());
         };
-        let identities = store::identities(self.viewer.db, &object.owner)?;
-        for id in formula.mentions() {
-            if !store::can_read(self.viewer.db, &identities, id)? {
-                let name = self.viewer.get(id).and_then(|e| e.object.full_name());
+        let identities = self.viewer.view.graph.identities(&object.owner);
+        for mention in formula.mentions() {
+            // Whoever changes a query belongs to its owner, so can see at least as much.
+            let mentioned = self.get(mention).ok();
+            let is_readable = mentioned
+                .as_ref()
+                .is_some_and(|it| it.is_readable(&identities));
+            if Some(mention) != id && !is_readable {
+                let name = mentioned.and_then(|it| it.full_name());
                 return Err(Error::Invalid(format!(
                     "the query would run with the rights of its owner, {}, who can't see {}",
                     object.owner,
@@ -176,14 +184,14 @@ impl<'a> Editor<'a> {
 
     /// Can this person put things in this tag, and remove them?
     fn check_usable(&self, id: Id) -> Result<()> {
-        let tag = self.saved(id)?;
-        let name = tag.object.full_name().unwrap_or_default();
-        if tag.object.kind() != Kind::Tag {
+        let tag = self.get(id)?;
+        let name = tag.full_name().unwrap_or_default();
+        if tag.kind() != Kind::Tag {
             return Err(Error::Invalid(format!(
                 "{name} is a query, and only tags can contain things"
             )));
         }
-        if !self.viewer.can_change(&tag.object) {
+        if !self.viewer.can_change(&tag) {
             return Err(Error::Invalid(format!(
                 "only the owner of {name} can put things in it"
             )));
@@ -193,14 +201,14 @@ impl<'a> Editor<'a> {
 
     pub fn tag(&self, tag: Id, target: Id) -> Result<()> {
         self.check_usable(tag)?;
-        self.saved(target)?;
+        self.get(target)?;
         store::add_tagging(self.viewer.db, tag, target, self.name, self.viewer.today)?;
         Ok(())
     }
 
     pub fn untag(&self, tag: Id, target: Id) -> Result<()> {
         self.check_usable(tag)?;
-        self.saved(target)?;
+        self.get(target)?;
         store::remove_tagging(self.viewer.db, tag, target)?;
         Ok(())
     }
@@ -216,18 +224,12 @@ impl<'a> Editor<'a> {
     }
 
     /// What this person can restore, starting with the last deleted.
-    pub fn trash(&self) -> Result<Vec<Entry>> {
-        let identities = self.viewer.identities();
-        let owners = vec!["?"; identities.len()].join(", ");
-        let condition =
-            format!("trashed IS NOT NULL AND owner IN ({owners}) ORDER BY trashed DESC, id DESC");
-        let params = params_from_iter(identities);
-        Ok(store::select(self.viewer.db, &condition, params)?)
+    pub fn trash(&self) -> impl Iterator<Item = &'a Entry> {
+        self.viewer.view.trash()
     }
 
     pub fn restore(&self, id: Id) -> Result<()> {
-        let trash = self.trash()?;
-        let entry = trash.iter().find(|entry| entry.id == id);
+        let entry = self.trash().find(|entry| entry.id == id);
         let object = &entry.ok_or(Error::NotFound)?.object;
         store::set_trashed(self.viewer.db, id, false).map_err(|e| name_taken(e, object))
     }

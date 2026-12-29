@@ -6,8 +6,8 @@ them.
 ## The graph
 
 The catalogue is kept in memory, in `Graph`: all the objects, what is tagged
-with what, and who is in which group. Only the descriptions and the trash stay
-in the database, which remains the only place where things are saved.
+with what, and who is in which group. Only the descriptions stay in the
+database, which remains the only place where things are saved.
 
 The graph never changes. After each change in the catalogue, a new one is read
 from the database, and replaces it at the moment when the change is saved. This
@@ -19,9 +19,11 @@ So if another program changes the database, restart the site. Otherwise, the
 site only sees it after the next change made there, or the next day.
 
 Pages are made from the graph too, through `src/viewer/`. What someone can read
-is decided in `src/engine/view.rs`. The same rule is still in SQL, in
-`src/store/permissions.rs`, but only for changes: they must see what they have
-just saved, and the graph doesn't yet.
+is decided in one place, `src/engine/view.rs`.
+
+Changes are checked against the graph, then saved in the database, by
+`src/editor.rs`. The graph doesn't follow them until the end, so the editor
+remembers what it has added, for example to put a new tag on a new bookmark.
 
 ## Running a formula
 

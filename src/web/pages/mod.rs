@@ -18,7 +18,6 @@ use super::{
 use crate::{
     editor::Editor,
     engine::Answer,
-    error::Result,
     model::{Content, Object, Person},
     store::Entry,
     viewer::Viewer,
@@ -78,13 +77,13 @@ pub fn not_filed(viewer: &Viewer, page: usize) -> Page {
 }
 
 /// What the person can restore.
-pub fn trash(editor: &Editor) -> Result<Page> {
-    let entries = editor.trash()?;
+pub fn trash(editor: &Editor) -> Page {
+    let entries: Vec<_> = editor.trash().collect();
     let contents = html! {
         h1 { "Trash" }
         @if entries.is_empty() { p.info { "Nothing here." } }
         ul.entries {
-            @for entry in &entries {
+            @for entry in entries {
                 li {
                     span {
                         (entry.object.title) " "
@@ -97,7 +96,7 @@ pub fn trash(editor: &Editor) -> Result<Page> {
             }
         }
     };
-    Ok(Page::new("Trash", contents))
+    Page::new("Trash", contents)
 }
 
 /// A list with a heading, or nothing if it's empty. `trail` is the path to the page

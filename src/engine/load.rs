@@ -18,7 +18,8 @@ use crate::{
 impl Graph {
     /// Reads all that is needed, and runs the saved queries.
     pub fn load(db: &Transaction, today: Date) -> Result<Self> {
-        let objects: BTreeMap<Id, _> = (store::objects(db)?.into_iter())
+        let (objects, trash) = store::objects(db)?;
+        let objects: BTreeMap<Id, _> = (objects.into_iter())
             .map(|entry| (entry.id, entry))
             .collect();
         let opened = (objects.values())
@@ -52,6 +53,7 @@ impl Graph {
         let mut graph = Self {
             today,
             objects,
+            trash,
             named,
             addresses,
             tagged,

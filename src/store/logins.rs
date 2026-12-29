@@ -1,8 +1,7 @@
-//! Who has logged in, and what is needed to update their groups.
+//! Who has logged in, their groups, and what is needed to update them.
 
 use rusqlite::{Connection, OptionalExtension, Result, Transaction, params};
 
-use super::set_groups;
 use crate::model::Person;
 
 /// The last login of a user.
@@ -51,5 +50,24 @@ pub fn postpone_check(db: &Transaction, user: &str) -> Result<()> {
 /// Ends all the sessions of a user, who can log in again if the provider agrees.
 pub fn end_login(db: &Transaction, user: &str) -> Result<()> {
     db.execute("DELETE FROM login WHERE user = ?", [user])?;
+    Ok(())
+}
+
+/// Each user, whose name is without `~`, with one of their groups.
+pub fn groups(db: &Connection) -> Result<Vec<(String, Person)>> {
+    db.prepare_cached("SELECT user, person FROM membership")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect()
+}
+
+/// Replaces the groups of a user, whose name is given without `~`.
+pub fn set_groups(db: &Transaction, user: &str, groups: &[Person]) -> Result<()> {
+    db.execute("DELETE FROM membership WHERE user = ?", [user])?;
+    for group in groups {
+        db.execute(
+            "INSERT OR IGNORE INTO membership VALUES (?, ?)",
+            params![user, group],
+        )?;
+    }
     Ok(())
 }

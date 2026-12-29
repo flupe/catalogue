@@ -1,64 +1,11 @@
 //! Objects and taggings.
-//!
-//! Only [`find`] checks permissions. The rest is for `viewer` and `editor`, which
-//! must do it.
 
 use std::collections::HashMap;
 
 use jiff::civil::Date;
-use rusqlite::{
-    Connection, Error, OptionalExtension, Params, Result, Row, Transaction, params, types::Type,
-};
-use url::Url;
+use rusqlite::{Connection, Error, Result, Row, Transaction, params, types::Type};
 
-use super::permissions::{can_read, identities};
-use crate::model::{Content, Id, Kind, Name, Object, Person};
-
-/// The tag or query with this name, if `viewer` can read it. A short name means
-/// one's own, or else a public one.
-pub fn find(db: &Connection, viewer: &Person, name: &Name) -> Result<Option<Id>> {
-    let identities = identities(db, viewer)?;
-    let owned_by = |owner: &Person| {
-        let id = db
-            .prepare_cached(
-                "SELECT id FROM object WHERE owner = ? AND key = ? AND trashed IS NULL",
-            )?
-            .query_row(params![owner, name.key], |row| row.get(0))
-            .optional()?;
-        Ok(match id {
-            Some(id) if can_read(db, &identities, id)? => Some(id),
-            _ => None,
-        })
-    };
-    match &name.owner {
-        Some(owner) => owned_by(owner),
-        None => match owned_by(viewer)? {
-            Some(id) => Ok(Some(id)),
-            None => owned_by(&Person::Public),
-        },
-    }
-}
-
-/// The first bookmark with this address that someone with these [`identities`] can read.
-pub fn find_address(db: &Connection, identities: &[Person], url: &Url) -> Result<Option<Id>> {
-    let mut ids = db.prepare_cached("SELECT id FROM object WHERE url = ? ORDER BY id")?;
-    for id in ids.query_map([url.as_str()], |row| row.get(0))? {
-        let id = id?;
-        if can_read(db, identities, id)? {
-            return Ok(Some(id));
-        }
-    }
-    Ok(None)
-}
-
-/// An object, if someone with these [`identities`] can read it.
-pub fn get(db: &Connection, identities: &[Person], id: Id) -> Result<Option<Entry>> {
-    if can_read(db, identities, id)? {
-        Ok(select(db, "id = ?", [id])?.pop())
-    } else {
-        Ok(None)
-    }
-}
+use crate::model::{Content, Id, Kind, Object, Person};
 
 /// An object, as it is in the database.
 #[derive(Clone, Debug)]
@@ -69,21 +16,8 @@ pub struct Entry {
     pub object: Object,
 }
 
-/// The objects that satisfy a condition in SQL, which an order can follow.
-pub fn select(db: &Connection, condition: &str, params: impl Params) -> Result<Vec<Entry>> {
-    db.prepare_cached(&format!("SELECT * FROM object WHERE {condition}"))?
-        .query_map(params, |row| {
-            let readers = db
-                .prepare_cached("SELECT person FROM reader WHERE object = ?")?
-                .query_map([row.get::<_, Id>("id")?], |row| row.get(0))?
-                .collect::<Result<_>>()?;
-            read_entry(row, readers)
-        })?
-        .collect()
-}
-
-/// All the objects, except those in the trash.
-pub fn objects(db: &Connection) -> Result<Vec<Entry>> {
+/// All the objects, then what is in the trash, starting with the last deleted.
+pub fn objects(db: &Connection) -> Result<(Vec<Entry>, Vec<Entry>)> {
     let mut readers: HashMap<Id, Vec<Person>> = HashMap::new();
     for reader in db
         .prepare_cached("SELECT object, person FROM reader")?
@@ -92,12 +26,16 @@ pub fn objects(db: &Connection) -> Result<Vec<Entry>> {
         let (object, person) = reader?;
         readers.entry(object).or_default().push(person);
     }
-    db.prepare_cached("SELECT * FROM object WHERE trashed IS NULL")?
-        .query_map([], |row| {
-            let readers = readers.remove(&row.get("id")?);
-            read_entry(row, readers.unwrap_or_default())
-        })?
-        .collect()
+    let (mut objects, mut trash) = (vec![], vec![]);
+    let mut all = db.prepare_cached("SELECT * FROM object ORDER BY trashed DESC, id DESC")?;
+    let mut rows = all.query([])?;
+    while let Some(row) = rows.next()? {
+        let readers = readers.remove(&row.get("id")?).unwrap_or_default();
+        let is_trashed = row.get::<_, Option<String>>("trashed")?.is_some();
+        let list = if is_trashed { &mut trash } else { &mut objects };
+        list.push(read_entry(row, readers)?);
+    }
+    Ok((objects, trash))
 }
 
 /// Each tag, with something tagged with it. Either can be in the trash.

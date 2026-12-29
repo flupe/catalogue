@@ -91,12 +91,6 @@ mod tests {
         for person in ["~lucas", "~peio", "public"] {
             let viewer = Viewer::new(&db, &graph, person.parse().unwrap());
             let all: Vec<_> = viewer.view.all().collect();
-            // The database and the graph agree on what can be read.
-            let identities = viewer.identities();
-            for entry in store::objects(&db).unwrap() {
-                let saved = store::get(&db, identities, entry.id).unwrap();
-                assert_eq!(viewer.get(entry.id).is_some(), saved.is_some());
-            }
             for Entry { id, object, .. } in &all {
                 let Inclusions {
                     tags,

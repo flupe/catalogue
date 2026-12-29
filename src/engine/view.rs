@@ -6,14 +6,14 @@ use super::{Answer, Graph, Set, ids, results::Results};
 use crate::{
     formula::{Condition, Expr, Formula},
     model::{Content, Id, Key, Kind, Object, Person},
-    store::{self, Entry},
+    store::Entry,
 };
 
-/// The catalogue from the point of view of someone. It decides what they can read: the
-/// rest doesn't exist for them.
+/// The catalogue from the point of view of someone. This is the only place that
+/// decides what they can read: the rest doesn't exist for them.
 pub struct View<'a> {
-    graph: &'a Graph,
-    /// Everyone that they count as. See [`store::counts_as`].
+    pub graph: &'a Graph,
+    /// Everyone that they count as. See [`Graph::identities`].
     pub identities: Vec<Person>,
     /// All that they can read.
     visible: Set,
@@ -32,6 +32,12 @@ impl<'a> View<'a> {
     pub fn get(&self, id: Id) -> Option<&'a Entry> {
         let is_visible = self.visible.contains(id as u64);
         is_visible.then(|| &self.graph.objects[&id])
+    }
+
+    /// What they own in the trash, starting with the last deleted.
+    pub fn trash(&self) -> impl Iterator<Item = &'a Entry> {
+        let trash = self.graph.trash.iter();
+        trash.filter(|entry| self.identities.contains(&entry.object.owner))
     }
 
     /// All that they can read, starting with the oldest.
@@ -171,11 +177,18 @@ impl Graph {
         matching.map(|entry| entry.id as u64).collect()
     }
 
-    fn identities(&self, person: &Person) -> Vec<Person> {
+    /// Everyone that `person` counts as: themselves, their groups, and everyone. They
+    /// can read an object if one of these is its owner or a reader.
+    pub fn identities(&self, person: &Person) -> Vec<Person> {
         let groups = match person {
             Person::User(name) => self.groups.get(name).cloned(),
             _ => None,
         };
-        store::counts_as(person, groups.unwrap_or_default())
+        let mut all = vec![person.clone()];
+        all.extend(groups.unwrap_or_default());
+        if *person != Person::Public {
+            all.extend([Person::SignedUsers, Person::Public]);
+        }
+        all
     }
 }
