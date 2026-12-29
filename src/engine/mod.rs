@@ -1,8 +1,8 @@
 //! Finds the results of queries. The rules are in docs/semantics.md, which should
 //! be read first, and the way they are applied in docs/engine.md.
 //!
-//! Nothing here uses the database, except to load the [`Graph`]: all that formulas can
-//! ask about the catalogue, kept in memory.
+//! Nothing here uses the database, except to load the [`Graph`]: the catalogue, kept in
+//! memory.
 
 mod load;
 mod results;
@@ -14,11 +14,11 @@ use std::collections::{BTreeMap, HashMap};
 
 use jiff::civil::Date;
 use roaring::RoaringTreemap;
-use url::Url;
 
 use crate::{
     formula::Formula,
-    model::{Id, Kind, Person},
+    model::{Id, Person},
+    store::Entry,
 };
 use results::Results;
 use view::View;
@@ -27,15 +27,15 @@ use view::View;
 /// [`Id`] as `u64`.
 type Set = RoaringTreemap;
 
-/// The objects and their links, without what formulas can't ask about, like titles. What
-/// is in the trash isn't there.
+/// The objects and their links. Only the descriptions and what is in the trash aren't
+/// there.
 ///
 /// It never changes: another one is loaded when the catalogue does.
 #[derive(Debug)]
 pub struct Graph {
     /// For conditions like `after:30d`.
     pub today: Date,
-    nodes: BTreeMap<Id, Node>,
+    objects: BTreeMap<Id, Entry>,
     /// What is tagged with each tag.
     tagged: HashMap<Id, Set>,
     /// What `under:` opens when it meets it: the tags and the open queries.
@@ -47,20 +47,6 @@ pub struct Graph {
     certain: Results,
     /// The same, with the undecided objects.
     possible: Results,
-}
-
-/// What formulas can ask about an object.
-#[derive(Debug)]
-struct Node {
-    kind: Kind,
-    /// Only for bookmarks.
-    url: Option<Url>,
-    /// Only for queries.
-    formula: Option<Formula>,
-    creator: String,
-    created: Date,
-    owner: Person,
-    readers: Vec<Person>,
 }
 
 /// What a search finds, limited to what the person searching can read.

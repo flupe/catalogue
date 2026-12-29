@@ -1,9 +1,9 @@
 //! What satisfies a formula, for someone.
 
-use super::{Graph, Node, Set, ids, results::Results};
+use super::{Graph, Set, ids, results::Results};
 use crate::{
     formula::{Condition, Expr, Formula},
-    model::{Id, Kind, Person},
+    model::{Content, Id, Kind, Object, Person},
     store,
 };
 
@@ -17,11 +17,9 @@ pub struct View<'a> {
 impl<'a> View<'a> {
     pub fn new(graph: &'a Graph, person: &Person) -> Self {
         let identities = graph.identities(person);
-        let nodes = graph.nodes.iter();
-        let visible = nodes.filter(|(_, node)| node.is_readable(&identities));
         Self {
             graph,
-            visible: visible.map(|(id, _)| *id as u64).collect(),
+            visible: graph.all(|object| object.is_readable(&identities)),
         }
     }
 
@@ -30,7 +28,7 @@ impl<'a> View<'a> {
     pub fn is_well_formed(&self, formula: &Formula, results: &Results) -> bool {
         formula.mentions().iter().all(|id| {
             self.visible.contains(*id as u64)
-                && (self.graph.nodes[id].kind != Kind::Query || results.contains_key(id))
+                && (self.graph.objects[id].object.kind() != Kind::Query || results.contains_key(id))
         })
     }
 
@@ -75,46 +73,44 @@ impl<'a> View<'a> {
     /// All that matches a condition that only depends on the object.
     fn matching(&self, condition: &Condition) -> Set {
         let today = self.graph.today;
-        let is_true: Box<dyn Fn(&Node) -> bool> = match condition {
+        let graph = self.graph;
+        match condition {
             Condition::Child(_) | Condition::Under(_) => unreachable!("these need the links"),
-            Condition::Kind(kind) => Box::new(|node| node.kind == *kind),
-            Condition::Url(prefix) => {
-                Box::new(|node| node.url.as_ref().is_some_and(|url| prefix.matches(url)))
-            }
+            Condition::Kind(kind) => graph.all(|object| object.kind() == *kind),
+            Condition::Url(prefix) => graph.all(|object| match &object.content {
+                Content::Bookmark { url } => prefix.matches(url),
+                _ => false,
+            }),
             Condition::Before(when) => {
                 let date = when.date(today);
-                Box::new(move |node| node.created < date)
+                graph.all(|object| object.created < date)
             }
             Condition::After(when) => {
                 let date = when.date(today);
-                Box::new(move |node| node.created > date)
+                graph.all(|object| object.created > date)
             }
-            Condition::CreatedBy(user) => Box::new(|node| node.creator == *user),
-            Condition::OwnedBy(person) => Box::new(|node| node.owner == *person),
+            Condition::CreatedBy(user) => graph.all(|object| object.creator == *user),
+            Condition::OwnedBy(person) => graph.all(|object| object.owner == *person),
             Condition::ReadableBy(person) => {
-                let identities = self.graph.identities(person);
-                Box::new(move |node| node.is_readable(&identities))
+                let identities = graph.identities(person);
+                graph.all(|object| object.is_readable(&identities))
             }
-        };
-        let matching = self.graph.nodes.iter().filter(|(_, node)| is_true(node));
-        matching.map(|(id, _)| *id as u64).collect()
+        }
     }
 }
 
 impl Graph {
+    /// The objects for which this is true, one by one.
+    fn all(&self, is_true: impl Fn(&Object) -> bool) -> Set {
+        let matching = (self.objects.values()).filter(|entry| is_true(&entry.object));
+        matching.map(|entry| entry.id as u64).collect()
+    }
+
     fn identities(&self, person: &Person) -> Vec<Person> {
         let groups = match person {
             Person::User(name) => self.groups.get(name).cloned(),
             _ => None,
         };
         store::counts_as(person, groups.unwrap_or_default())
-    }
-}
-
-impl Node {
-    /// The same rule as [`store::readable`].
-    fn is_readable(&self, identities: &[Person]) -> bool {
-        let mut allowed = self.readers.iter().chain([&self.owner]);
-        allowed.any(|person| identities.contains(person))
     }
 }

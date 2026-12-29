@@ -36,14 +36,13 @@ impl World {
     fn add(&self, owner: &str, title: &str, content: Content) {
         let object = Object {
             title: title.into(),
-            description: String::new(),
             owner: owner.parse().unwrap(),
             readers: vec![],
             creator: "lucas".into(),
             created: date(2026, 1, 1),
             content,
         };
-        self.change(|db| store::add(db, &object));
+        self.change(|db| store::add(db, &object, ""));
     }
 
     fn bookmark(&self, owner: &str, title: &str) {

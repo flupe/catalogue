@@ -59,7 +59,7 @@ pub fn add(editor: &Editor, kind: Kind, fields: &Fields) -> Outcome {
     let save = || {
         let tags = Tags::read(editor, fields)?;
         let object = fields.new_object(editor, kind)?;
-        let id = editor.add(&object)?;
+        let id = editor.add(&object, &fields.description())?;
         add_tags(editor, tags, id, &object)?;
         Ok(id.into())
     };
@@ -113,7 +113,7 @@ pub fn edit(editor: &Editor, place: &Place, fields: &Fields) -> Outcome {
     }
     let save = || {
         let new = fields.edited_object(editor, old)?;
-        editor.replace(place.id, current.version, &new)?;
+        editor.replace(place.id, current.version, &new, &fields.description())?;
         Ok(place.clone())
     };
     finish(save(), |problem| {
@@ -167,7 +167,7 @@ fn add_tags(editor: &Editor, tags: Tags, id: Id, object: &Object) -> Result<()> 
         editor.tag(tag, id)?;
     }
     for (owner, key) in tags.unknown {
-        let tag = editor.add(&editor.tag_for(object, owner, key))?;
+        let tag = editor.add(&editor.tag_for(object, owner, key), "")?;
         editor.tag(tag, id)?;
     }
     Ok(())

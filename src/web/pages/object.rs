@@ -85,7 +85,7 @@ pub fn object(
         }
         (also_in(viewer, &trail, &inherited)?)
         (matches(viewer, &trail, &queries)?)
-        (description(object))
+        (description(viewer, entry)?)
         @match object.kind() {
             Kind::Bookmark => {}
             Kind::Tag | Kind::Query => (inside(viewer, place, &trail, direct, page)?),
@@ -130,12 +130,11 @@ fn readers(viewer: &Viewer, object: &Object) -> Result<Html> {
     })
 }
 
-fn description(object: &Object) -> Html {
-    html! {
-        @if !object.description.is_empty() {
-            div.description { (markdown(&object.description)) }
-        }
-    }
+fn description(viewer: &Viewer, entry: &Entry) -> Result<Html> {
+    let description = viewer.description(entry)?;
+    Ok(html! {
+        @if !description.is_empty() { div.description { (markdown(&description)) } }
+    })
 }
 
 /// The path that was followed, if there is one.
@@ -257,7 +256,7 @@ fn versions(viewer: &Viewer, id: Id, url: &str) -> Result<Html> {
                                 }
                             }
                         }
-                        (description(&entry.object))
+                        (description(viewer, entry)?)
                     }
                 }
             }

@@ -11,7 +11,6 @@ use rusqlite::{ErrorCode, params_from_iter};
 
 use crate::{
     error::{Error, Result},
-    formula::Formula,
     model::{Content, Id, Key, Kind, Name, Object, Person},
     store::{self, Entry},
     viewer::Viewer,
@@ -49,7 +48,6 @@ impl<'a> Editor<'a> {
         readers.retain(|person| *person != owner);
         Object {
             title: key.to_string(),
-            description: String::new(),
             owner,
             readers,
             creator: self.name.to_owned(),
@@ -67,30 +65,31 @@ impl<'a> Editor<'a> {
                 key: Key::home(),
             };
             if self.viewer.find(&name)?.is_none() {
-                self.add(&Object {
+                let home = Object {
                     title: owner.to_string(),
-                    description: String::new(),
                     owner: owner.clone(),
                     readers: vec![],
                     creator: self.name.to_owned(),
                     created: self.viewer.today,
                     content: Content::Tag { key: Key::home() },
-                })?;
+                };
+                self.add(&home, "")?;
             }
         }
         Ok(())
     }
 
-    pub fn add(&self, object: &Object) -> Result<Id> {
+    pub fn add(&self, object: &Object, description: &str) -> Result<Id> {
         self.check(object)?;
-        let id = store::add(self.viewer.db, object).map_err(|e| name_taken(e, object))?;
+        let id =
+            store::add(self.viewer.db, object, description).map_err(|e| name_taken(e, object))?;
         self.check_mentions(object)?;
         Ok(id)
     }
 
     /// Replaces everything in an object, except its kind, creator and date. `version`
     /// is the one that was edited: if there is another one since, nothing is changed.
-    pub fn replace(&self, id: Id, version: i64, new: &Object) -> Result<()> {
+    pub fn replace(&self, id: Id, version: i64, new: &Object, description: &str) -> Result<()> {
         let current = self.owned(id)?;
         if version != current.version {
             return Err(Error::Invalid("someone else has just changed this".into()));
@@ -102,9 +101,9 @@ impl<'a> Editor<'a> {
             ));
         }
         self.check(new)?;
-        store::replace(self.viewer.db, id, new).map_err(|e| name_taken(e, new))?;
+        store::replace(self.viewer.db, id, new, description).map_err(|e| name_taken(e, new))?;
         // A query can already be broken, and must stay possible to rename.
-        if formula(&old) != formula(new) || old.owner != new.owner {
+        if old.formula() != new.formula() || old.owner != new.owner {
             self.check_mentions(new)?;
         }
         Ok(())
@@ -140,7 +139,7 @@ impl<'a> Editor<'a> {
     /// it mentions. This is checked once the query is saved, since it can mention
     /// itself.
     fn check_mentions(&self, object: &Object) -> Result<()> {
-        let Some(formula) = formula(object) else {
+        let Some(formula) = object.formula() else {
             return Ok(());
         };
         let identities = store::identities(self.viewer.db, &object.owner)?;
@@ -220,13 +219,6 @@ impl<'a> Editor<'a> {
 /// follows them.
 pub fn is_web(url: &str) -> bool {
     url.starts_with("http://") || url.starts_with("https://")
-}
-
-fn formula(object: &Object) -> Option<&Formula> {
-    match &object.content {
-        Content::Query { formula, .. } => Some(formula),
-        _ => None,
-    }
 }
 
 /// The only constraint of the tables that a person can break is that names are

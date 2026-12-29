@@ -58,11 +58,12 @@ impl FromStr for Kind {
 
 /// A bookmark, tag or query. They have much in common: all can be owned, shared,
 /// tagged and found by queries. What differs is in [`Content`].
+///
+/// The description isn't there, because it can be long, and only the page of the object
+/// needs it.
 #[derive(Clone, Debug)]
 pub struct Object {
     pub title: String,
-    /// Any text, with several lines.
-    pub description: String,
     /// Who can change it. The owner of a tag can also add it to objects.
     pub owner: Person,
     /// Who can read it, in addition to the owner.
@@ -110,6 +111,20 @@ impl Object {
             Content::Bookmark { .. } => None,
             Content::Tag { key } | Content::Query { key, .. } => Some(key),
         }
+    }
+
+    /// Only queries have one.
+    pub fn formula(&self) -> Option<&Formula> {
+        match &self.content {
+            Content::Query { formula, .. } => Some(formula),
+            _ => None,
+        }
+    }
+
+    /// Can someone read it, if they count as all of these `identities`?
+    pub fn is_readable(&self, identities: &[Person]) -> bool {
+        let mut allowed = self.readers.iter().chain([&self.owner]);
+        allowed.any(|person| identities.contains(person))
     }
 
     /// How to mention it in a formula, like `~lucas/movies`. `None` for bookmarks.

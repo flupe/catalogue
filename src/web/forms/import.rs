@@ -106,15 +106,15 @@ impl ImportForm {
         let mut inside = known;
         for (owner, key) in unknown {
             let is_own = owner == editor.viewer.person;
-            let id = editor.add(&Object {
+            let tag = Object {
                 title: key.to_string(),
-                description: String::new(),
                 owner,
                 readers: readers.clone(),
                 creator: editor.name.to_owned(),
                 created: editor.viewer.today,
                 content: Content::Tag { key },
-            })?;
+            };
+            let id = editor.add(&tag, "")?;
             if is_own && let Some(home) = editor.viewer.own_home()? {
                 editor.tag(home, id)?;
             }

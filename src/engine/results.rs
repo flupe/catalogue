@@ -6,6 +6,7 @@ use super::{Graph, Set, view::View};
 use crate::{
     formula::Formula,
     model::{Id, Person},
+    store::Entry,
 };
 
 /// What each query finds.
@@ -29,8 +30,8 @@ struct Query<'a> {
 /// This is the *alternating fixpoint*, for the well-founded semantics. It returns what
 /// is certain, then what is possible. The malformed queries are in neither.
 pub fn run_queries(graph: &Graph) -> (Results, Results) {
-    let saved = (graph.nodes.iter())
-        .filter_map(|(&id, node)| Some((id, &node.owner, node.formula.as_ref()?)));
+    let saved = (graph.objects.values())
+        .filter_map(|Entry { id, object, .. }| Some((*id, &object.owner, object.formula()?)));
     let mut views: HashMap<&Person, View> = HashMap::new();
     for (_, owner, _) in saved.clone() {
         views

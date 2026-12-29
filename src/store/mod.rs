@@ -10,7 +10,8 @@ mod types;
 
 pub use logins::{LastLogin, end_login, last_login, postpone_check, save_login};
 pub use objects::{
-    Entry, add, add_tagging, find, read_date, remove_tagging, replace, select, set_trashed,
+    Entry, add, add_tagging, description, find, objects, remove_tagging, replace, select,
+    set_trashed, taggings,
 };
 pub use open::{Pool, open, open_in_memory};
-pub use permissions::{can_read, counts_as, identities, readable, set_groups};
+pub use permissions::{can_read, counts_as, groups, identities, readable, set_groups};

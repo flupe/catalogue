@@ -123,8 +123,6 @@ impl Fields {
         readers.retain(|person| *person != owner);
         Ok(Object {
             title: self.title.trim().to_owned(),
-            // Browsers send line breaks as \r\n.
-            description: self.description.replace('\r', "").trim().to_owned(),
             owner,
             readers,
             creator: editor.name.to_owned(),

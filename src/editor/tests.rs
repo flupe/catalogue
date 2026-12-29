@@ -4,7 +4,10 @@ use jiff::civil::date;
 use rusqlite::Transaction;
 
 use super::*;
-use crate::engine::Graph;
+use crate::{
+    engine::Graph,
+    formula::{Condition, Formula},
+};
 
 /// Runs `f` with an empty catalogue, where Lucas and Peio are in `@cinema`, but not
 /// Ana.
@@ -28,7 +31,6 @@ fn as_user<T>(db: &Transaction, user: &str, f: impl Fn(&Editor) -> Result<T>) ->
 fn tag(key: &str, owner: &str, readers: &[&str]) -> Object {
     Object {
         title: key.into(),
-        description: String::new(),
         owner: owner.parse().unwrap(),
         readers: readers.iter().map(|r| r.parse().unwrap()).collect(),
         creator: "lucas".into(),
@@ -62,18 +64,18 @@ fn visitors_change_nothing() {
 fn only_owners_change_an_object() {
     world(|db| {
         let shared = tag("shared", "@cinema", &["users"]);
-        let id = as_user(db, "lucas", |lucas| lucas.add(&shared)).unwrap();
+        let id = as_user(db, "lucas", |lucas| lucas.add(&shared, "")).unwrap();
         // Ana can see it, but that's all.
         assert!(as_user(db, "ana", |ana| Ok(ana.viewer.get(id)?.is_some())).unwrap());
         assert!(not_found(as_user(db, "ana", |ana| {
-            ana.replace(id, 1, &tag("mine", "~ana", &[]))
+            ana.replace(id, 1, &tag("mine", "~ana", &[]), "")
         })));
         assert!(not_found(as_user(db, "ana", |ana| ana.delete(id))));
         assert!(refused(as_user(db, "ana", |ana| ana.tag(id, id))));
         // Nor can she act for the group, or for someone else.
-        assert!(refused(as_user(db, "ana", |ana| ana.add(&shared))));
+        assert!(refused(as_user(db, "ana", |ana| ana.add(&shared, ""))));
         assert!(refused(as_user(db, "ana", |ana| {
-            ana.add(&tag("gift", "~lucas", &[]))
+            ana.add(&tag("gift", "~lucas", &[]), "")
         })));
 
         as_user(db, "peio", |peio| peio.delete(id)).unwrap();
@@ -86,18 +88,18 @@ fn only_owners_change_an_object() {
 fn changes_made_meanwhile_are_not_lost() {
     world(|db| {
         let id = as_user(db, "lucas", |lucas| {
-            lucas.add(&tag("films", "@cinema", &[]))
+            lucas.add(&tag("films", "@cinema", &[]), "")
         })
         .unwrap();
         // Both open the form, then both save.
         let version = as_user(db, "lucas", |lucas| Ok(lucas.owned(id)?.version)).unwrap();
         as_user(db, "peio", |peio| {
-            peio.replace(id, version, &tag("movies", "@cinema", &[]))
+            peio.replace(id, version, &tag("movies", "@cinema", &[]), "")
         })
         .unwrap();
         let late = |version| {
             as_user(db, "lucas", |lucas| {
-                lucas.replace(id, version, &tag("cinema", "@cinema", &[]))
+                lucas.replace(id, version, &tag("cinema", "@cinema", &[]), "")
             })
         };
         assert!(refused(late(version)));
@@ -109,18 +111,18 @@ fn changes_made_meanwhile_are_not_lost() {
 fn queries_only_mention_what_their_owner_can_see() {
     world(|db| {
         as_user(db, "lucas", |lucas| {
-            let secret = lucas.add(&tag("secret", "~lucas", &[]))?;
+            let secret = lucas.add(&tag("secret", "~lucas", &[]), "")?;
             let query = |owner: &str| Object {
                 content: Content::Query {
                     key: "query".parse().unwrap(),
-                    formula: Formula::Is(crate::formula::Condition::Under(secret)),
+                    formula: Formula::Is(Condition::Under(secret)),
                     open: false,
                 },
                 ..tag("query", owner, &[])
             };
-            lucas.add(&query("~lucas"))?;
+            lucas.add(&query("~lucas"), "")?;
             // The group could read the results, and so guess what is in the tag.
-            assert!(refused(lucas.add(&query("@cinema"))));
+            assert!(refused(lucas.add(&query("@cinema"), "")));
             Ok(())
         })
         .unwrap();

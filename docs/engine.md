@@ -5,10 +5,9 @@ them.
 
 ## The graph
 
-All that formulas can ask about is kept in memory, in `Graph`: the kind,
-address, date, creator, owner and readers of each object, what is tagged with
-what, and who is in which group. Titles and descriptions stay in the database,
-which remains the only place where things are saved.
+The catalogue is kept in memory, in `Graph`: all the objects, what is tagged
+with what, and who is in which group. Only the descriptions and the trash stay
+in the database, which remains the only place where things are saved.
 
 The graph never changes. After each change in the catalogue, a new one is read
 from the database, and replaces it at the moment when the change is saved. This

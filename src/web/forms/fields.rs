@@ -115,7 +115,7 @@ impl Fields {
             version: entry.version,
             title: object.title.clone(),
             key: object.key().map(ToString::to_string).unwrap_or_default(),
-            description: object.description.clone(),
+            description: viewer.description(entry)?,
             owner: object.owner.to_string(),
             ..Self::default()
         };
@@ -149,8 +149,6 @@ impl Fields {
             See::Public => "everyone".to_owned(),
             See::People => format!("its owner and {}", fields.people),
         };
-        // Browsers send line breaks as \r\n.
-        let lines = |fields: &Self| fields.description.replace('\r', "").trim().to_owned();
         [
             ("Address", self.url.clone(), current.url.clone()),
             ("Title", self.title.clone(), current.title.clone()),
@@ -161,7 +159,7 @@ impl Fields {
                 open(self),
                 open(current),
             ),
-            ("Description", lines(self), lines(current)),
+            ("Description", self.description(), current.description()),
             ("Owner", self.owner.clone(), current.owner.clone()),
             ("Who can see it", see(self), see(current)),
         ]
@@ -169,6 +167,12 @@ impl Fields {
         .filter(|(_, typed, current)| typed != current)
         .map(|(label, _, current)| (label, current))
         .collect()
+    }
+
+    /// As it's saved.
+    pub fn description(&self) -> String {
+        // Browsers send line breaks as \r\n.
+        self.description.replace('\r', "").trim().to_owned()
     }
 
     /// Can we create the tags that don't exist?

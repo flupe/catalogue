@@ -3,6 +3,8 @@
 //! Only [`find`] checks permissions. The rest is for `viewer` and `editor`, which
 //! must do it.
 
+use std::collections::HashMap;
+
 use jiff::civil::Date;
 use rusqlite::{
     Connection, Error, OptionalExtension, Params, Result, Row, Transaction, params, types::Type,
@@ -49,12 +51,48 @@ pub struct Entry {
 /// [`readable`](super::readable) for a condition to include.
 pub fn select(db: &Connection, condition: &str, params: impl Params) -> Result<Vec<Entry>> {
     db.prepare_cached(&format!("SELECT * FROM object WHERE {condition}"))?
-        .query_map(params, |row| read_entry(db, row))?
+        .query_map(params, |row| {
+            let readers = db
+                .prepare_cached("SELECT person FROM reader WHERE object = ?")?
+                .query_map([row.get::<_, Id>("id")?], |row| row.get(0))?
+                .collect::<Result<_>>()?;
+            read_entry(row, readers)
+        })?
         .collect()
 }
 
-fn read_entry(db: &Connection, row: &Row) -> Result<Entry> {
-    let id = row.get("id")?;
+/// All the objects, except those in the trash.
+pub fn objects(db: &Connection) -> Result<Vec<Entry>> {
+    let mut readers: HashMap<Id, Vec<Person>> = HashMap::new();
+    for reader in db
+        .prepare_cached("SELECT object, person FROM reader")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+    {
+        let (object, person) = reader?;
+        readers.entry(object).or_default().push(person);
+    }
+    db.prepare_cached("SELECT * FROM object WHERE trashed IS NULL")?
+        .query_map([], |row| {
+            let readers = readers.remove(&row.get("id")?);
+            read_entry(row, readers.unwrap_or_default())
+        })?
+        .collect()
+}
+
+/// Each tag, with something tagged with it. Either can be in the trash.
+pub fn taggings(db: &Connection) -> Result<Vec<(Id, Id)>> {
+    db.prepare_cached("SELECT tag, target FROM tagging")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect()
+}
+
+/// The description of an object, in Markdown.
+pub fn description(db: &Connection, id: Id) -> Result<String> {
+    db.prepare_cached("SELECT description FROM object WHERE id = ?")?
+        .query_row([id], |row| row.get(0))
+}
+
+fn read_entry(row: &Row, readers: Vec<Person>) -> Result<Entry> {
     let content = match row.get("kind")? {
         Kind::Bookmark => Content::Bookmark {
             url: row.get("url")?,
@@ -68,16 +106,11 @@ fn read_entry(db: &Connection, row: &Row) -> Result<Entry> {
             open: row.get("open")?,
         },
     };
-    let readers = db
-        .prepare_cached("SELECT person FROM reader WHERE object = ?")?
-        .query_map([id], |row| row.get(0))?
-        .collect::<Result<_>>()?;
     Ok(Entry {
-        id,
+        id: row.get("id")?,
         version: row.get("version")?,
         object: Object {
             title: row.get("title")?,
-            description: row.get("description")?,
             owner: row.get("owner")?,
             readers,
             creator: row.get("creator")?,
@@ -88,25 +121,25 @@ fn read_entry(db: &Connection, row: &Row) -> Result<Entry> {
 }
 
 /// `rusqlite` can only read the dates of another version of `jiff`.
-pub fn read_date(row: &Row, column: &str) -> Result<Date> {
+fn read_date(row: &Row, column: &str) -> Result<Date> {
     let index = row.as_ref().column_index(column)?;
     (row.get_ref(index)?.as_str()?.parse())
         .map_err(|error| Error::FromSqlConversionFailure(index, Type::Text, Box::new(error)))
 }
 
 /// Adds an object.
-pub fn add(db: &Transaction, object: &Object) -> Result<Id> {
-    save(db, None, object)
+pub fn add(db: &Transaction, object: &Object, description: &str) -> Result<Id> {
+    save(db, None, object, description)
 }
 
 /// Replaces everything in an object, except its kind, creator and date.
-pub fn replace(db: &Transaction, id: Id, object: &Object) -> Result<()> {
-    save(db, Some(id), object)?;
+pub fn replace(db: &Transaction, id: Id, object: &Object, description: &str) -> Result<()> {
+    save(db, Some(id), object, description)?;
     Ok(())
 }
 
 /// Without an id, adds the object.
-fn save(db: &Transaction, id: Option<Id>, object: &Object) -> Result<Id> {
+fn save(db: &Transaction, id: Option<Id>, object: &Object, description: &str) -> Result<Id> {
     let (url, formula, open) = match &object.content {
         Content::Bookmark { url } => (Some(url), None, None),
         Content::Tag { .. } => (None, None, None),
@@ -131,7 +164,7 @@ fn save(db: &Transaction, id: Option<Id>, object: &Object) -> Result<Id> {
                 object.creator,
                 object.created.to_string(),
                 object.title,
-                object.description,
+                description,
                 object.owner,
                 url,
                 object.key(),

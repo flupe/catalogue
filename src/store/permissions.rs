@@ -27,6 +27,13 @@ pub fn counts_as(person: &Person, groups: Vec<Person>) -> Vec<Person> {
     all
 }
 
+/// Each user, whose name is without `~`, with one of their groups.
+pub fn groups(db: &Connection) -> Result<Vec<(String, Person)>> {
+    db.prepare_cached("SELECT user, person FROM membership")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect()
+}
+
 /// Replaces the groups of a user, whose name is given without `~`.
 pub fn set_groups(db: &Transaction, user: &str, groups: &[Person]) -> Result<()> {
     db.execute("DELETE FROM membership WHERE user = ?", [user])?;

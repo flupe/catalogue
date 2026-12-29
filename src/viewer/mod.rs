@@ -78,6 +78,11 @@ impl<'a> Viewer<'a> {
         Ok(self.select("id = ?", &[&id])?.pop())
     }
 
+    /// The description of an object that this person can read.
+    pub fn description(&self, entry: &Entry) -> Result<String> {
+        store::description(self.db, entry.id)
+    }
+
     /// Part of these objects, once sorted: tags, then queries, then bookmarks from
     /// the most recent.
     pub fn sorted(&self, ids: &[Id], offset: usize, limit: usize) -> Result<Vec<Entry>> {

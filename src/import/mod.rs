@@ -49,7 +49,7 @@ impl<'a> Import<'a> {
             let existing = self.editor.viewer.same_address(None, url.as_str())?;
             let id = match existing.first() {
                 Some(entry) => entry.id,
-                None => self.editor.add(&self.bookmark(found, url))?,
+                None => (self.editor).add(&self.bookmark(found, url), &found.description)?,
             };
             let mut tags = vec![];
             if with_folders {
@@ -79,7 +79,6 @@ impl<'a> Import<'a> {
             found.title.clone()
         };
         Object {
-            description: found.description.clone(),
             created: found.added.unwrap_or(today).min(today),
             ..self.object(title, Content::Bookmark { url })
         }
@@ -88,7 +87,6 @@ impl<'a> Import<'a> {
     fn object(&self, title: String, content: Content) -> Object {
         Object {
             title,
-            description: String::new(),
             owner: self.editor.viewer.person.clone(),
             readers: self.readers.clone(),
             creator: self.editor.name.to_owned(),
@@ -131,7 +129,7 @@ impl<'a> Import<'a> {
                 None => {
                     let title = if title.is_empty() { "Folder" } else { title };
                     let content = Content::Tag { key: key.clone() };
-                    let id = self.editor.add(&self.object(title.to_owned(), content))?;
+                    let id = (self.editor).add(&self.object(title.to_owned(), content), "")?;
                     for parent in parents {
                         self.editor.tag(parent, id)?;
                     }
