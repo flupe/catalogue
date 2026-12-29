@@ -19,7 +19,6 @@ use crate::{
     editor::Editor,
     engine::Answer,
     error::Result,
-    formula::{Condition, Formula},
     model::{Content, Object, Person},
     store::Entry,
     viewer::Viewer,
@@ -30,15 +29,10 @@ pub use search::{answer, search, syntax_error};
 pub use tree::tree;
 
 /// The tree is beside it, as on the other pages.
-pub fn home(viewer: &Viewer) -> Result<Page> {
-    let is_empty = match viewer.own_home()? {
-        Some(home) => {
-            let inside = viewer.search(&Formula::Is(Condition::Child(home)));
-            inside.unwrap_or_default().results.is_empty()
-        }
-        None => false,
-    };
-    let not_filed = viewer.not_filed()?.results.len();
+pub fn home(viewer: &Viewer) -> Page {
+    let home = viewer.own_home();
+    let is_empty = home.is_some_and(|home| viewer.inside(home).next().is_none());
+    let not_filed = viewer.not_filed().results.len();
     let contents = html! {
         @if is_empty {
             p.info {
@@ -46,7 +40,7 @@ pub fn home(viewer: &Viewer) -> Result<Page> {
                 code { "home" } "."
             }
         }
-        (section(viewer, "Latest bookmarks", &Trail::default(), &viewer.latest_bookmarks(20)?)?)
+        (section(viewer, "Latest bookmarks", &Trail::default(), viewer.latest_bookmarks(20)))
         @if viewer.person.is_user() {
             p {
                 a href=(address::search("kind:bookmark")) { "All bookmarks" }
@@ -57,7 +51,7 @@ pub fn home(viewer: &Viewer) -> Result<Page> {
             }
         }
     };
-    Ok(Page::new("Home", contents).with_tree_on_phones())
+    Page::new("Home", contents).with_tree_on_phones()
 }
 
 /// The title of a home. One's own is "My home", unless it was given another title.
@@ -72,15 +66,15 @@ fn home_title<'a>(viewer: &Viewer, home: &'a Entry) -> &'a str {
 }
 
 /// What belongs to the person, but can't be reached from their home.
-pub fn not_filed(viewer: &Viewer, page: usize) -> Result<Page> {
-    let answer = viewer.not_filed()?;
+pub fn not_filed(viewer: &Viewer, page: usize) -> Page {
+    let answer = viewer.not_filed();
     let contents = html! {
         h1 { "Not filed" }
         p.info { "What you own, but can't be reached from your home." }
         @if answer == Answer::default() { p.info { "Nothing here." } }
-        (results::results(viewer, &answer, page, address::not_filed)?)
+        (results::results(viewer, &answer, page, address::not_filed))
     };
-    Ok(Page::new("Not filed", contents))
+    Page::new("Not filed", contents)
 }
 
 /// What the person can restore.
@@ -94,7 +88,7 @@ pub fn trash(editor: &Editor) -> Result<Page> {
                 li {
                     span {
                         (entry.object.title) " "
-                        span.info { "owned by " (person(editor.viewer, &entry.object.owner)?) }
+                        span.info { "owned by " (person(editor.viewer, &entry.object.owner)) }
                     }
                     form action=(address::object_action(&entry.id.into(), "restore")) method="post" {
                         button { "Restore" }
@@ -113,14 +107,14 @@ pub fn section<'a>(
     heading: &str,
     trail: &Trail,
     entries: impl IntoIterator<Item = &'a Entry>,
-) -> Result<Html> {
+) -> Html {
     let mut entries = entries.into_iter().peekable();
-    Ok(html! {
+    html! {
         @if entries.peek().is_some() {
             h2 { (heading) }
-            (list(viewer, trail, entries)?)
+            (list(viewer, trail, entries))
         }
-    })
+    }
 }
 
 /// `trail` is as in [`section`].
@@ -128,20 +122,18 @@ pub fn list<'a>(
     viewer: &Viewer,
     trail: &Trail,
     entries: impl IntoIterator<Item = &'a Entry>,
-) -> Result<Html> {
-    let entries: Vec<_> = entries.into_iter().collect();
-    let versions = viewer.versions(&entries)?;
-    Ok(html! {
+) -> Html {
+    html! {
         ul.entries {
             @for entry in entries {
                 @let place = Place { id: entry.id, via: trail.down_to(entry.id) };
                 li {
                     (link(entry, place.via.clone())) " "
-                    (summary(viewer, &place, entry, versions.get(&entry.id).copied())?)
+                    (summary(viewer, &place, entry))
                 }
             }
         }
-    })
+    }
 }
 
 /// `via` is the path to this object. See `place.rs`.
@@ -169,42 +161,43 @@ fn new_owner(object: &Object, parent: Option<&Object>) -> Option<&'static str> {
 }
 
 /// The name of a user or group, which leads to their home, if it's visible.
-fn person(viewer: &Viewer, person: &Person) -> Result<Html> {
-    Ok(html! {
-        @match viewer.home_of(person)? {
+fn person(viewer: &Viewer, person: &Person) -> Html {
+    html! {
+        @match viewer.home_of(person) {
             Some(home) => a href=(address::object(&home.into())) { (person) },
             None => (person),
         }
-    })
+    }
 }
 
 /// Who added an object, as in [`person`].
-pub fn creator(viewer: &Viewer, object: &Object) -> Result<Html> {
+pub fn creator(viewer: &Viewer, object: &Object) -> Html {
     person(viewer, &Person::User(object.creator.clone()))
 }
 
 /// Like `public/movies`, with the color of the owner. Nothing for bookmarks.
-fn full_name(viewer: &Viewer, object: &Object) -> Result<Html> {
-    Ok(html! {
+fn full_name(viewer: &Viewer, object: &Object) -> Html {
+    html! {
         @if let Some(key) = object.key() {
-            span class=(owner_color(&object.owner)) { (person(viewer, &object.owner)?) "/" }
+            span class=(owner_color(&object.owner)) { (person(viewer, &object.owner)) "/" }
             (key)
         }
-    })
+    }
 }
 
-/// `versions` is how many bookmarks have the same address, if there are several.
-fn summary(viewer: &Viewer, place: &Place, entry: &Entry, versions: Option<usize>) -> Result<Html> {
+fn summary(viewer: &Viewer, place: &Place, entry: &Entry) -> Html {
     let object = &entry.object;
-    Ok(html! {
+    html! {
         @match &object.content {
             Content::Bookmark { url } => span.info {
-                @if let Some(count) = versions {
+                // Several bookmarks can have the same address.
+                @let count = viewer.versions(entry);
+                @if count > 1 {
                     a href=(address::versions(place)) { (count) " versions" } ", "
                 }
                 (url.host_str().unwrap_or_default()) ", " (object.created)
             },
-            _ => span.bubble { (full_name(viewer, object)?) },
+            _ => span.bubble { (full_name(viewer, object)) },
         }
-    })
+    }
 }

@@ -115,7 +115,7 @@ impl ImportForm {
                 content: Content::Tag { key },
             };
             let id = editor.add(&tag, "")?;
-            if is_own && let Some(home) = editor.viewer.own_home()? {
+            if is_own && let Some(home) = editor.viewer.own_home() {
                 editor.tag(home, id)?;
             }
             inside.push(id);
@@ -152,8 +152,7 @@ fn summary(editor: &Editor, found: &[Found]) -> Result<Html> {
             None => ignored += 1,
             Some(url) => {
                 if !urls.contains(&url) {
-                    let same = editor.viewer.same_address(None, url.as_str())?;
-                    known += usize::from(!same.is_empty());
+                    known += usize::from(!editor.viewer.at_address(&url).is_empty());
                     urls.insert(url);
                 }
             }

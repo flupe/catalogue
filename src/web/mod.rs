@@ -85,7 +85,7 @@ pub async fn router(pool: Pool, file: Option<&Path>, access: Access) -> anyhow::
 
 /// See [`Editor::add_homes`].
 fn add_homes(db: &Transaction, graph: &Graph, user: Person) -> anyhow::Result<()> {
-    let viewer = Viewer::new(db, graph, user)?;
+    let viewer = Viewer::new(db, graph, user);
     Editor::new(&viewer)?.add_homes()?;
     Ok(())
 }

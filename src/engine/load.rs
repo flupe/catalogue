@@ -4,14 +4,15 @@ use std::collections::{BTreeMap, HashMap};
 
 use jiff::civil::Date;
 use rusqlite::{Result, Transaction};
+use url::Url;
 
 use super::{
     Graph, Set,
     results::{Results, run_queries},
 };
 use crate::{
-    model::{Content, Id, Person},
-    store,
+    model::{Content, Id, Key, Person},
+    store::{self, Entry},
 };
 
 impl Graph {
@@ -28,6 +29,17 @@ impl Graph {
             })
             .map(|entry| entry.id as u64)
             .collect();
+        let mut named: HashMap<Person, HashMap<Key, Id>> = HashMap::new();
+        let mut addresses: HashMap<Url, Vec<Id>> = HashMap::new();
+        for Entry { id, object, .. } in objects.values() {
+            if let Some(key) = object.key() {
+                let names = named.entry(object.owner.clone()).or_default();
+                names.insert(key.clone(), *id);
+            }
+            if let Content::Bookmark { url } = &object.content {
+                addresses.entry(url.clone()).or_default().push(*id);
+            }
+        }
         let mut tagged: HashMap<Id, Set> = HashMap::new();
         for (tag, target) in store::taggings(db)? {
             tagged.entry(tag).or_default().insert(target as u64);
@@ -40,6 +52,8 @@ impl Graph {
         let mut graph = Self {
             today,
             objects,
+            named,
+            addresses,
             tagged,
             opened,
             groups,

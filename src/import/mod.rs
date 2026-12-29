@@ -46,9 +46,8 @@ impl<'a> Import<'a> {
             let Some(url) = web_address(found) else {
                 continue;
             };
-            let existing = self.editor.viewer.same_address(None, url.as_str())?;
-            let id = match existing.first() {
-                Some(entry) => entry.id,
+            let id = match self.editor.saved_address(&url)? {
+                Some(id) => id,
                 None => (self.editor).add(&self.bookmark(found, url), &found.description)?,
             };
             let mut tags = vec![];
@@ -119,8 +118,8 @@ impl<'a> Import<'a> {
                 owner: Some(self.editor.viewer.person.clone()),
                 key: key.clone(),
             };
-            let existing = match self.editor.viewer.find(&name)? {
-                Some(id) => self.editor.viewer.get(id)?,
+            let existing = match self.editor.saved_name(&name)? {
+                Some(id) => Some(self.editor.saved(id)?),
                 None => None,
             };
             let id = match existing {

@@ -7,11 +7,9 @@ use maud::{Html, html};
 
 use super::{home_title, icon::icon, new_owner};
 use crate::{
-    error::Result,
-    formula::{Condition, Formula},
     model::{Id, Kind, Object},
     store::Entry,
-    viewer::{Hierarchy, Viewer},
+    viewer::Viewer,
     web::{
         address,
         place::{Place, Trail},
@@ -32,15 +30,13 @@ struct Node<'a> {
 }
 
 /// `here` is the path to the current page, or to the folder where it is.
-pub fn tree(viewer: &Viewer, here: &Trail) -> Result<Html> {
-    let hierarchy = Hierarchy::load(viewer)?;
+pub fn tree(viewer: &Viewer, here: &Trail) -> Html {
     let mut nodes = vec![];
-    for home in &hierarchy.homes {
+    for home in viewer.homes() {
         // Others' homes are only useful if there is something, even only bookmarks.
         if home.object.owner == viewer.person
             || here.ids().first() == Some(&home.id)
-            || !hierarchy.inside_tag(home.id).is_empty()
-            || has_something(viewer, home.id)?
+            || viewer.inside(home.id).next().is_some()
         {
             nodes.push(Node {
                 entry: home,
@@ -57,37 +53,33 @@ pub fn tree(viewer: &Viewer, here: &Trail) -> Result<Html> {
         let Node { entry, path, .. } = &nodes[position];
         let (id, path) = (entry.id, path.clone());
         let is_open = here.ids().starts_with(&path);
-        let inside = match entry.object.kind() {
-            // Running them all would be slow.
-            Kind::Query if is_open => hierarchy.inside_query(viewer, id),
-            Kind::Tag if is_open || nodes.len() < MAX_NODES => hierarchy.inside_tag(id).to_vec(),
-            _ => vec![],
+        // What is in a query is elsewhere too, so only show it on the way to the page.
+        let is_shown = is_open || entry.object.kind() == Kind::Tag && nodes.len() < MAX_NODES;
+        let inside = if is_shown {
+            viewer.folders_in(id)
+        } else {
+            vec![]
         };
         // Tags can contain each other.
-        for id in inside.into_iter().filter(|id| !path.contains(id)) {
+        for entry in inside.into_iter().filter(|entry| !path.contains(&entry.id)) {
             let next = nodes.len();
             nodes[position].inside.push(next);
             nodes.push(Node {
-                entry: &hierarchy.folders[&id],
-                path: [&path[..], &[id]].concat(),
+                entry,
+                path: [&path[..], &[entry.id]].concat(),
                 inside: vec![],
             });
         }
         position += 1;
     }
 
-    Ok(html! {
+    html! {
         @if homes > 0 {
             ul {
                 @for home in &nodes[..homes] { (item(viewer, home, None, &nodes, here)) }
             }
         }
-    })
-}
-
-fn has_something(viewer: &Viewer, home: Id) -> Result<bool> {
-    let answer = viewer.search(&Formula::Is(Condition::Child(home)));
-    Ok(!answer.unwrap_or_default().results.is_empty())
+    }
 }
 
 /// A node and all that it contains.

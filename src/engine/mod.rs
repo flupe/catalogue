@@ -14,14 +14,14 @@ use std::collections::{BTreeMap, HashMap};
 
 use jiff::civil::Date;
 use roaring::RoaringTreemap;
+use url::Url;
 
 use crate::{
-    formula::Formula,
-    model::{Id, Person},
+    model::{Id, Key, Person},
     store::Entry,
 };
 use results::Results;
-use view::View;
+pub use view::View;
 
 /// A set of objects, which is compact and quick to combine with others. It contains their
 /// [`Id`] as `u64`.
@@ -36,6 +36,10 @@ pub struct Graph {
     /// For conditions like `after:30d`.
     pub today: Date,
     objects: BTreeMap<Id, Entry>,
+    /// The tags and queries, by owner and name.
+    named: HashMap<Person, HashMap<Key, Id>>,
+    /// The bookmarks with each address.
+    addresses: HashMap<Url, Vec<Id>>,
     /// What is tagged with each tag.
     tagged: HashMap<Id, Set>,
     /// What `under:` opens when it meets it: the tags and the open queries.
@@ -55,30 +59,6 @@ pub struct Answer {
     pub results: Vec<Id>,
     /// Objects for which the formula contradicts itself. They aren't results.
     pub undecided: Vec<Id>,
-}
-
-impl Graph {
-    /// What satisfies a formula, among what `person` can read. Returns `None` if the
-    /// formula is malformed: it mentions something that doesn't exist, that the person
-    /// can't read, or that is itself malformed.
-    pub fn search(&self, person: &Person, formula: &Formula) -> Option<Answer> {
-        let view = View::new(self, person);
-        if !view.is_well_formed(formula, &self.certain) {
-            return None;
-        }
-        let certain = view.satisfying(formula, &self.certain, &self.possible);
-        let possible = view.satisfying(formula, &self.possible, &self.certain);
-        Some(Answer {
-            undecided: ids(&(&possible - &certain)),
-            results: ids(&certain),
-        })
-    }
-
-    /// Is this object in the results of a saved query, for its owner?
-    pub fn is_result(&self, id: Id, query: Id) -> bool {
-        let results = self.certain.get(&query);
-        results.is_some_and(|results| results.contains(id as u64))
-    }
 }
 
 /// Starts with the smallest.

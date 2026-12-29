@@ -123,7 +123,7 @@ impl Fields {
             Content::Bookmark { url } => fields.url = url.to_string(),
             Content::Tag { .. } => {}
             Content::Query { formula, open, .. } => {
-                fields.formula = viewer.display(formula)?.text;
+                fields.formula = viewer.display(formula).text;
                 fields.open = *open;
             }
         }

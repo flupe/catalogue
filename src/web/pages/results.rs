@@ -5,7 +5,6 @@ use maud::{Html, html};
 use super::section;
 use crate::{
     engine::Answer,
-    error::Result,
     model::{Id, Kind},
     store::Entry,
     viewer::Viewer,
@@ -32,33 +31,34 @@ pub fn results(
     answer: &Answer,
     page: usize,
     address: impl Fn(usize) -> String,
-) -> Result<Html> {
-    let (shown, links) = one_page(viewer, &answer.results, page, address)?;
+) -> Html {
+    let (shown, links) = one_page(viewer, &answer.results, page, address);
     let trail = Trail::default();
     let of_kind = |kind| {
         shown
             .iter()
+            .copied()
             .filter(move |entry| entry.object.kind() == kind)
     };
-    Ok(html! {
-        (section(viewer, "Tags", &trail, of_kind(Kind::Tag))?)
-        (section(viewer, "Queries", &trail, of_kind(Kind::Query))?)
-        (section(viewer, "Bookmarks", &trail, of_kind(Kind::Bookmark))?)
+    html! {
+        (section(viewer, "Tags", &trail, of_kind(Kind::Tag)))
+        (section(viewer, "Queries", &trail, of_kind(Kind::Query)))
+        (section(viewer, "Bookmarks", &trail, of_kind(Kind::Bookmark)))
         (links)
-        (undecided(viewer, &answer.undecided, &trail)?)
-    })
+        (undecided(viewer, &answer.undecided, &trail))
+    }
 }
 
 /// Part of a long list, and the links to the other parts.
-pub fn one_page(
-    viewer: &Viewer,
+pub fn one_page<'a>(
+    viewer: &Viewer<'a>,
     ids: &[Id],
     page: usize,
     address: impl Fn(usize) -> String,
-) -> Result<(Vec<Entry>, Html)> {
+) -> (Vec<&'a Entry>, Html) {
     let pages = ids.len().div_ceil(PAGE_SIZE).max(1);
     let page = page.clamp(1, pages);
-    let shown = viewer.sorted(ids, (page - 1) * PAGE_SIZE, PAGE_SIZE)?;
+    let shown = viewer.sorted(ids, (page - 1) * PAGE_SIZE, PAGE_SIZE);
     let links = html! {
         @if pages > 1 {
             nav.pages {
@@ -68,21 +68,21 @@ pub fn one_page(
             }
         }
     };
-    Ok((shown, links))
+    (shown, links)
 }
 
 /// `trail` is as in [`section`].
-pub fn undecided(viewer: &Viewer, ids: &[Id], trail: &Trail) -> Result<Html> {
-    let shown = viewer.sorted(ids, 0, MAX_UNDECIDED)?;
-    Ok(html! {
+pub fn undecided(viewer: &Viewer, ids: &[Id], trail: &Trail) -> Html {
+    let shown = viewer.sorted(ids, 0, MAX_UNDECIDED);
+    html! {
         @if !shown.is_empty() {
             div.warning {
-                (section(viewer, &format!("Undecided ({})", ids.len()), trail, &shown)?)
+                (section(viewer, &format!("Undecided ({})", ids.len()), trail, shown.iter().copied()))
                 @if ids.len() > shown.len() {
                     p.info { "and " (ids.len() - shown.len()) " others" }
                 }
                 p { "A query contradicts itself, so we can't say if these are results." }
             }
         }
-    })
+    }
 }

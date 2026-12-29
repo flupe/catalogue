@@ -8,6 +8,7 @@
 mod tests;
 
 use rusqlite::{ErrorCode, params_from_iter};
+use url::Url;
 
 use crate::{
     error::{Error, Result},
@@ -33,11 +34,28 @@ impl<'a> Editor<'a> {
     }
 
     /// An object that this person can change.
-    pub fn owned(&self, id: Id) -> Result<Entry> {
-        let entry = self.viewer.get(id)?;
+    pub fn owned(&self, id: Id) -> Result<&'a Entry> {
+        let entry = self.viewer.get(id);
         entry
             .filter(|entry| self.viewer.can_change(&entry.object))
             .ok_or(Error::NotFound)
+    }
+
+    // The three below also find what this editor has just changed, unlike the viewer.
+
+    pub fn saved(&self, id: Id) -> Result<Entry> {
+        let entry = store::get(self.viewer.db, self.viewer.identities(), id)?;
+        entry.ok_or(Error::NotFound)
+    }
+
+    pub fn saved_name(&self, name: &Name) -> Result<Option<Id>> {
+        Ok(store::find(self.viewer.db, &self.viewer.person, name)?)
+    }
+
+    /// One of the bookmarks with this address.
+    pub fn saved_address(&self, url: &Url) -> Result<Option<Id>> {
+        let identities = self.viewer.identities();
+        Ok(store::find_address(self.viewer.db, identities, url)?)
     }
 
     /// A new tag to put on `object`. Those who can see the object can also see the
@@ -64,7 +82,7 @@ impl<'a> Editor<'a> {
                 owner: Some(owner.clone()),
                 key: Key::home(),
             };
-            if self.viewer.find(&name)?.is_none() {
+            if self.viewer.find(&name).is_none() {
                 let home = Object {
                     title: owner.to_string(),
                     owner: owner.clone(),
@@ -94,7 +112,7 @@ impl<'a> Editor<'a> {
         if version != current.version {
             return Err(Error::Invalid("someone else has just changed this".into()));
         }
-        let old = current.object;
+        let old = &current.object;
         if old.is_home() && !(new.is_home() && new.owner == old.owner) {
             return Err(Error::Invalid(
                 "a home can't change its name or owner".into(),
@@ -145,7 +163,7 @@ impl<'a> Editor<'a> {
         let identities = store::identities(self.viewer.db, &object.owner)?;
         for id in formula.mentions() {
             if !store::can_read(self.viewer.db, &identities, id)? {
-                let name = self.viewer.get(id)?.and_then(|e| e.object.full_name());
+                let name = self.viewer.get(id).and_then(|e| e.object.full_name());
                 return Err(Error::Invalid(format!(
                     "the query would run with the rights of its owner, {}, who can't see {}",
                     object.owner,
@@ -158,7 +176,7 @@ impl<'a> Editor<'a> {
 
     /// Can this person put things in this tag, and remove them?
     fn check_usable(&self, id: Id) -> Result<()> {
-        let tag = self.viewer.get(id)?.ok_or(Error::NotFound)?;
+        let tag = self.saved(id)?;
         let name = tag.object.full_name().unwrap_or_default();
         if tag.object.kind() != Kind::Tag {
             return Err(Error::Invalid(format!(
@@ -175,14 +193,14 @@ impl<'a> Editor<'a> {
 
     pub fn tag(&self, tag: Id, target: Id) -> Result<()> {
         self.check_usable(tag)?;
-        self.viewer.get(target)?.ok_or(Error::NotFound)?;
+        self.saved(target)?;
         store::add_tagging(self.viewer.db, tag, target, self.name, self.viewer.today)?;
         Ok(())
     }
 
     pub fn untag(&self, tag: Id, target: Id) -> Result<()> {
         self.check_usable(tag)?;
-        self.viewer.get(target)?.ok_or(Error::NotFound)?;
+        self.saved(target)?;
         store::remove_tagging(self.viewer.db, tag, target)?;
         Ok(())
     }

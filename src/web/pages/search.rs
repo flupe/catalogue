@@ -7,24 +7,23 @@ use super::{
     results::{broken, results},
 };
 use crate::{
-    error::Result,
     formula::{Formula, SyntaxError},
     viewer::Viewer,
     web::address,
 };
 
-pub fn search(viewer: &Viewer, text: &str, page: usize) -> Result<Page> {
+pub fn search(viewer: &Viewer, text: &str, page: usize) -> Page {
     if text.trim().is_empty() {
-        return Ok(Page::new("Search", html! {}));
+        return Page::new("Search", html! {});
     }
-    let contents = match viewer.parse(text)? {
+    let contents = match viewer.parse(text) {
         Err(error) => html! { div.warning { (syntax_error(text, &error)) } },
         Ok(formula) => html! {
             p { a href=(address::new_query(text)) { "Save as a query" } }
-            (answer(viewer, text, &formula, page)?)
+            (answer(viewer, text, &formula, page))
         },
     };
-    Ok(Page::new(text, contents).with_search(text))
+    Page::new(text, contents).with_search(text)
 }
 
 /// Shows where the problem is in the formula.
@@ -38,13 +37,13 @@ pub fn syntax_error(text: &str, error: &SyntaxError) -> Html {
 }
 
 /// The results of a formula. `text` is how it was typed.
-pub fn answer(viewer: &Viewer, text: &str, formula: &Formula, page: usize) -> Result<Html> {
+pub fn answer(viewer: &Viewer, text: &str, formula: &Formula, page: usize) -> Html {
     let Some(answer) = viewer.search(formula) else {
-        return Ok(broken());
+        return broken();
     };
     let count = answer.results.len();
-    Ok(html! {
+    html! {
         p.info { (count) @if count == 1 { " result" } @else { " results" } }
-        (results(viewer, &answer, page, |page| address::search_page(text, page))?)
-    })
+        (results(viewer, &answer, page, |page| address::search_page(text, page)))
+    }
 }

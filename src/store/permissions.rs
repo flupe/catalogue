@@ -49,9 +49,10 @@ pub fn set_groups(db: &Transaction, user: &str, groups: &[Person]) -> Result<()>
 /// The SQL condition for a row of `object` to be readable. `identities` are the
 /// names of the SQL parameters that contain the [`identities`] of the person.
 ///
-/// What is in the trash isn't readable, so it doesn't exist for anyone. The only other
-/// place that decides who can read what is `src/engine/view.rs`, for queries.
-pub fn readable(identities: &[String]) -> String {
+/// What is in the trash isn't readable, so it doesn't exist for anyone. This is only
+/// for changes, which must see what they have just saved. For the rest, see
+/// `src/engine/view.rs`.
+fn readable(identities: &[String]) -> String {
     let persons = identities.join(", ");
     format!(
         "(object.trashed IS NULL AND (object.owner IN ({persons}) OR EXISTS (\

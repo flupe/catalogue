@@ -7,7 +7,7 @@ use rusqlite::Transaction;
 
 use super::*;
 use crate::{
-    formula::Condition,
+    formula::{Condition, Formula},
     model::{Content, Object},
     store,
 };
@@ -107,7 +107,7 @@ impl World {
     fn search(&self, person: &str, formula: &str) -> Option<Answer> {
         let (person, formula) = (person.parse().unwrap(), self.formula(formula));
         let graph = self.change(|db| Graph::load(db, date(2026, 12, 31)));
-        graph.search(&person, &formula)
+        View::new(&graph, &person).search(&formula)
     }
 
     /// Compares the titles of the results, and of the undecided objects.

@@ -52,7 +52,7 @@ pub fn add(editor: &Editor, kind: Kind, fields: &Fields) -> Outcome {
     if fields.button != Button::Separate {
         let existing = already_there(editor, fields)?;
         if !existing.is_empty() {
-            let page = forms::already_there(editor.viewer, fields, &existing)?;
+            let page = forms::already_there(editor.viewer, fields, &existing);
             return Err(Stop::Page(StatusCode::CONFLICT, page));
         }
     }
@@ -70,7 +70,7 @@ pub fn add(editor: &Editor, kind: Kind, fields: &Fields) -> Outcome {
 }
 
 /// The bookmarks that already have this address. Other objects have none.
-fn already_there(editor: &Editor, fields: &Fields) -> Result<Vec<Entry>> {
+fn already_there<'a>(editor: &Editor<'a>, fields: &Fields) -> Result<Vec<&'a Entry>> {
     let Ok(url) = fields.url() else {
         return Ok(vec![]);
     };
@@ -78,27 +78,27 @@ fn already_there(editor: &Editor, fields: &Fields) -> Result<Vec<Entry>> {
         // First show what is wrong, while the whole form is there.
         Err(Failure::Problem(_)) => Ok(vec![]),
         Err(Failure::Error(error)) => Err(error),
-        Ok(_) => Ok(editor.viewer.same_address(None, url.as_str())?),
+        Ok(_) => Ok(editor.viewer.at_address(&url)),
     }
 }
 
 /// Shows the results of a query that isn't saved yet.
-pub fn preview(editor: &Editor, fields: &Fields) -> Result<Page> {
+pub fn preview(editor: &Editor, fields: &Fields) -> Page {
     let form = ObjectForm::new(Purpose::New, Kind::Query, fields);
-    let form = match editor.viewer.parse(&fields.formula)? {
+    let form = match editor.viewer.parse(&fields.formula) {
         Err(error) => form.with_problem(Problem::syntax(&fields.formula, &error)),
         Ok(formula) => {
-            form.with_preview(pages::answer(editor.viewer, &fields.formula, &formula, 1)?)
+            form.with_preview(pages::answer(editor.viewer, &fields.formula, &formula, 1))
         }
     };
-    Ok(form.page(editor))
+    form.page(editor)
 }
 
 pub fn edit(editor: &Editor, place: &Place, fields: &Fields) -> Outcome {
     let current = editor.owned(place.id)?;
     let old = &current.object;
     if fields.version != current.version {
-        let current = Fields::of_entry(editor.viewer, &current)?;
+        let current = Fields::of_entry(editor.viewer, current)?;
         let differences = fields.differences(&current);
         // Saving again then replaces what the form has just shown.
         let fields = Fields {
@@ -146,13 +146,13 @@ pub fn restore(editor: &Editor, id: Id) -> Outcome {
 
 /// Adds tags to something that exists.
 pub fn tag(editor: &Editor, place: &Place, fields: &Fields) -> Outcome {
-    let entry = editor.viewer.get(place.id)?.ok_or(Error::NotFound)?;
+    let entry = editor.viewer.get(place.id).ok_or(Error::NotFound)?;
     let save = || {
         add_tags(editor, Tags::read(editor, fields)?, place.id, &entry.object)?;
         Ok(place.clone())
     };
     finish(save(), |problem| {
-        forms::add_tags_again(&entry, place, &fields.tags, &problem)
+        forms::add_tags_again(entry, place, &fields.tags, &problem)
     })
 }
 

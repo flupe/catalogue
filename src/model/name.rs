@@ -8,7 +8,7 @@ use super::person::{InvalidPerson, Person};
 /// can't have the same one.
 ///
 /// Can only be made by parsing, so it's always valid and in lower case.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Key(String);
 
 /// The text can't be read as a [`Key`].

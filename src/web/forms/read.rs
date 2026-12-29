@@ -86,7 +86,7 @@ impl Fields {
             Kind::Bookmark => Content::Bookmark { url: self.url()? },
             Kind::Tag => Content::Tag { key: self.key()? },
             Kind::Query => {
-                let formula = editor.viewer.parse(&self.formula)?;
+                let formula = editor.viewer.parse(&self.formula);
                 self.query(formula.map_err(|error| Problem::syntax(&self.formula, &error))?)?
             }
         };
@@ -102,7 +102,7 @@ impl Fields {
         // If a formula was left alone, keep it even if it's broken: something that it
         // mentions may be in the trash.
         if let Content::Query { formula, .. } = &old.content
-            && editor.viewer.display(formula)?.text == self.formula
+            && editor.viewer.display(formula).text == self.formula
         {
             return Ok(self.with_content(editor, self.query(formula.clone())?)?);
         }
@@ -182,7 +182,7 @@ impl Tags {
         let words = fields.tags.split(',').map(str::trim);
         for word in words.filter(|word| !word.is_empty()) {
             let name: Name = word.parse().map_err(Problem::new)?;
-            if let Some(id) = viewer.find(&name)? {
+            if let Some(id) = viewer.find(&name) {
                 known.push(id);
                 continue;
             }

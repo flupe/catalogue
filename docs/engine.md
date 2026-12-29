@@ -15,8 +15,13 @@ is in `src/web/database.rs`. So a page always sees the graph and the database in
 the same state. There is also a new one each day, for conditions like
 `after:30d`.
 
-So if another program changes the database, restart the site. Otherwise, queries
-only see it after the next change made on the site, or the next day.
+So if another program changes the database, restart the site. Otherwise, the
+site only sees it after the next change made there, or the next day.
+
+Pages are made from the graph too, through `src/viewer/`. What someone can read
+is decided in `src/engine/view.rs`. The same rule is still in SQL, in
+`src/store/permissions.rs`, but only for changes: they must see what they have
+just saved, and the graph doesn't yet.
 
 ## Running a formula
 
@@ -62,8 +67,8 @@ through the open queries that have it in their results.
 ## How fast it is
 
 Measured in December 2026, on a laptop, with 5,000 bookmarks, 200 tags and 40
-queries: a search takes less than 1 ms, and a page about 10 ms. A change takes
-about 30 ms, mostly to run the queries again.
+queries: a page takes about 3 ms, even with a search. A change takes about 30
+ms, mostly to run the queries again.
 
 This grows with the number of objects multiplied by the number of queries. If
 changes become slow, the first thing to do is to only run again the queries that

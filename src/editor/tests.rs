@@ -24,7 +24,7 @@ fn world(f: impl Fn(&Transaction)) {
 fn as_user<T>(db: &Transaction, user: &str, f: impl Fn(&Editor) -> Result<T>) -> Result<T> {
     let person = format!("~{user}").parse().unwrap();
     let graph = Graph::load(db, date(2026, 1, 1))?;
-    let viewer = Viewer::new(db, &graph, person)?;
+    let viewer = Viewer::new(db, &graph, person);
     f(&Editor::new(&viewer)?)
 }
 
@@ -54,7 +54,7 @@ fn visitors_change_nothing() {
     world(|db| {
         for person in [Person::Public, Person::SignedUsers] {
             let graph = Graph::load(db, date(2026, 1, 1)).unwrap();
-            let viewer = Viewer::new(db, &graph, person).unwrap();
+            let viewer = Viewer::new(db, &graph, person);
             assert!(not_found(Editor::new(&viewer).map(|_| ())));
         }
     });
@@ -66,7 +66,7 @@ fn only_owners_change_an_object() {
         let shared = tag("shared", "@cinema", &["users"]);
         let id = as_user(db, "lucas", |lucas| lucas.add(&shared, "")).unwrap();
         // Ana can see it, but that's all.
-        assert!(as_user(db, "ana", |ana| Ok(ana.viewer.get(id)?.is_some())).unwrap());
+        assert!(as_user(db, "ana", |ana| Ok(ana.viewer.get(id).is_some())).unwrap());
         assert!(not_found(as_user(db, "ana", |ana| {
             ana.replace(id, 1, &tag("mine", "~ana", &[]), "")
         })));

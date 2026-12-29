@@ -1,15 +1,20 @@
 //! What satisfies a formula, for someone.
 
-use super::{Graph, Set, ids, results::Results};
+use url::Url;
+
+use super::{Answer, Graph, Set, ids, results::Results};
 use crate::{
     formula::{Condition, Expr, Formula},
-    model::{Content, Id, Kind, Object, Person},
-    store,
+    model::{Content, Id, Key, Kind, Object, Person},
+    store::{self, Entry},
 };
 
-/// The catalogue from the point of view of someone.
+/// The catalogue from the point of view of someone. It decides what they can read: the
+/// rest doesn't exist for them.
 pub struct View<'a> {
     graph: &'a Graph,
+    /// Everyone that they count as. See [`store::counts_as`].
+    pub identities: Vec<Person>,
     /// All that they can read.
     visible: Set,
 }
@@ -20,7 +25,67 @@ impl<'a> View<'a> {
         Self {
             graph,
             visible: graph.all(|object| object.is_readable(&identities)),
+            identities,
         }
+    }
+
+    pub fn get(&self, id: Id) -> Option<&'a Entry> {
+        let is_visible = self.visible.contains(id as u64);
+        is_visible.then(|| &self.graph.objects[&id])
+    }
+
+    /// All that they can read, starting with the oldest.
+    pub fn all(&self) -> impl Iterator<Item = &'a Entry> {
+        self.visible
+            .iter()
+            .map(|id| &self.graph.objects[&(id as Id)])
+    }
+
+    /// The tag or query with this owner and name.
+    pub fn named(&self, owner: &Person, key: &Key) -> Option<&'a Entry> {
+        self.get(*self.graph.named.get(owner)?.get(key)?)
+    }
+
+    /// The bookmarks with this address.
+    pub fn at_address(&self, url: &Url) -> impl Iterator<Item = &'a Entry> {
+        let ids = self.graph.addresses.get(url).into_iter().flatten();
+        ids.filter_map(|id| self.get(*id))
+    }
+
+    /// The tags that are on an object.
+    pub fn tags_of(&self, id: Id) -> impl Iterator<Item = &'a Entry> {
+        let tags = self.graph.tagged.iter();
+        let tags = tags.filter(move |(_, tagged)| tagged.contains(id as u64));
+        tags.filter_map(|(tag, _)| self.get(*tag))
+    }
+
+    /// What satisfies a formula. Returns `None` if it's malformed: it mentions something
+    /// that doesn't exist, that this person can't read, or that is itself malformed.
+    pub fn search(&self, formula: &Formula) -> Option<Answer> {
+        let Graph {
+            certain, possible, ..
+        } = self.graph;
+        if !self.is_well_formed(formula, certain) {
+            return None;
+        }
+        let found = self.satisfying(formula, certain, possible);
+        let maybe = self.satisfying(formula, possible, certain);
+        Some(Answer {
+            undecided: ids(&(&maybe - &found)),
+            results: ids(&found),
+        })
+    }
+
+    /// What a tag or saved query directly contains.
+    pub fn inside(&self, id: Id) -> impl Iterator<Item = &'a Entry> {
+        let children = self.children(id, &self.graph.certain);
+        children.into_iter().filter_map(|id| self.get(id as Id))
+    }
+
+    /// Is this object in the results of a saved query, for its owner?
+    pub fn is_result(&self, id: Id, query: Id) -> bool {
+        let results = self.graph.certain.get(&query);
+        results.is_some_and(|results| results.contains(id as u64))
     }
 
     /// Does this formula only mention what this person can read, and no malformed query?

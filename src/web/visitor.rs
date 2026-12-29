@@ -106,13 +106,11 @@ impl Visitor {
     ) -> Response {
         let mut header = self.header.clone();
         let work = move |db: &Transaction, graph: &Graph| {
-            let viewer = Viewer::new(db, graph, header.person.clone())?;
+            let viewer = Viewer::new(db, graph, header.person.clone());
             let page = page(&viewer)?;
-            header.home = viewer.own_home()?;
+            header.home = viewer.own_home();
             let tree = (page.path.as_ref()).map(|path| pages::tree(&viewer, path));
-            let tree = tree.transpose()?;
             let suggestions = (viewer.person.is_user()).then(|| Suggestions::new(&viewer));
-            let suggestions = suggestions.transpose()?;
             Ok(page.render(&header, suggestions.as_ref(), tree.as_ref()))
         };
         match self.site.db.read(work).await {
@@ -136,7 +134,7 @@ impl Visitor {
             );
         }
         let work = move |db: &Transaction, graph: &Graph| {
-            let viewer = Viewer::new(db, graph, person)?;
+            let viewer = Viewer::new(db, graph, person);
             action(&Editor::new(&viewer)?)
         };
         match self.site.db.write(work).await {

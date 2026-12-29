@@ -5,68 +5,68 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use rusqlite::Result;
-
-use super::Viewer;
+use super::{Viewer, by_title};
 use crate::{
-    model::{Content, Id},
+    model::{Content, Id, Kind},
     store::Entry,
 };
 
-pub struct Inclusions {
+pub struct Inclusions<'a> {
     /// Those put on the object itself.
-    pub tags: Vec<Entry>,
+    pub tags: Vec<&'a Entry>,
     /// The other tags that it's under, starting with the closest.
-    pub inherited: Vec<Inherited>,
+    pub inherited: Vec<Inherited<'a>>,
     /// The queries that have it in their results.
-    pub queries: Vec<Entry>,
+    pub queries: Vec<&'a Entry>,
 }
 
-pub struct Inherited {
-    pub tag: Entry,
+pub struct Inherited<'a> {
+    pub tag: &'a Entry,
     /// Title of a tag or open query that is directly in this tag, and that contains
     /// the object. There can be others.
-    pub through: String,
+    pub through: &'a str,
 }
 
-impl Viewer<'_> {
+impl<'a> Viewer<'a> {
     /// What contains an object, as far as this person can see.
-    pub fn inclusions(&self, id: Id) -> Result<Inclusions> {
-        let mut queries = self.select("kind = 'query' ORDER BY title COLLATE NOCASE, id", &[])?;
+    pub fn inclusions(&self, id: Id) -> Inclusions<'a> {
+        let mut queries = self.tags_and_queries();
+        queries.retain(|entry| entry.object.kind() == Kind::Query);
+        queries.sort_by_cached_key(|query| by_title(query));
 
         // Go up, starting from the object. Each step finds what directly contains
         // `inside`, and continues from there. Closed queries lead nowhere.
         let mut tags = vec![];
         let mut inherited = vec![];
         let mut found = HashSet::from([id]);
-        let mut to_climb = VecDeque::from([(id, String::new())]);
+        let mut to_climb = VecDeque::from([(id, "")]);
         while let Some((inside, title)) = to_climb.pop_front() {
-            for tag in self.tags_of(inside)? {
+            for tag in self.tags_of(inside) {
                 if !found.insert(tag.id) {
                     continue;
                 }
-                to_climb.push_back((tag.id, tag.object.title.clone()));
+                to_climb.push_back((tag.id, &tag.object.title));
                 if inside == id {
                     tags.push(tag);
                 } else {
-                    let through = title.clone();
+                    let through = title;
                     inherited.push(Inherited { tag, through });
                 }
             }
             for query in &queries {
                 let is_open = matches!(query.object.content, Content::Query { open: true, .. });
-                if is_open && self.graph.is_result(inside, query.id) && found.insert(query.id) {
-                    to_climb.push_back((query.id, query.object.title.clone()));
+                if is_open && self.view.is_result(inside, query.id) && found.insert(query.id) {
+                    to_climb.push_back((query.id, &query.object.title));
                 }
             }
         }
 
-        queries.retain(|query| query.id != id && self.graph.is_result(id, query.id));
-        Ok(Inclusions {
+        queries.retain(|query| query.id != id && self.view.is_result(id, query.id));
+        Inclusions {
             tags,
             inherited,
             queries,
-        })
+        }
     }
 }
 
@@ -78,7 +78,6 @@ mod tests {
     use crate::{
         engine::Graph,
         formula::{Condition, Formula},
-        model::Kind,
         store,
     };
 
@@ -90,22 +89,23 @@ mod tests {
         let db = db.transaction().unwrap();
         let graph = Graph::load(&db, date(2026, 12, 31)).unwrap();
         for person in ["~lucas", "~peio", "public"] {
-            let viewer = Viewer::new(&db, &graph, person.parse().unwrap()).unwrap();
-            let all = viewer.select("true ORDER BY id", &[]).unwrap();
+            let viewer = Viewer::new(&db, &graph, person.parse().unwrap());
+            let all: Vec<_> = viewer.view.all().collect();
             // The database and the graph agree on what can be read.
-            let is_tag = Formula::Is(Condition::Kind(Kind::Tag));
-            let anything = viewer.search(&is_tag.clone().or(is_tag.negate())).unwrap();
-            let ids: Vec<Id> = all.iter().map(|entry| entry.id).collect();
-            assert_eq!(anything.results, ids);
+            let identities = viewer.identities();
+            for entry in store::objects(&db).unwrap() {
+                let saved = store::get(&db, identities, entry.id).unwrap();
+                assert_eq!(viewer.get(entry.id).is_some(), saved.is_some());
+            }
             for Entry { id, object, .. } in &all {
                 let Inclusions {
                     tags,
                     inherited,
                     queries,
-                } = viewer.inclusions(*id).unwrap();
+                } = viewer.inclusions(*id);
                 let tags = tags.into_iter().chain(inherited.into_iter().map(|i| i.tag));
                 let up: HashSet<Id> = tags.chain(queries).map(|entry| entry.id).collect();
-                let contains = |container: &&Entry| {
+                let contains = |container: &&&Entry| {
                     let condition = match container.object.kind() {
                         Kind::Bookmark => return false,
                         Kind::Tag => Condition::Under(container.id),

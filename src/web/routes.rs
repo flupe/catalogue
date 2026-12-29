@@ -73,7 +73,7 @@ struct Parameters {
 }
 
 async fn home(visitor: Visitor) -> Response {
-    visitor.show(pages::home).await
+    visitor.show(|viewer| Ok(pages::home(viewer))).await
 }
 
 async fn object(
@@ -83,8 +83,8 @@ async fn object(
 ) -> Response {
     visitor
         .show(move |viewer| {
-            let entry = viewer.get(place.id)?.ok_or(Error::NotFound)?;
-            pages::object(viewer, &entry, &place, direct, page)
+            let entry = viewer.get(place.id).ok_or(Error::NotFound)?;
+            pages::object(viewer, entry, &place, direct, page)
         })
         .await
 }
@@ -95,7 +95,7 @@ async fn search(
     Query(Parameters { q, page, .. }): Query<Parameters>,
 ) -> Response {
     visitor
-        .show_to_user(move |editor| pages::search(editor.viewer, &q, page))
+        .show_to_user(move |editor| Ok(pages::search(editor.viewer, &q, page)))
         .await
 }
 
@@ -104,7 +104,7 @@ async fn not_filed(
     Query(Parameters { page, .. }): Query<Parameters>,
 ) -> Response {
     visitor
-        .show_to_user(move |editor| pages::not_filed(editor.viewer, page))
+        .show_to_user(move |editor| Ok(pages::not_filed(editor.viewer, page)))
         .await
 }
 
@@ -124,7 +124,7 @@ fn adding(kind: Kind) -> MethodRouter<Arc<Site>> {
             .show_to_user(move |editor| {
                 // Bookmarks rather go in a more precise tag.
                 let suggest_home = kind != Kind::Bookmark && fields.tags.is_empty();
-                if suggest_home && editor.viewer.own_home()?.is_some() {
+                if suggest_home && editor.viewer.own_home().is_some() {
                     fields.tags = Key::home().to_string();
                 }
                 Ok(ObjectForm::new(Purpose::New, kind, &fields)
@@ -136,7 +136,7 @@ fn adding(kind: Kind) -> MethodRouter<Arc<Site>> {
     let add = async move |visitor: Visitor, Form(fields): Form<Fields>| {
         if fields.button == Button::Preview {
             visitor
-                .show_to_user(move |editor| actions::preview(editor, &fields))
+                .show_to_user(move |editor| Ok(actions::preview(editor, &fields)))
                 .await
         } else {
             visitor
@@ -189,7 +189,7 @@ async fn edit_form(visitor: Visitor, place: Place) -> Response {
     visitor
         .show_to_user(move |editor| {
             let entry = editor.owned(place.id)?;
-            let fields = Fields::of_entry(editor.viewer, &entry)?;
+            let fields = Fields::of_entry(editor.viewer, entry)?;
             let object = &entry.object;
             Ok(ObjectForm::new(Purpose::edit(&place, object), object.kind(), &fields).page(editor))
         })

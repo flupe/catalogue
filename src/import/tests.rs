@@ -60,22 +60,21 @@ fn makes_tags_from_folders() {
     let mut db = store::open_in_memory().unwrap().get().unwrap();
     let db = db.transaction().unwrap();
     let load = || Graph::load(&db, date(2026, 1, 1)).unwrap();
+    let lucas: Person = "~lucas".parse().unwrap();
     let graph = load();
-    let viewer = Viewer::new(&db, &graph, "~lucas".parse().unwrap()).unwrap();
+    let viewer = Viewer::new(&db, &graph, lucas.clone());
     let editor = Editor::new(&viewer).unwrap();
     editor.add_homes().unwrap();
-    let home = viewer.own_home().unwrap().unwrap();
+    let home = Viewer::new(&db, &load(), lucas.clone()).own_home().unwrap();
     // The second time changes nothing.
     for _ in 0..2 {
         let mut import = Import::new(&editor, vec![home], vec![]);
         import.add(&read(FILE), true).unwrap();
         let count = |text: &str| {
-            let formula = viewer.parse(text).unwrap().unwrap();
-            load()
-                .search(&viewer.person, &formula)
-                .unwrap()
-                .results
-                .len()
+            let graph = load();
+            let viewer = Viewer::new(&db, &graph, lucas.clone());
+            let formula = viewer.parse(text).unwrap();
+            viewer.search(&formula).unwrap().results.len()
         };
         assert_eq!(count("kind:bookmark"), 4);
         assert_eq!(count("child:home"), 5); // example.org, work, news-2, linux, kernel

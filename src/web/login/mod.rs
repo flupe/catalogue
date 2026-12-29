@@ -76,16 +76,21 @@ impl Login {
     }
 
     async fn save(&self, identity: Identity) -> anyhow::Result<()> {
+        let Identity {
+            name,
+            groups,
+            refresh_token,
+        } = identity;
+        let user = Person::User(name.clone());
         self.db
-            .write(move |db, graph| {
-                let Identity {
-                    name,
-                    groups,
-                    refresh_token,
-                } = identity;
-                store::save_login(db, &name, &groups, refresh_token.as_deref())?;
-                add_homes(db, graph, Person::User(name))
+            .write(move |db, _| {
+                let token = refresh_token.as_deref();
+                anyhow::Ok(store::save_login(db, &name, &groups, token)?)
             })
+            .await?;
+        // Afterwards, because the graph only knows the new groups once they are saved.
+        self.db
+            .write(move |db, graph| add_homes(db, graph, user))
             .await
     }
 

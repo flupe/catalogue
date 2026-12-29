@@ -9,6 +9,7 @@ use jiff::civil::Date;
 use rusqlite::{
     Connection, Error, OptionalExtension, Params, Result, Row, Transaction, params, types::Type,
 };
+use url::Url;
 
 use super::permissions::{can_read, identities};
 use crate::model::{Content, Id, Kind, Name, Object, Person};
@@ -38,6 +39,27 @@ pub fn find(db: &Connection, viewer: &Person, name: &Name) -> Result<Option<Id>>
     }
 }
 
+/// The first bookmark with this address that someone with these [`identities`] can read.
+pub fn find_address(db: &Connection, identities: &[Person], url: &Url) -> Result<Option<Id>> {
+    let mut ids = db.prepare_cached("SELECT id FROM object WHERE url = ? ORDER BY id")?;
+    for id in ids.query_map([url.as_str()], |row| row.get(0))? {
+        let id = id?;
+        if can_read(db, identities, id)? {
+            return Ok(Some(id));
+        }
+    }
+    Ok(None)
+}
+
+/// An object, if someone with these [`identities`] can read it.
+pub fn get(db: &Connection, identities: &[Person], id: Id) -> Result<Option<Entry>> {
+    if can_read(db, identities, id)? {
+        Ok(select(db, "id = ?", [id])?.pop())
+    } else {
+        Ok(None)
+    }
+}
+
 /// An object, as it is in the database.
 #[derive(Clone, Debug)]
 pub struct Entry {
@@ -47,8 +69,7 @@ pub struct Entry {
     pub object: Object,
 }
 
-/// The objects that satisfy a condition in SQL, which an order can follow. See
-/// [`readable`](super::readable) for a condition to include.
+/// The objects that satisfy a condition in SQL, which an order can follow.
 pub fn select(db: &Connection, condition: &str, params: impl Params) -> Result<Vec<Entry>> {
     db.prepare_cached(&format!("SELECT * FROM object WHERE {condition}"))?
         .query_map(params, |row| {

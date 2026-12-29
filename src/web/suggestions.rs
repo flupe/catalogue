@@ -10,7 +10,6 @@ use maud::{Html, html};
 use serde::Serialize;
 
 use crate::{
-    error::Result,
     model::{Kind, Person},
     viewer::Viewer,
 };
@@ -46,8 +45,8 @@ struct Query {
 }
 
 impl Suggestions {
-    pub fn new(viewer: &Viewer) -> Result<Self> {
-        let named = viewer.tags_and_queries()?;
+    pub fn new(viewer: &Viewer) -> Self {
+        let named = viewer.tags_and_queries();
         let mine: BTreeSet<_> = (named.iter().map(|entry| &entry.object))
             .filter(|object| object.owner == viewer.person)
             .filter_map(|object| object.key().map(ToString::to_string))
@@ -58,7 +57,7 @@ impl Suggestions {
                 continue;
             };
             let key = key.to_string();
-            // See `store::find`.
+            // See `Viewer::find`.
             let short = object.owner == viewer.person
                 || object.owner == Person::Public && !mine.contains(&key);
             let name = if short { key } else { full_name.clone() };
@@ -80,17 +79,17 @@ impl Suggestions {
             }
         }
 
-        let mut people = viewer.people()?;
+        let mut people = viewer.people();
         people.extend(viewer.identities().iter().map(ToString::to_string));
         let (persons, groups) = (people.into_iter()).partition(|name| name.starts_with('~'));
 
-        Ok(Self {
+        Self {
             persons,
             groups,
             tags,
             queries,
             me: (viewer.person.is_user()).then(|| viewer.person.to_string()),
-        })
+        }
     }
 
     pub fn render(&self) -> Html {
