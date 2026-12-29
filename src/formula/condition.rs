@@ -12,27 +12,33 @@ pub enum Condition {
     Under(Id),
     /// Directly inside this tag or query.
     Child(Id),
+    /// Of a given kind.
     Kind(Kind),
+    /// Matching a given URL prefix.
     Url(UrlPrefix),
+    /// Created before the given date.
     Before(When),
+    /// Created after the given date.
     After(When),
+    /// Created by a given user.
     CreatedBy(String),
+    /// Owned by a specific person.
     OwnedBy(Person),
+    /// Readable by a specific person.
     ReadableBy(Person),
 }
 
 impl Condition {
     /// Interprets one word, like `under:movies`.
+    ///
+    /// * `me` - The person whom this condition is parsed relative to.
     pub(super) fn parse(
         word: &str,
         me: &Person,
         find: impl Fn(&Name) -> Option<Id>,
     ) -> Result<Self, String> {
         let Some((field, value)) = word.split_once(':') else {
-            return Err(format!(
-                "{word:?} is not a condition (searching for words is not possible yet); \
-                 did you mean under:{word}?"
-            ));
+            return Err(format!("{word:?} is not a condition; did you mean under:{word}?"));
         };
         let object = || {
             let name: Name = value.parse().map_err(|e| format!("{e}"))?;
@@ -50,7 +56,7 @@ impl Condition {
             "kind" => Self::Kind(value.parse().map_err(|e| format!("{e}"))?),
             "url" => {
                 Self::Url(UrlPrefix::parse(value).ok_or_else(|| {
-                    format!("invalid address {value:?}; example: url:example.org")
+                    format!("invalid address {value:?}; example, without https://: url:example.org")
                 })?)
             }
             "before" => Self::Before(When::parse(value)?),
@@ -68,14 +74,14 @@ impl Condition {
     /// What is before the `:`.
     pub fn field(&self) -> &'static str {
         match self {
-            Self::Under(_) => "under",
-            Self::Child(_) => "child",
-            Self::Kind(_) => "kind",
-            Self::Url(_) => "url",
-            Self::Before(_) => "before",
-            Self::After(_) => "after",
-            Self::CreatedBy(_) => "created-by",
-            Self::OwnedBy(_) => "owned-by",
+            Self::Under(_)      => "under",
+            Self::Child(_)      => "child",
+            Self::Kind(_)       => "kind",
+            Self::Url(_)        => "url",
+            Self::Before(_)     => "before",
+            Self::After(_)      => "after",
+            Self::CreatedBy(_)  => "created-by",
+            Self::OwnedBy(_)    => "owned-by",
             Self::ReadableBy(_) => "readable-by",
         }
     }

@@ -37,6 +37,7 @@ impl FromStr for Key {
     }
 }
 
+// TODO: derive this
 impl fmt::Display for Key {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str(&self.0)

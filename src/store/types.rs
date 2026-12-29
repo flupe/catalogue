@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// For types that are written like they are shown.
-macro_rules! as_text {
+macro_rules! sql_as_text {
     ($($type:ty),*) => {$(
         impl ToSql for $type {
             fn to_sql(&self) -> Result<ToSqlOutput<'_>> {
@@ -27,8 +27,9 @@ macro_rules! as_text {
     )*};
 }
 
-as_text!(Person, Key, Kind);
+sql_as_text!(Person, Key, Kind);
 
+// A formula is stored as plain text in the DB
 impl ToSql for Formula {
     fn to_sql(&self) -> Result<ToSqlOutput<'_>> {
         Ok(self.to_stored().into())

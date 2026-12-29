@@ -13,13 +13,13 @@ pub struct UrlPrefix {
 }
 
 impl UrlPrefix {
+    /// The protocol must not be given, because it's ignored. The path can contain one.
     pub(super) fn parse(s: &str) -> Option<Self> {
-        let url = if s.contains("://") {
-            Url::parse(s)
-        } else {
-            Url::parse(&format!("https://{s}"))
+        if (s.split_once("://")).is_some_and(|(before, _)| !before.contains('/')) {
+            return None;
         }
-        .ok()?;
+        // `Url` can't do without one.
+        let url = Url::parse(&format!("https://{s}")).ok()?;
         Some(Self {
             host: url.host_str()?.to_owned(),
             path: path_and_query(&url).trim_end_matches('/').to_owned(),
@@ -30,9 +30,11 @@ impl UrlPrefix {
     /// doesn't match `github.com/sqlitebrowser`.
     pub fn matches(&self, url: &Url) -> bool {
         let host = url.host_str().unwrap_or_default();
+
         let same_host = host
             .strip_suffix(&self.host)
             .is_some_and(|sub| sub.is_empty() || sub.ends_with('.'));
+
         same_host
             && path_and_query(url)
                 .strip_prefix(&self.path)

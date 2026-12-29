@@ -5,11 +5,10 @@ tests are the examples below.
 
 ## Point of view
 
-Everything is relative to a person P (a user or a group). P only knows the
-objects that P can read.
+Everything is relative to a person P (a user or a group).
+P only knows the objects that P can read.
 
-- The formula of a saved query is evaluated from the point of view of its
-  **owner**.
+- The formula of a *saved* query is evaluated from the point of view of its **owner**.
 - A search is evaluated from the point of view of the person searching.
 - What is displayed is then limited to what the viewer can read.
 

@@ -33,7 +33,9 @@ fn reads_and_writes() {
         ("not(kind:tag)kind:query", "not kind:tag and kind:query"),
         ("((kind:tag))", "kind:tag"),
         ("after:25/12/2026", "after:2026-12-25"),
-        ("url:https://X.org/", "url:x.org"),
+        ("url:X.org/", "url:x.org"),
+        ("url:\"x.org/a b\"", "url:x.org/a%20b"),
+        ("url:x.org/https://y.org", "url:x.org/https://y.org"),
         ("created-by:me", "created-by:~lucas"),
     ];
     let name = |id| Some(["public/movies", "~lucas/films"][id as usize - 1].to_owned());
@@ -66,6 +68,8 @@ fn errors() {
         ("under:movies/old", 0, "invalid person"),
         ("under:public/a/b", 0, "invalid name"),
         ("colour:red", 0, "unknown condition"),
+        ("url:https://x.org", 0, "without https://"),
+        ("url:HTTP://x.org/a", 0, "without https://"),
     ] {
         let error = parse(text).unwrap_err();
         assert_eq!(error.position, position, "{text}: {error}");
@@ -103,6 +107,9 @@ fn url_prefixes() {
             false,
         ),
         ("x.org/a", "https://x.org/a?page=2", true),
+        ("X.org/a?page=2#top", "https://x.org/a?page=2", true),
+        ("é.org/é", "https://é.org/é/b", true),
+        ("x.org/%C3%A9", "https://x.org/é", true),
     ] {
         let prefix = UrlPrefix::parse(prefix).unwrap();
         assert_eq!(prefix.matches(&url.parse().unwrap()), expected, "{url}");

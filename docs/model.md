@@ -172,7 +172,7 @@ created-by:me after:30d
 - The results of an open query placed under a tag are matched by `under:TAG`,
   but not by `child:TAG`. Those of a closed query are matched by neither.
 - `url:example.org` includes subdomains. A path can be added, e.g.
-  `url:github.com/sqlite`.
+  `url:github.com/sqlite`. There is no `https://`, unlike in bookmarks.
 - A DATE is `2026-12-25`, `25/12/2026`, or an age: `30d`, `6m` or `1y`.
   The day itself is not included.
 - `not` binds tightest, then `and`, then `or`. A space means `and`.
