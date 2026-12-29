@@ -2,9 +2,11 @@
   description = "A collaborative bookmark index";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+  # Used in `nix/package.nix`.
+  inputs.crane.url = "github:ipetkov/crane";
 
   outputs =
-    { self, nixpkgs }:
+    { self, nixpkgs, ... }:
     let
       systems = [
         "x86_64-linux"
