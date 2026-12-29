@@ -1,5 +1,8 @@
 //! Using the database, which blocks, from requests, which must not.
 
+#[cfg(test)]
+mod tests;
+
 use std::sync::{Arc, PoisonError, RwLock};
 
 use jiff::{ZonedDateTime, civil::Date};
@@ -59,17 +62,15 @@ impl Database {
             transaction.query_row("SELECT count(*) FROM sqlite_schema", [], |_| Ok(()))?;
             (transaction, graph.clone())
         };
-        if graph.today == today() {
-            return Ok((transaction, graph));
+        let of_today = of_today(&transaction, &graph)?;
+        if !Arc::ptr_eq(&of_today, &graph) {
+            let mut current = self.graph.write().unwrap_or_else(PoisonError::into_inner);
+            // Otherwise, something was changed since, and there is a more recent one.
+            if Arc::ptr_eq(&current, &graph) {
+                *current = of_today.clone();
+            }
         }
-        // Conditions like `after:30d` follow the date.
-        let new = Arc::new(Graph::load(&transaction, today())?);
-        let mut current = self.graph.write().unwrap_or_else(PoisonError::into_inner);
-        // Otherwise, something was changed since, and there is a more recent one.
-        if Arc::ptr_eq(&current, &graph) {
-            *current = new.clone();
-        }
-        Ok((transaction, new))
+        Ok((transaction, of_today))
     }
 
     /// Runs `f`, and cancels all its changes if it fails. The graph doesn't follow the
@@ -93,6 +94,7 @@ impl Database {
             let graph = (this.graph.read())
                 .unwrap_or_else(PoisonError::into_inner)
                 .clone();
+            let graph = of_today(&transaction, &graph)?;
             let result = f(&transaction, &graph)?;
             let new = Graph::load(&transaction, today()).map_err(Error::from)?;
             let mut current = this.graph.write().unwrap_or_else(PoisonError::into_inner);
@@ -101,6 +103,16 @@ impl Database {
             Ok(result)
         })
         .await
+    }
+}
+
+/// The same graph, or a new one if it's from another day: conditions like `after:30d`, and
+/// the date of what is added, depend on it.
+fn of_today(db: &Transaction, graph: &Arc<Graph>) -> Result<Arc<Graph>, Error> {
+    if graph.today == today() {
+        Ok(graph.clone())
+    } else {
+        Ok(Arc::new(Graph::load(db, today())?))
     }
 }
 
