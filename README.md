@@ -134,6 +134,7 @@ From the core to the pages:
   - `place.rs`: the path followed to an object, in its address
   - `suggestions.rs`: what can be suggested while typing
   - `login/`: the login, and its sessions
+  - `monitoring.rs`: the metrics for Prometheus
 - `src/main.rs`: the options, and starting the server
 - `src/sample.sql`: the made-up catalogue
 - `static/`: the style and the JavaScript

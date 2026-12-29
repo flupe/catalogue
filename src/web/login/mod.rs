@@ -31,7 +31,7 @@ use tower_sessions::{
 use tower_sessions_rusqlite_store::{RusqliteStore, tokio_rusqlite};
 use url::Url;
 
-use super::{Site, add_homes, database::Database, visitor::Visitor};
+use super::{Site, add_homes, database::Database, monitoring, visitor::Visitor};
 use crate::{
     engine::Graph,
     model::Person,
@@ -119,6 +119,7 @@ impl Login {
             }
             Err(error) => {
                 tracing::warn!("can't update the groups of ~{name}: {error:#}");
+                monitoring::group_refresh_failed();
                 let postpone =
                     move |db: &Transaction, _: &Graph| Ok(store::postpone_check(db, &name)?);
                 self.db.write(postpone).await

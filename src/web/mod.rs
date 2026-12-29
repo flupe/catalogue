@@ -10,6 +10,7 @@ mod files;
 mod forms;
 mod livereload;
 mod login;
+pub mod monitoring;
 mod pages;
 mod place;
 mod routes;
@@ -85,6 +86,7 @@ pub async fn router(pool: Pool, file: Option<&Path>, access: Access) -> anyhow::
         // Refuses the forms sent from other sites.
         .layer(CsrfLayer::new())
         .layer(middleware::map_response(add_headers))
+        .layer(middleware::from_fn(monitoring::request))
         .with_state(Arc::new(site)))
 }
 

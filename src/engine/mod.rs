@@ -18,7 +18,7 @@ use url::Url;
 
 use crate::{
     formula::Property,
-    model::{Id, Key, Person},
+    model::{Id, Key, Kind, Person},
     store::{Entry, Saved},
 };
 use results::Results;
@@ -63,6 +63,15 @@ pub struct Graph {
 }
 
 impl Graph {
+    pub fn count(&self, kind: Kind) -> usize {
+        let objects = self.having.get(&Property::Kind(kind));
+        objects.map_or(0, |objects| objects.len() as usize)
+    }
+
+    pub fn count_trash(&self) -> usize {
+        self.trash.len()
+    }
+
     fn empty(today: Date) -> Self {
         Self {
             today,

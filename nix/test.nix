@@ -36,6 +36,7 @@ in
       services.catalogue = {
         enable = true;
         url = "https://catalogue.example.org";
+        metrics.enable = true;
         oidc = {
           issuer = "https://auth.example.org/oauth2/openid/catalogue";
           groupsClaim = "catalogue_groups";
@@ -208,6 +209,16 @@ in
         assert "604800" in machine.succeed(kanidm.format("system oauth2 get catalogue"))
         # And its members are again those of the configuration.
         assert groups() == ["@cinema"]
+
+    with subtest("read the metrics"):
+        metrics = machine.succeed("curl --fail http://127.0.0.1:9464/metrics").splitlines()
+        tags = machine.succeed(db + "\"SELECT count(*) FROM object WHERE kind = 'tag'\"").strip()
+        assert f'catalogue_objects{{kind="tag"}} {tags}' in metrics, (tags, metrics)
+        for start in ["process_resident_memory_bytes ", 'http_request_duration_seconds_bucket{route="/"']:
+            assert any(line.startswith(start) for line in metrics), (start, metrics)
+        assert not any("lucas" in line for line in metrics), metrics
+        # They aren't on the site.
+        machine.fail(f"{curl} {site}/metrics")
 
     with subtest("log out of Kanidm"):
         call("/v1/logout", headers=lucas)

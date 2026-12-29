@@ -25,6 +25,11 @@ struct Options {
     #[arg(long, value_name = "ADDRESS", default_value = "127.0.0.1:8080")]
     listen: SocketAddr,
 
+    /// Another address and port, where Prometheus can read metrics at `/metrics`. Anyone
+    /// who can connect to it can read them.
+    #[arg(long, value_name = "ADDRESS")]
+    metrics_listen: Option<SocketAddr>,
+
     /// Address of the OpenID Connect provider, exactly as it calls itself.
     #[arg(long, value_name = "URL", value_parser = issuer, requires_all = ["url", "client_secret_file"])]
     issuer: Option<IssuerUrl>,
@@ -104,6 +109,9 @@ async fn main() -> anyhow::Result<()> {
         .init();
     let options = Options::parse();
     let access = options.access()?;
+    if let Some(address) = options.metrics_listen {
+        web::monitoring::serve(address).await?;
+    }
     let db = match &options.db {
         Some(file) => {
             store::open(file).with_context(|| format!("can't open {}", file.display()))?

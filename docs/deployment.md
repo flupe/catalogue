@@ -43,8 +43,9 @@ Then in `configuration.nix`:
 ```
 
 - The other options are `package`, `listenAddress`, `port` (8080 by default),
-  `oidc.clientId` (`catalogue` by default) and `oidc.groupsClaim` (`groups` by
-  default). They are in `nix/module.nix`.
+  `oidc.clientId` (`catalogue` by default), `oidc.groupsClaim` (`groups` by
+  default), and `metrics`, described [below](#monitoring). They are in
+  `nix/module.nix`.
 - This was tested with NixOS 26.11. The Rust of an older one may be too old.
 - Without flakes, import `nix/module.nix` directly.
 - The secret must not be in the Nix store, which everyone can read. Tools like
@@ -198,3 +199,115 @@ On NixOS, `restic` can do it every day, and send the copy to another machine:
       systemctl start catalogue
 
 Try this once before you need it.
+
+## Monitoring
+
+The site can give metrics to Prometheus, on another port than its pages. On
+NixOS, with Prometheus on the same machine:
+
+```nix
+{ config, ... }:
+{
+  services.catalogue.metrics.enable = true;
+
+  services.prometheus = {
+    enable = true;
+    listenAddress = "127.0.0.1"; # by default, all of them
+    scrapeConfigs = [
+      {
+        job_name = "catalogue";
+        static_configs = [
+          {
+            targets = [
+              "127.0.0.1:${toString config.services.catalogue.metrics.port}"
+            ];
+          }
+        ];
+      }
+      {
+        job_name = "node";
+        static_configs = [ { targets = [ "127.0.0.1:9100" ]; } ];
+      }
+    ];
+    # For the backups: it knows the state of the services.
+    exporters.node = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      enabledCollectors = [ "systemd" ];
+    };
+    ruleFiles = [ ./catalogue-alerts.yaml ];
+  };
+}
+```
+
+- **Anyone who can connect to this port can read the metrics.** By default, only
+  the machine itself can. If Prometheus is on another one, set
+  `metrics.listenAddress` to an address of a private network, and open
+  `metrics.port` (9464 by default) in the firewall only there.
+- They contain no names, no searches, and not which objects are visited.
+- Without NixOS, use `--metrics-listen 127.0.0.1:9464`. They are at `/metrics`.
+
+| Metric                                   | What it measures              |
+|------------------------------------------|-------------------------------|
+| `http_request_duration_seconds`          | time to answer a request      |
+| `catalogue_update_duration_seconds`      | time to save a change         |
+| `catalogue_objects`                      | how many there are, by `kind` |
+| `catalogue_trashed_objects`              | how many are in the trash     |
+| `catalogue_group_refresh_failures_total` | see below                     |
+| `process_resident_memory_bytes`          | memory of the program         |
+
+- The first two are histograms. The first one has labels for the `route`, the
+  `method` and the `status`, and also counts the requests.
+- Pages wait while a change is saved, and all the saved queries run again. So
+  the second one is the first to look at if the site becomes slow: it grows with
+  the number of queries.
+- `catalogue_group_refresh_failures_total` increases when the site can't ask the
+  provider about someone's groups. Meanwhile, they keep those they had.
+- The library also gives other `process_` metrics, like the processor time.
+
+Some useful queries:
+
+    # 95% of the pages of each kind take less than this
+    histogram_quantile(0.95, sum by (le, route)
+      (rate(http_request_duration_seconds_bucket[1h])))
+
+    # Average time of a search
+    sum(rate(http_request_duration_seconds_sum{route="/search"}[1h]))
+      / sum(rate(http_request_duration_seconds_count{route="/search"}[1h]))
+
+And in `catalogue-alerts.yaml`:
+
+```yaml
+groups:
+  - name: catalogue
+    rules:
+      - alert: CatalogueDown
+        expr: up{job="catalogue"} == 0
+        for: 5m
+      - alert: CatalogueErrors
+        expr: >
+          sum(http_request_duration_seconds_count{status=~"5.."})
+          - (sum(http_request_duration_seconds_count{status=~"5.."} offset 15m)
+          or vector(0)) > 0
+      - alert: CatalogueSlowUpdates
+        expr: >
+          histogram_quantile(0.95, sum by (le)
+          (rate(catalogue_update_duration_seconds_bucket[1h]))) > 0.5
+      - alert: CatalogueGroupsNotRefreshed
+        expr: increase(catalogue_group_refresh_failures_total[1h]) > 2
+      - alert: CatalogueBackupFailed
+        expr: >
+          node_systemd_unit_state{name="restic-backups-catalogue.service",
+          state="failed"} == 1
+      - alert: CatalogueBackupTooOld
+        expr: >
+          time() - node_systemd_timer_last_trigger_seconds{
+          name="restic-backups-catalogue.timer"} > 2 * 86400
+```
+
+`CatalogueErrors` doesn't use `increase`, which would miss the first error.
+
+The last two are the most important ones: they are about the
+[backups](#backups). They only say that the copy was made, not that it can be
+restored. To receive these alerts, Prometheus also needs its Alertmanager, which
+isn't described here.

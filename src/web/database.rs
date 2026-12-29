@@ -3,11 +3,15 @@
 #[cfg(test)]
 mod tests;
 
-use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
+use std::{
+    sync::{Arc, PoisonError, RwLock, RwLockReadGuard},
+    time::Instant,
+};
 
 use jiff::{ZonedDateTime, civil::Date};
 use rusqlite::{Connection, TransactionBehavior};
 
+use super::monitoring;
 use crate::{
     engine::Graph,
     error::Error,
@@ -30,6 +34,7 @@ pub struct Database {
 impl Database {
     pub fn new(pool: Pool) -> Result<Self, Error> {
         let graph = Graph::load(&*pool.get()?, today())?;
+        monitoring::count(&graph);
         Ok(Self {
             pool,
             graph: Arc::new(RwLock::new(graph)),
@@ -86,8 +91,10 @@ impl Database {
     fn save(&self, transaction: Transaction) -> Result<(), Error> {
         let changes = transaction.changes()?;
         let mut graph = self.graph.write().unwrap_or_else(PoisonError::into_inner);
+        let start = Instant::now();
         transaction.commit()?;
         graph.update(changes);
+        monitoring::updated(&graph, start);
         Ok(())
     }
 

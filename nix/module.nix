@@ -10,6 +10,10 @@
 let
   cfg = config.services.catalogue;
   inherit (lib) mkOption types;
+  # IPv6 addresses need brackets.
+  withPort =
+    address: port:
+    if lib.hasInfix ":" address then "[${address}]:${toString port}" else "${address}:${toString port}";
 in
 {
   options.services.catalogue = {
@@ -44,6 +48,25 @@ in
       type = types.port;
       default = 8080;
       description = "Port to listen on.";
+    };
+
+    metrics = {
+      enable = lib.mkEnableOption "metrics for Prometheus, at `/metrics` on another port than the site";
+
+      listenAddress = mkOption {
+        type = types.str;
+        default = "127.0.0.1";
+        description = ''
+          IP address to listen on. Whoever can connect to it can read the metrics,
+          without a login.
+        '';
+      };
+
+      port = mkOption {
+        type = types.port;
+        default = 9464;
+        description = "Port to listen on.";
+      };
     };
 
     oidc = {
@@ -96,12 +119,7 @@ in
           utils.escapeSystemdExecArgs [
             (lib.getExe cfg.package)
             "--listen"
-            (
-              if lib.hasInfix ":" cfg.listenAddress then
-                "[${cfg.listenAddress}]:${toString cfg.port}"
-              else
-                "${cfg.listenAddress}:${toString cfg.port}"
-            )
+            (withPort cfg.listenAddress cfg.port)
             "--url"
             cfg.url
             "--issuer"
@@ -111,6 +129,7 @@ in
             "--groups-claim"
             cfg.oidc.groupsClaim
           ]
+          + lib.optionalString cfg.metrics.enable " --metrics-listen ${withPort cfg.metrics.listenAddress cfg.metrics.port}"
           + " --db %S/catalogue/catalogue.db --client-secret-file %d/client-secret";
         LoadCredential = "client-secret:${cfg.oidc.clientSecretFile}";
         StateDirectory = "catalogue";
