@@ -26,6 +26,10 @@ pub struct Fields {
     pub open: bool,
     /// Names, separated by commas.
     pub tags: String,
+    /// The tags that were in this field when the form was opened: their ids, separated by
+    /// spaces. Only those that were taken out since are removed, and not what someone else
+    /// has added.
+    pub tags_before: String,
     pub description: String,
     /// Of the object being edited, when the form was opened.
     pub version: i64,
@@ -119,6 +123,12 @@ impl Fields {
             owner: object.owner.to_string(),
             ..Self::default()
         };
+        let tags = viewer.tags_of(entry.id).into_iter();
+        let (names, ids): (Vec<_>, Vec<_>) = tags
+            .filter(|tag| viewer.can_change(&tag.object))
+            .filter_map(|tag| Some((viewer.shortest_name(tag)?, tag.id.to_string())))
+            .unzip();
+        (fields.tags, fields.tags_before) = (names.join(", "), ids.join(" "));
         match &object.content {
             Content::Bookmark { url } => fields.url = url.to_string(),
             Content::Tag { .. } => {}
@@ -173,6 +183,12 @@ impl Fields {
     pub fn description(&self) -> String {
         // Browsers send line breaks as \r\n.
         self.description.replace('\r', "").trim().to_owned()
+    }
+
+    /// Was this tag in the form when it was opened?
+    pub fn had_tag(&self, tag: Id) -> bool {
+        let mut ids = self.tags_before.split(' ').filter_map(|id| id.parse().ok());
+        ids.any(|id: Id| id == tag)
     }
 
     /// Can we create the tags that don't exist?

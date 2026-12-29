@@ -112,8 +112,18 @@ pub fn edit(editor: &Editor, place: &Place, fields: &Fields) -> Outcome {
         return Err(Stop::Page(StatusCode::CONFLICT, page));
     }
     let save = || {
+        let mut tags = Tags::read(editor, fields)?;
         let new = fields.edited_object(editor, old)?;
         editor.replace(place.id, current.version, &new, &fields.description())?;
+        for tag in editor.viewer.tags_of(place.id) {
+            let is_kept = tags.known.contains(&tag.id);
+            if !is_kept && fields.had_tag(tag.id) && editor.viewer.can_change(&tag.object) {
+                editor.untag(tag.id, place.id)?;
+            }
+            // Those that are already there may belong to someone else.
+            tags.known.retain(|id| *id != tag.id);
+        }
+        add_tags(editor, tags, place.id, &new)?;
         Ok(place.clone())
     };
     finish(save(), |problem| {
@@ -134,9 +144,18 @@ pub fn import(editor: &Editor, form: &ImportForm) -> Outcome {
     }
 }
 
-pub fn delete(editor: &Editor, id: Id) -> Outcome {
-    editor.delete(id)?;
-    Ok("/trash".to_owned())
+/// Goes back to the parent in the path, or else to the trash.
+pub fn delete(editor: &Editor, place: &Place) -> Outcome {
+    editor.delete(place.id)?;
+    let parent = place.via.ids().last();
+    // It may have been deleted or hidden since the page was opened.
+    let parent = parent.filter(|id| editor.viewer.get(**id).is_some());
+    Ok(parent.map_or("/trash".to_owned(), |id| {
+        address::object(&Place {
+            id: *id,
+            via: place.via.back_to(*id),
+        })
+    }))
 }
 
 pub fn restore(editor: &Editor, id: Id) -> Outcome {

@@ -76,7 +76,7 @@ impl ImportForm {
             form.fields action="/import/save" method="post" {
                 (default_button())
                 input type="hidden" name="found" value=(self.found);
-                (tags("Inside", "Tags that will contain everything, separated by commas. Those that \
+                (tags("Tags that will contain everything, separated by commas. Those that \
                     don't exist are created, in your home.", &self.tags, problem))
                 div.field {
                     label {

@@ -37,10 +37,10 @@ pub fn message(problem: Option<&Problem>) -> Html {
 }
 
 /// The field for tags. It can offer to create those that don't exist.
-pub fn tags(label: &str, help: &str, typed: &str, problem: Option<&Problem>) -> Html {
+pub fn tags(help: &str, typed: &str, problem: Option<&Problem>) -> Html {
     let field = field(
         "tags",
-        label,
+        "Tags",
         help,
         completed(html! {
             input id="tags" name="tags" value=(typed) data-complete="tag" autocomplete="off"

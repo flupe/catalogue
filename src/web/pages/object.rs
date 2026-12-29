@@ -39,11 +39,10 @@ pub fn object(
     page: usize,
 ) -> Result<Page> {
     let object = &entry.object;
-    let mut steps = vec![];
-    for id in place.via.ids() {
-        // Addresses can be shared with someone who can't see all the steps.
-        steps.extend(viewer.get(*id));
-    }
+    // Addresses can be shared with someone who can't see all the steps. A path with a hole
+    // would be misleading, so there is none for them.
+    let steps: Option<Vec<_>> = place.via.ids().iter().map(|id| viewer.get(*id)).collect();
+    let steps = steps.unwrap_or_default();
     // Up to this page, included.
     let trail: Trail = steps.iter().map(|step| step.id).chain([entry.id]).collect();
     let place = &Place {
@@ -73,14 +72,12 @@ pub fn object(
                 @if object.key().is_some() { " " span.bubble { (full_name(viewer, object)) } }
             }
         }
-        div.about {
-            p.info {
-                (origin(viewer, object))
-                // As in the form, which only they can open.
-                @if viewer.can_change(object) { ", visible to " (readers(viewer, object)) }
-            }
-            @if viewer.can_change(object) { (buttons(place, object)) }
+        p.origin {
+            (origin(viewer, object))
+            // As in the form, which only they can open.
+            @if viewer.can_change(object) { ", visible to " (readers(viewer, object)) }
         }
+        @if viewer.can_change(object) { (buttons(place, object)) }
         dl.properties {
             (tagged_with(viewer, place, &trail, &tags))
             @if let Content::Query { formula, open, .. } = &object.content {
@@ -177,25 +174,23 @@ fn breadcrumb(steps: &[&Entry], trail: &Trail, current: &Object) -> Html {
 /// The tags of an object, which can be changed from there.
 fn tagged_with(viewer: &Viewer, place: &Place, trail: &Trail, tags: &[&Entry]) -> Html {
     html! {
-        @if !tags.is_empty() || viewer.person.is_user() {
+        @if !tags.is_empty() {
             dt { "Tagged with:" }
             dd.tags {
                 @for tag in tags {
                     (contained_in(tag, trail, "", html! {
+                        span.bubble { (full_name(viewer, &tag.object)) }
                         @if viewer.can_change(&tag.object) {
-                            form.bubble action=(address::object_action(place, "untag")) method="post" {
-                                (full_name(viewer, &tag.object))
-                                button.remove name="tag" value=(tag.id)
+                            form action=(address::object_action(place, "untag")) method="post" {
+                                button.remove name="tag" value=(tag.id) title="Remove tag"
                                     aria-label=(format!("Remove from {}", tag.object.title)) { "×" }
                             }
-                        } @else {
-                            span.bubble { (full_name(viewer, &tag.object)) }
                         }
                     }))
                 }
-                @if viewer.person.is_user() { (forms::add_tags(place)) }
             }
         }
+        @if viewer.person.is_user() { dd.new-tags { (forms::add_tags(place)) } }
     }
 }
 
@@ -337,24 +332,19 @@ fn inside(
     let unsure = [named.undecided, bookmarks.undecided].concat();
 
     html! {
-        @if named.results.is_empty() && all_count == 0 && unsure.is_empty() {
-            p.info { "Nothing here." }
-        }
-        (section(viewer, "Tags", trail, tags))
-        (section(viewer, "Queries", trail, queries))
-        @if all_count > 0 {
-            div.heading {
-                h2 { "Bookmarks" }
-                @if direct_count < all_count {
-                    nav aria-label="Which bookmarks" {
-                        (choice(&format!("All ({all_count})"), place, false, direct))
-                        (choice(&format!("Directly inside ({direct_count})"), place, true, direct))
-                    }
+        (section(viewer, "Tags", tags.len(), trail, tags))
+        (section(viewer, "Queries", queries.len(), trail, queries))
+        div.heading {
+            h2 { "Bookmarks (" (bookmarks.results.len()) ")" }
+            @if direct_count < all_count {
+                nav aria-label="Which bookmarks" {
+                    (choice(&format!("All ({all_count})"), place, false, direct))
+                    (choice(&format!("Directly inside ({direct_count})"), place, true, direct))
                 }
             }
-            @if shown.is_empty() { p.info { "None directly inside." } } @else { (list(viewer, trail, shown)) }
-            (links)
         }
+        (list(viewer, trail, shown))
+        (links)
         (undecided(viewer, &unsure, trail))
     }
 }

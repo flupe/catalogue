@@ -106,9 +106,9 @@ impl<'a> ObjectForm<'a> {
                     input type="hidden" name="version" value=(self.fields.version);
                 }
                 @match self.kind {
-                    Kind::Bookmark => (self.bookmark()),
-                    Kind::Tag => (self.tag()),
-                    Kind::Query => (self.query()),
+                    Kind::Bookmark => (self.bookmark(editor)),
+                    Kind::Tag => (self.tag(editor)),
+                    Kind::Query => (self.query(editor)),
                 }
                 (field("description", "Description", "In Markdown.", html! {
                     // The first line break is ignored by browsers.
@@ -117,11 +117,7 @@ impl<'a> ObjectForm<'a> {
                     }
                 }))
                 div.row {
-                    @if self.is_home() {
-                        input type="hidden" name="owner" value=(self.fields.owner);
-                    } @else {
-                        (owner(editor, self.fields))
-                    }
+                    (owner(editor, self.fields, self.is_home()))
                     (readers(self.fields))
                 }
                 div.actions {
@@ -147,28 +143,28 @@ impl<'a> ObjectForm<'a> {
 
     // The next three return the fields that only some kinds have.
 
-    fn bookmark(&self) -> Html {
+    fn bookmark(&self, editor: &Editor) -> Html {
         html! {
             (field("url", "Address", "", html! {
                 input id="url" name="url" type="url" value=(self.fields.url) required
                     placeholder="https://";
             }))
             (self.title())
-            (self.tags("Tags", "Separated by commas."))
+            (self.tags(editor, "Separated by commas."))
         }
     }
 
-    fn tag(&self) -> Html {
+    fn tag(&self, editor: &Editor) -> Html {
         html! {
             div.row {
                 (self.title())
                 (self.key())
             }
-            (self.inside())
+            (self.containing_tags(editor))
         }
     }
 
-    fn query(&self) -> Html {
+    fn query(&self, editor: &Editor) -> Html {
         html! {
             (field("formula", "Formula", "The same language as in the search box.",
                 completed(html! {
@@ -179,7 +175,7 @@ impl<'a> ObjectForm<'a> {
                 (self.title())
                 (self.key())
             }
-            (self.inside())
+            (self.containing_tags(editor))
             div.field {
                 label {
                     input type="checkbox" name="open" value="true" checked[self.fields.open];
@@ -199,31 +195,52 @@ impl<'a> ObjectForm<'a> {
 
     fn key(&self) -> Html {
         if self.is_home() {
-            return html! { input type="hidden" name="key" value=(self.fields.key); };
+            let input = html! {
+                input id="key" value=(self.fields.key) disabled;
+                // Browsers don't send a disabled field.
+                input type="hidden" name="key" value=(self.fields.key);
+            };
+            return field("key", "Name", "The name of a home can't change.", input);
         }
         let input = text("key", &self.fields.key);
         field("key", "Name", "Used in searches, like under:movies.", input)
     }
 
-    fn inside(&self) -> Html {
+    fn containing_tags(&self, editor: &Editor) -> Html {
         let help = "Tags that contain it, separated by commas. Your own home is \"home\", and \
                     the one that everyone shares is \"public/home\".";
-        self.tags("Inside", help)
+        self.tags(editor, help)
     }
 
-    /// Only for something new. Later, this is done from its page.
-    fn tags(&self, label: &str, help: &str) -> Html {
+    /// Only those that this person can remove are in the field.
+    fn tags(&self, editor: &Editor, help: &str) -> Html {
+        let fixed = match self.purpose {
+            Purpose::New => vec![],
+            Purpose::Edit { place, .. } => editor.viewer.tags_of(place.id),
+        };
+        let fixed = (fixed.iter())
+            .filter(|tag| !editor.viewer.can_change(&tag.object))
+            .filter_map(|tag| tag.object.full_name());
+        let fixed = fixed.collect::<Vec<_>>().join(", ");
+        let help = if fixed.is_empty() {
+            help.to_owned()
+        } else {
+            format!("{help} Also in {fixed}, which only its owners can change.")
+        };
         html! {
-            @if matches!(self.purpose, Purpose::New) {
-                (tags(label, help, &self.fields.tags, self.problem.as_ref()))
-            }
+            input type="hidden" name="tags_before" value=(self.fields.tags_before);
+            (tags(&help, &self.fields.tags, self.problem.as_ref()))
         }
     }
 }
 
-fn owner(editor: &Editor, fields: &Fields) -> Html {
+fn owner(editor: &Editor, fields: &Fields, is_home: bool) -> Html {
     let select = html! {
-        select id="owner" name="owner" {
+        @if is_home {
+            // As for its name.
+            input type="hidden" name="owner" value=(fields.owner);
+        }
+        select id="owner" name="owner" disabled[is_home] {
             @for person in editor.viewer.identities() {
                 option value=(person) selected[person.to_string() == fields.owner] {
                     @match person {
@@ -236,7 +253,12 @@ fn owner(editor: &Editor, fields: &Fields) -> Html {
             }
         }
     };
-    field("owner", "Owner", "Who can change or delete it.", select)
+    let help = if is_home {
+        "The owner of a home can't change."
+    } else {
+        "Who can change or delete it."
+    };
+    field("owner", "Owner", help, select)
 }
 
 pub fn readers(fields: &Fields) -> Html {

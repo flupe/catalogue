@@ -34,16 +34,21 @@ pub fn results(
 ) -> Html {
     let (shown, links) = one_page(viewer, &answer.results, page, address);
     let trail = Trail::default();
-    let of_kind = |kind| {
-        shown
-            .iter()
-            .copied()
-            .filter(move |entry| entry.object.kind() == kind)
-    };
+    let of_kind = |kind| move |entry: &&Entry| entry.object.kind() == kind;
+    let headings = [
+        ("Tags", Kind::Tag),
+        ("Queries", Kind::Query),
+        ("Bookmarks", Kind::Bookmark),
+    ];
     html! {
-        (section(viewer, "Tags", &trail, of_kind(Kind::Tag)))
-        (section(viewer, "Queries", &trail, of_kind(Kind::Query)))
-        (section(viewer, "Bookmarks", &trail, of_kind(Kind::Bookmark)))
+        @for (heading, kind) in headings {
+            @let part: Vec<_> = shown.iter().copied().filter(of_kind(kind)).collect();
+            // A search is often for a single kind.
+            @if !part.is_empty() {
+                @let all = answer.results.iter().filter_map(|id| viewer.get(*id));
+                (section(viewer, heading, all.filter(of_kind(kind)).count(), &trail, part))
+            }
+        }
         (links)
         (undecided(viewer, &answer.undecided, &trail))
     }
@@ -77,7 +82,7 @@ pub fn undecided(viewer: &Viewer, ids: &[Id], trail: &Trail) -> Html {
     html! {
         @if !shown.is_empty() {
             div.warning {
-                (section(viewer, &format!("Undecided ({})", ids.len()), trail, shown.iter().copied()))
+                (section(viewer, "Undecided", ids.len(), trail, shown.iter().copied()))
                 @if ids.len() > shown.len() {
                     p.info { "and " (ids.len() - shown.len()) " others" }
                 }

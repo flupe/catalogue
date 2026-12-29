@@ -2,11 +2,12 @@
 
 use maud::{DOCTYPE, Html, html};
 
+use super::icon::{icon, moon, screen, sun, tray};
 use crate::{
-    model::{Id, Person},
+    model::{Id, Kind, Person},
     web::{
         address,
-        files::{APP, STYLE, TREE, TREE_WIDTH},
+        files::{APP, STYLE, THEME, TREE, TREE_WIDTH},
         place::Trail,
         suggestions::Suggestions,
     },
@@ -86,24 +87,29 @@ impl Page {
                     meta name="color-scheme" content="light dark";
                     title { (self.title) " - catalogue" }
                     link rel="stylesheet" href=(STYLE.address());
+                    script src=(THEME.address()) {}
                     @if let Some(suggestions) = suggestions {
                         (suggestions.render())
                         script src=(APP.address()) defer {}
                     }
                 }
                 body {
-                    header {
-                        a id="logo" href="/" { "catalogue" }
-                        div id="bar" {
-                            (search(header, &self.search))
+                    header { (search(header, &self.search)) }
+                    div id="side" {
+                        div id="top" {
+                            a id="logo" href="/" { "catalogue" }
+                            @if header.person.is_user() { (add()) }
+                        }
+                        @if let Some(tree) = tree {
+                            nav id="tree" class=[self.tree_on_phones.then_some("on-phones")] aria-label="Hierarchy" {
+                                (tree)
+                            }
+                            script src=(TREE.address()) {}
+                        }
+                        div id="bottom" {
                             (account(header))
+                            (themes())
                         }
-                    }
-                    @if let Some(tree) = tree {
-                        nav id="tree" class=[self.tree_on_phones.then_some("on-phones")] aria-label="Hierarchy" {
-                            (tree)
-                        }
-                        script src=(TREE.address()) {}
                     }
                     script src=(TREE_WIDTH.address()) {}
                     main { div #page { (self.contents) } }
@@ -113,7 +119,26 @@ impl Page {
     }
 }
 
-/// What the top of each page depends on, besides the search field.
+/// The switch between light and dark mode. `theme.js` shows it, and does the rest.
+fn themes() -> Html {
+    let choices = [
+        ("light", "Light", sun()),
+        ("dark", "Dark", moon()),
+        ("system", "Like the system", screen()),
+    ];
+    html! {
+        div id="theme" role="radiogroup" aria-label="Colors" hidden {
+            @for (value, label, icon) in choices {
+                label title=(label) {
+                    input type="radio" name="theme" value=(value) aria-label=(label);
+                    (icon)
+                }
+            }
+        }
+    }
+}
+
+/// What each page depends on, besides its contents.
 #[derive(Clone)]
 pub struct Header {
     pub person: Person,
@@ -141,31 +166,44 @@ fn search(header: &Header, text: &str) -> Html {
     }
 }
 
-fn account(header: &Header) -> Html {
-    let name = |name| {
-        html! {
-            @if let Some(home) = header.home {
-                a href=(address::object(&home.into())) { (name) }
-            } @else {
-                span { (name) }
-            }
-        }
-    };
+/// Adds a bookmark, or something else from a menu, which `app.js` closes.
+fn add() -> Html {
     html! {
-        @if let Person::User(user) = &header.person {
-            nav {
-                a.button id="add" href="/add" { "Add" }
-                @if header.can_login {
-                    form id="account" action="/logout" method="post" {
-                        (name(user))
-                        button { "Log out" }
-                    }
-                } @else {
-                    div id="account" { (name(user)) }
+        div id="add" {
+            a.button href="/add" { "Add" }
+            details {
+                summary.button aria-label="Add something else" title="Add something else" {}
+                ul {
+                    li { a href="/add/tag" { (icon(Kind::Tag)) "Tag" } }
+                    li { a href="/add/query" { (icon(Kind::Query)) "Query" } }
+                    li { a href="/import" { (tray()) "Import bookmarks" } }
                 }
             }
-        } @else if header.can_login {
-            a.button id="login" href=(address::login(&header.address)) { "Log in" }
+        }
+    }
+}
+
+/// Who is logged in, or how to do it. Without a login, the buttons do nothing: they are
+/// only there to work on the design.
+fn account(header: &Header) -> Html {
+    html! {
+        div id="account" {
+            @if let Person::User(user) = &header.person {
+                @if let Some(home) = header.home {
+                    a href=(address::object(&home.into())) { (user) }
+                } @else {
+                    span { (user) }
+                }
+                @if header.can_login {
+                    form action="/logout" method="post" { button { "Log out" } }
+                } @else {
+                    button type="button" { "Log out" }
+                }
+            } @else if header.can_login {
+                a.button href=(address::login(&header.address)) { "Log in" }
+            } @else {
+                button type="button" { "Log in" }
+            }
         }
     }
 }

@@ -31,20 +31,13 @@ struct Node<'a> {
 
 /// `here` is the path to the current page, or to the folder where it is.
 pub fn tree(viewer: &Viewer, here: &Trail) -> Html {
-    let mut nodes = vec![];
-    for home in viewer.homes() {
-        // Others' homes are only useful if there is something, even only bookmarks.
-        if home.object.owner == viewer.person
-            || here.ids().first() == Some(&home.id)
-            || viewer.inside(home.id).next().is_some()
-        {
-            nodes.push(Node {
-                entry: home,
-                path: vec![home.id],
-                inside: vec![],
-            });
-        }
-    }
+    // Even the empty ones: they can have a description.
+    let homes = viewer.homes().into_iter().map(|home| Node {
+        entry: home,
+        path: vec![home.id],
+        inside: vec![],
+    });
+    let mut nodes: Vec<_> = homes.collect();
     let homes = nodes.len();
 
     // Level by level, so that the deepest are missing if there are too many.

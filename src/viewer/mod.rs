@@ -13,7 +13,7 @@ use url::Url;
 
 use crate::{
     engine::{Answer, Graph, View},
-    formula::{Condition, Formula, Property, SyntaxError},
+    formula::{Formula, SyntaxError},
     model::{Content, Id, Key, Kind, Name, Object, Person},
     store::{self, Entry, Transaction},
 };
@@ -149,19 +149,6 @@ impl<'a> Viewer<'a> {
         self.view.named(owner, &Key::home()).map(|home| home.id)
     }
 
-    /// What belongs to this person, but isn't in their home, at any depth.
-    pub fn not_filed(&self) -> Answer {
-        let Some(home) = self.own_home() else {
-            return Answer::default();
-        };
-        let mine = Property::OwnedBy(self.person.clone());
-        let mine = Formula::Is(Condition::Has(mine));
-        let filed = Formula::Is(Condition::Under(home));
-        let mut answer = self.search(&mine.and(filed.negate())).unwrap_or_default();
-        answer.results.retain(|id| *id != home);
-        answer
-    }
-
     /// The tag or query with this name. A short name means one's own, or else a
     /// public one.
     pub fn find(&self, name: &Name) -> Option<Id> {
@@ -171,6 +158,20 @@ impl<'a> Viewer<'a> {
             None => owned_by(&self.person).or_else(|| owned_by(&Person::Public)),
         };
         found.map(|entry| entry.id)
+    }
+
+    /// The shortest name that finds this tag or query, for this person.
+    pub fn shortest_name(&self, entry: &Entry) -> Option<String> {
+        let key = entry.object.key()?;
+        let short = Name {
+            owner: None,
+            key: key.clone(),
+        };
+        if self.find(&short) == Some(entry.id) {
+            Some(key.to_string())
+        } else {
+            entry.object.full_name()
+        }
     }
 
     /// Reads a formula typed by this person.

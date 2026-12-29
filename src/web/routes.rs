@@ -12,7 +12,7 @@ use serde::Deserialize;
 
 use super::{
     Site, actions,
-    files::{APP, STYLE, TREE, TREE_WIDTH},
+    files::{APP, STYLE, THEME, TREE, TREE_WIDTH},
     forms::{self, Button, Fields, ImportForm, ObjectForm, Purpose},
     pages,
     place::Place,
@@ -45,7 +45,6 @@ pub fn routes() -> Router<Arc<Site>> {
             "/import/save",
             post(save_import).layer(DefaultBodyLimit::max(MAX_IMPORT)),
         )
-        .route("/not-filed", get(not_filed))
         .route("/trash", get(trash))
         .route("/trash/empty", post(empty_trash))
         .route("/o/{id}", get(object))
@@ -57,6 +56,7 @@ pub fn routes() -> Router<Arc<Site>> {
         .route(STYLE.path, get(async || STYLE.answer()))
         .route(APP.path, get(async || APP.answer()))
         .route(TREE.path, get(async || TREE.answer()))
+        .route(THEME.path, get(async || THEME.answer()))
         .route(TREE_WIDTH.path, get(async || TREE_WIDTH.answer()))
         .fallback(no_page)
 }
@@ -97,15 +97,6 @@ async fn search(
 ) -> Response {
     visitor
         .show_to_user(move |editor| Ok(pages::search(editor.viewer, &q, page)))
-        .await
-}
-
-async fn not_filed(
-    visitor: Visitor,
-    Query(Parameters { page, .. }): Query<Parameters>,
-) -> Response {
-    visitor
-        .show_to_user(move |editor| Ok(pages::not_filed(editor.viewer, page)))
         .await
 }
 
@@ -235,9 +226,9 @@ async fn untag(visitor: Visitor, place: Place, Form(Untag { tag }): Form<Untag>)
         .await
 }
 
-async fn delete(visitor: Visitor, Path(id): Path<Id>) -> Response {
+async fn delete(visitor: Visitor, place: Place) -> Response {
     visitor
-        .change(move |editor| actions::delete(editor, id))
+        .change(move |editor| actions::delete(editor, &place))
         .await
 }
 

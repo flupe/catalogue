@@ -83,16 +83,19 @@ function suggest(kind, word) {
   return { start: colon + 1, items: matching(word.slice(colon + 1), items) };
 }
 
-// The HTML of a name. In a full name, like public/movies, the color of the owner depends
-// on who it is, like in the pages: see full_name in pages/mod.rs.
-function nameParts(name) {
-  const slash = name.indexOf("/") + 1
-  if (!slash) return [name]
+// The HTML of what a suggestion shows. Persons and groups, alone or at the start of a full
+// name like public/movies, have the same colors as in the pages: see owner_color in
+// pages/mod.rs.
+function shownParts({ kind, shown }) {
+  const isPerson = kind === "person" || kind === "group"
+  const length = isPerson ? shown.length : shown.indexOf("/") + 1
+  if (!length) return [shown]
+  const name  = shown.slice(0, length)
   const owner = document.createElement("span")
-  const kind  = { "~": "user", "@": "group" }[name[0]] ?? name.slice(0, slash - 1)
-  owner.classList.add("owner", kind)
-  owner.textContent = name.slice(0, slash)
-  return [owner, name.slice(slash)]
+  const color = name === "me" ? "user" : { "~": "user", "@": "group" }[name[0]]
+  owner.classList.add("owner", color ?? name.replace("/", ""))
+  owner.textContent = name
+  return [owner, shown.slice(length)]
 }
 
 // increasing count for all autocomplete inputs on the page
@@ -146,7 +149,7 @@ function complete(input) {
   function show() {
     list.hidden = false
     input.setAttribute("aria-expanded", "true")
-    list.replaceChildren(...items.map(({ kind, about, shown }, i) => {
+    list.replaceChildren(...items.map((item, i) => {
       const li     = document.createElement("li");
       const bubble = document.createElement("span");
       const span   = document.createElement("span");
@@ -154,14 +157,14 @@ function complete(input) {
       bubble.classList.toggle('bubble')
       span.classList.toggle('explainer')
 
-      li.classList.add(kind)
+      li.classList.add(item.kind)
       li.id = `${list.id}-${i}`
       li.setAttribute("role", "option")
       li.setAttribute("aria-selected", "false")
 
       // text, never innerHTML: titles are written by users.
-      bubble.append(...nameParts(shown))
-      span.textContent   = about
+      bubble.append(...shownParts(item))
+      span.textContent   = item.about
 
       li.append(bubble)
       li.append(span)
@@ -234,3 +237,15 @@ if (readers)
       if (readers.value.trim())
         $("input[name=see][value=people]").checked = true;
     });
+
+// The menu beside "Add" closes with a click elsewhere, or Escape.
+const menu = $("#add details")
+
+if (menu) {
+  document.on("click", ({ target }) => { if (!menu.contains(target)) menu.open = false })
+  menu.on("keydown", ({ key }) => {
+    if (key !== "Escape") return
+    menu.open = false
+    menu.$("summary").focus()
+  })
+}

@@ -17,7 +17,6 @@ use super::{
 };
 use crate::{
     editor::Editor,
-    engine::Answer,
     model::{Content, Object, Person},
     store::Entry,
     viewer::Viewer,
@@ -27,30 +26,42 @@ pub use object::object;
 pub use search::{answer, search, syntax_error};
 pub use tree::tree;
 
+pub use icon::nametag;
 use icon::trash_can;
+
+/// One's own bookmarks that can't be reached from one's home.
+const NOT_FILED: &str = "kind:bookmark owned-by:me not under:home";
+
+/// How many there are, if there are any.
+fn not_filed(viewer: &Viewer) -> Option<usize> {
+    // Without a home of one's own, `home` would be the public one.
+    viewer.own_home()?;
+    let answer = viewer.search(&viewer.parse(NOT_FILED).ok()?)?;
+    Some(answer.results.len()).filter(|count| *count > 0)
+}
 
 /// The tree is beside it, as on the other pages.
 pub fn home(viewer: &Viewer) -> Page {
     let home = viewer.own_home();
     let is_empty = home.is_some_and(|home| viewer.inside(home).next().is_none());
-    let not_filed = viewer.not_filed().results.len();
     let contents = html! {
+        @if viewer.person.is_user() {
+            p {
+                a href=(address::search("kind:bookmark")) { "All bookmarks" }
+                @if let Some(count) = not_filed(viewer) {
+                    ", " a href=(address::search(NOT_FILED)) { "Not filed (" (count) ")" }
+                }
+                ", " a href="/trash" { "Trash" }
+            }
+        }
         @if is_empty {
             p.info {
                 "Your home is empty. To see tags, queries or bookmarks there, tag them with "
                 code { "home" } "."
             }
         }
-        (section(viewer, "Latest bookmarks", &Trail::default(), viewer.latest_bookmarks(20)))
-        @if viewer.person.is_user() {
-            p {
-                a href=(address::search("kind:bookmark")) { "All bookmarks" }
-                @if not_filed > 0 {
-                    ", " a href=(address::not_filed(1)) { "Not filed (" (not_filed) ")" }
-                }
-                ", " a href="/trash" { "Trash" }
-            }
-        }
+        h2 { "Latest bookmarks" }
+        (list(viewer, &Trail::default(), viewer.latest_bookmarks(20)))
     };
     Page::new("Home", contents).with_tree_on_phones()
 }
@@ -66,24 +77,12 @@ fn home_title<'a>(viewer: &Viewer, home: &'a Entry) -> &'a str {
     }
 }
 
-/// What belongs to the person, but can't be reached from their home.
-pub fn not_filed(viewer: &Viewer, page: usize) -> Page {
-    let answer = viewer.not_filed();
-    let contents = html! {
-        h1 { "Not filed" }
-        p.info { "What you own, but can't be reached from your home." }
-        @if answer == Answer::default() { p.info { "Nothing here." } }
-        (results::results(viewer, &answer, page, address::not_filed))
-    };
-    Page::new("Not filed", contents)
-}
-
 /// What the person can restore, or delete for good.
 pub fn trash(editor: &Editor) -> Page {
     let entries: Vec<_> = editor.trash().collect();
     let contents = html! {
-        h1 { "Trash" }
-        @if entries.is_empty() { p.info { "Nothing here." } } @else { (empty_trash(editor, &entries)) }
+        h1 { "Trash (" (entries.len()) ")" }
+        @if !entries.is_empty() { (empty_trash(editor, &entries)) }
         ul.entries {
             @for entry in entries {
                 li {
@@ -126,20 +125,18 @@ fn empty_trash(editor: &Editor, entries: &[&Entry]) -> Html {
     }
 }
 
-/// A list with a heading, or nothing if it's empty. `trail` is the path to the page
-/// where it is, included.
+/// A list with a heading. `count` is its length, when `entries` are only a part of it.
+/// `trail` is the path to the page where it is, included.
 pub fn section<'a>(
     viewer: &Viewer,
     heading: &str,
+    count: usize,
     trail: &Trail,
     entries: impl IntoIterator<Item = &'a Entry>,
 ) -> Html {
-    let mut entries = entries.into_iter().peekable();
     html! {
-        @if entries.peek().is_some() {
-            h2 { (heading) }
-            (list(viewer, trail, entries))
-        }
+        h2 { (heading) " (" (count) ")" }
+        (list(viewer, trail, entries))
     }
 }
 

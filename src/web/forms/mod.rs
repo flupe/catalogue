@@ -11,7 +11,7 @@ use maud::{Html, html};
 
 use super::{
     address,
-    pages::{Page, creator, link},
+    pages::{Page, creator, link, nametag},
     place::{Place, Trail},
 };
 use crate::{store::Entry, viewer::Viewer};
@@ -29,7 +29,7 @@ pub fn add_tags(place: &Place) -> Html {
                 input name="tags" data-complete="tag" autocomplete="off" spellcheck="false"
                     aria-label="Add tags" placeholder="tag" required;
             }))
-            button { "Tag" }
+            button { (nametag()) " Tag" }
         }
     }
 }
@@ -42,7 +42,7 @@ pub fn add_tags_again(entry: &Entry, place: &Place, typed: &str, problem: &Probl
         (message(Some(problem)))
         form.fields action=(address::object_action(place, "tag")) method="post" {
             (default_button())
-            (tags("Tags", "", typed, Some(problem)))
+            (tags("", typed, Some(problem)))
             div.actions {
                 button.main name="do" value=(Button::Save) { "Tag" }
                 a href=(address::object(place)) { "Cancel" }

@@ -38,6 +38,12 @@ pub const TREE_WIDTH: File = File {
     contents: include_str!("../../static/tree-width.js"),
 };
 
+pub const THEME: File = File {
+    path: "/theme.js",
+    mime_type: "text/javascript; charset=utf-8",
+    contents: include_str!("../../static/theme.js"),
+};
+
 impl File {
     /// Its address for the pages, which changes with its contents. So browsers can keep
     /// it forever, and going from page to page doesn't wait for it.
