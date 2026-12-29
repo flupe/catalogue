@@ -96,7 +96,7 @@ fn item(node: &Node, parent: Option<&Object>, nodes: &[Node], here: &Trail) -> H
     let title = &object.title;
     // The name can be cut if it's too long, so it's also in the tooltip.
     let tooltip = format!("{title}{}", if is_query { " (query)" } else { "" });
-    let title = html! {
+    let link = html! {
         a class=[new_owner(object, parent)] href=(address::object(&place)) title=(tooltip)
             aria-current=[(here.ids() == node.path).then_some("location")] {
             span { (title) }
@@ -107,11 +107,12 @@ fn item(node: &Node, parent: Option<&Object>, nodes: &[Node], here: &Trail) -> H
     let path: Trail = node.path.iter().copied().collect();
     html! {
         li.home[is_home] {
-            @if node.inside.is_empty() {
-                div { (title) }
-            } @else {
+            div { (link) }
+            // Beside the link and not around it: some screen readers don't see a link inside
+            // a button.
+            @if !node.inside.is_empty() {
                 details data-path=(path) data-on-path[is_on_path] open[is_root || is_on_path] {
-                    summary { (title) }
+                    summary aria-label={ "Inside " (title) } {}
                     ul {
                         @for &position in &node.inside {
                             (item(&nodes[position], Some(object), nodes, here))

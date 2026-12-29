@@ -190,7 +190,11 @@ fn tagged_with(viewer: &Viewer, place: &Place, trail: &Trail, tags: &[&Entry]) -
                 }
             }
         }
-        @if viewer.person.is_user() { dd.new-tags { (forms::add_tags(place)) } }
+        @if viewer.person.is_user() {
+            // A value always needs a label.
+            @if tags.is_empty() { dt.unseen { "Tagged with:" } }
+            dd.new-tags { (forms::add_tags(place)) }
+        }
     }
 }
 

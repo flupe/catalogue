@@ -112,6 +112,7 @@ function complete(input) {
   list.hidden = true
   list.classList.add('suggestions')
   list.setAttribute("role", "listbox")
+  list.setAttribute("aria-label", "Suggestions")
 
   input.after(list)
 
@@ -239,11 +240,14 @@ for (const [field, choice] of [
       if (target.value.trim()) $(choice).checked = true
     })
 
-// The menu beside "Add" closes with a click elsewhere, or Escape.
+// The menu beside "Add" closes with a click elsewhere, Escape, or when Tab leaves it.
 const menu = $("#add details")
 
 if (menu) {
   document.on("click", ({ target }) => { if (!menu.contains(target)) menu.open = false })
+  menu.on("focusout", ({ relatedTarget: next }) => {
+    if (next && !menu.contains(next)) menu.open = false
+  })
   menu.on("keydown", ({ key }) => {
     if (key !== "Escape") return
     menu.open = false

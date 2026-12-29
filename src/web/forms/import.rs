@@ -32,7 +32,8 @@ pub fn import_file(problem: Option<&str>) -> Page {
         (message(problem.as_ref()))
         form.fields action="/import" method="post" enctype="multipart/form-data" {
             (field("file", "File", "Nothing is saved yet: you will first see what it contains.", html! {
-                input id="file" name="file" type="file" accept=".html,.htm,text/html" required;
+                input id="file" name="file" type="file" accept=".html,.htm,text/html" required
+                    aria-describedby="file-help";
             }))
             div.actions { button.main { "Continue" } }
         }
@@ -80,10 +81,11 @@ impl ImportForm {
                     don't exist are created, in your home.", &self.tags, problem))
                 div.field {
                     label {
-                        input type="checkbox" name="folders" value="true" checked[self.folders];
+                        input type="checkbox" name="folders" value="true" checked[self.folders]
+                            aria-describedby="folders-help";
                         " Make tags from their folders and tags"
                     }
-                    p.help { "If you already have a tag with the same name, it's used." }
+                    p.help id="folders-help" { "If you already have a tag with the same name, it's used." }
                 }
                 (readers(&fields))
                 div.actions {

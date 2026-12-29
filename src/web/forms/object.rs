@@ -4,7 +4,7 @@ use maud::{Html, html};
 
 use super::{
     Button, Fields, Problem, See,
-    inputs::{completed, default_button, field, message, tags, text},
+    inputs::{completed, default_button, field, message, tags},
 };
 use crate::{
     editor::Editor,
@@ -112,7 +112,7 @@ impl<'a> ObjectForm<'a> {
                 }
                 (field("description", "Description", "In Markdown.", html! {
                     // The first line break is ignored by browsers.
-                    textarea id="description" name="description" {
+                    textarea id="description" name="description" aria-describedby="description-help" {
                         "\n" (self.fields.description)
                     }
                 }))
@@ -169,7 +169,8 @@ impl<'a> ObjectForm<'a> {
             (field("formula", "Formula", "The same language as in the search box.",
                 completed(html! {
                     input id="formula" name="formula" value=(self.fields.formula)
-                        data-complete="query" autocomplete="off" spellcheck="false";
+                        data-complete="query" autocomplete="off" spellcheck="false"
+                        aria-describedby="formula-help";
                 })))
             div.row {
                 (self.title())
@@ -178,10 +179,11 @@ impl<'a> ObjectForm<'a> {
             (self.containing_tags(editor))
             div.field {
                 label {
-                    input type="checkbox" name="open" value="true" checked[self.fields.open];
+                    input type="checkbox" name="open" value="true" checked[self.fields.open]
+                        aria-describedby="open-help";
                     " Its results also belong to its tags"
                 }
-                p.help {
+                p.help id="open-help" {
                     "For example, to put everything from a site under a tag. Otherwise, only \
                      the query itself is placed there."
                 }
@@ -190,19 +192,28 @@ impl<'a> ObjectForm<'a> {
     }
 
     fn title(&self) -> Html {
-        field("title", "Title", "", text("title", &self.fields.title))
+        field(
+            "title",
+            "Title",
+            "",
+            html! {
+                input id="title" name="title" value=(self.fields.title) required;
+            },
+        )
     }
 
     fn key(&self) -> Html {
         if self.is_home() {
             let input = html! {
-                input id="key" value=(self.fields.key) disabled;
+                input id="key" value=(self.fields.key) disabled aria-describedby="key-help";
                 // Browsers don't send a disabled field.
                 input type="hidden" name="key" value=(self.fields.key);
             };
             return field("key", "Name", "The name of a home can't change.", input);
         }
-        let input = text("key", &self.fields.key);
+        let input = html! {
+            input id="key" name="key" value=(self.fields.key) required aria-describedby="key-help";
+        };
         field("key", "Name", "Used in searches, like under:movies.", input)
     }
 
@@ -240,7 +251,7 @@ fn owner(editor: &Editor, fields: &Fields, is_home: bool) -> Html {
             // As for its name.
             input type="hidden" name="owner" value=(fields.owner);
         }
-        select id="owner" name="owner" disabled[is_home] {
+        select id="owner" name="owner" disabled[is_home] aria-describedby="owner-help" {
             @for person in editor.viewer.identities() {
                 option value=(person) selected[person.to_string() == fields.owner] {
                     @match person {

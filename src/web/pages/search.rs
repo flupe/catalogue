@@ -14,7 +14,7 @@ use crate::{
 
 pub fn search(viewer: &Viewer, text: &str, page: usize) -> Page {
     if text.trim().is_empty() {
-        return Page::new("Search", html! {});
+        return Page::new("Search", html! { h1.unseen { "Search" } });
     }
     let contents = match viewer.parse(text) {
         Err(error) => html! { div.warning { (syntax_error(text, &error)) } },
@@ -22,6 +22,10 @@ pub fn search(viewer: &Viewer, text: &str, page: usize) -> Page {
             p { a href=(address::new_query(text)) { "Save as a query" } }
             (answer(viewer, text, &formula, page))
         },
+    };
+    let contents = html! {
+        h1.unseen { "Search: " (text) }
+        (contents)
     };
     Page::new(text, contents).with_search(text)
 }

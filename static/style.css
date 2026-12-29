@@ -43,6 +43,9 @@ h1, h2 { line-height: 1.3 }
 h1 { font-size: 1.5em; margin: 1.5em 0 .25em }
 h2 { font-size: 1em;   margin: 2em 0 .5em }
 
+/* When it's all that the page says */
+.sentence { font: inherit }
+
 a { color: var(--link); text-underline-offset: .2em }
 a:not(:hover) { text-decoration-color: var(--line) }
 
@@ -62,6 +65,8 @@ summary { cursor: pointer; color: var(--muted) }
 
   > :first-child { margin-top: 0 }
   > :last-child  { margin-bottom: 0 }
+
+  &:focus { outline: 0 } /* only for screen readers */
 }
 
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px }
@@ -72,6 +77,9 @@ input, textarea, select {
   border: 1px solid var(--line);
   border-radius: var(--round);
   padding: .5em 1em;
+
+  /* further, or it would almost touch the border */
+  &:focus-visible { outline-offset: 3px }
 }
 
 input:is([type=radio], [type=checkbox]) { accent-color: var(--link) }
@@ -124,7 +132,20 @@ main {
   container-type: inline-size;
   overflow-wrap: anywhere;
 }
-#page > :first-child { margin-top: 0 }
+#page {
+  &:focus { outline: 0 }
+  > :first-child, > .unseen:first-child + * { margin-top: 0 }
+}
+
+/* The first link of the page, for the keyboard: past the pane */
+#skip {
+  position: fixed;
+  z-index: 4;
+  top: 1rem;
+  left: 1rem;
+
+  &:not(:focus) { clip-path: inset(50%); pointer-events: none }
+}
 
 /* Both as wide */
 #search, #page { max-width: 64rem }
@@ -165,6 +186,7 @@ main {
   position: relative;
 
   > a { padding-right: .9em; border-radius: 999px 0 0 999px }
+  > a:focus-visible { position: relative; z-index: 1 } /* or the arrow hides its outline */
   details { display: flex }
 
   summary {
@@ -291,7 +313,8 @@ main {
   > ul { padding-left: calc(var(--gap) + 23px) } /* the arrows are 23px before the titles */
   > ul > .home + li, > ul > li + .home { margin-top: .75em }
 
-  div, summary { display: flex; position: relative; margin-right: var(--gap); color: inherit }
+  li { position: relative }
+  div { display: flex; margin-right: var(--gap) }
 
   a {
     display: flex;
@@ -315,26 +338,32 @@ main {
   .icon { color: var(--muted) }
 
   /* a slash after the homes, like in names */
-  > ul > .home > div > a::after, > ul > .home > details > summary > a::after {
+  > ul > .home > div > a::after {
     content: "/";
     margin-left: -.5em;
     color: var(--muted);
   }
 
   /* only the homes are bold */
-  li:not(.home) > div > .owner, li:not(.home) > details > summary > .owner {
-    font-weight: normal;
-  }
+  li:not(.home) > div > .owner { font-weight: normal }
 
-  /* The arrow to fold or unfold, halfway between the title and the line of the parent.
+  /* The arrow to fold or unfold, halfway between the title and the line of the parent. It
+     can be clicked anywhere from there to the title.
      Whole pixels, and an odd size, keep it centered on its own line. */
-  summary { cursor: pointer }
-  summary::marker { content: "" }
+  summary {
+    display: block; /* without the usual arrow */
+    position: absolute;
+    top: 0;
+    left: -30px;
+    width: 24px;
+    height: 28px; /* as the title */
+  }
+  li li > details > summary { left: -12px }
   summary::after {
     content: "";
     position: absolute;
     z-index: 2;
-    left: -20px;
+    left: 10px;
     top: 8px;
     width: 7px;
     height: 11px;
@@ -344,24 +373,30 @@ main {
   }
   details[open] > summary::after { rotate: 90deg }
 
-  /* A disc around it, only when it's pointed at, and not the title. It's also where to
-     click. */
+  /* A disc around it, only when it's pointed at */
   summary::before {
     content: "";
     position: absolute;
-    left: -26px;
+    left: 4px;
     top: 5px;
     width: 17px;
     height: 17px;
     border-radius: 50%;
   }
-  summary:hover:not(:has(a:hover)) {
+  summary:hover {
     &::before { background: var(--hover) }
     &::after { background: var(--text) }
   }
 
+  /* what the keyboard would fold or unfold: the disc, above the lines */
+  summary:focus-visible {
+    outline: 0;
+
+    &::before { z-index: 2; background: var(--side); outline: 2px solid var(--focus) }
+  }
+
   /* the lines, from under the middle of the parent's arrow */
-  li li { position: relative; padding-left: 18px }
+  li li { padding-left: 18px }
 
   li li::before, li li::after {
     content: "";
@@ -739,8 +774,9 @@ main {
   .warning { margin: 1em 0 }
 }
 
-/* The button that the Enter key uses: the first one of the form, unseen */
-.default {
+/* The button that the Enter key uses, which is the first one of the form, and what is only
+   for screen readers */
+.default, .unseen {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -814,6 +850,15 @@ main {
 /* It can't be dragged without a mouse */
 .bookmarklet a { cursor: grab; text-decoration: none }
 @media not (any-hover: hover) { .bookmarklet { display: none } }
+
+/* When the system replaces the colors: backgrounds are gone, so what they show needs
+   something else */
+@media (forced-colors: active) {
+  button, .button { border: 1px solid }
+  :is(#add, #tree) summary::after { forced-color-adjust: none; background: CanvasText }
+  #tree a[aria-current] { text-decoration: underline }
+  #theme label:has(:checked), .suggestions [aria-selected=true] { outline: 2px solid; outline-offset: -2px }
+}
 
 /* ---- Smaller screens ---- */
 

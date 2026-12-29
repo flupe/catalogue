@@ -66,7 +66,7 @@ impl Page {
 
     /// A page with only a sentence.
     pub fn message(text: &str) -> Self {
-        Self::new(text, html! { p { (text) } })
+        Self::new(text, html! { h1.sentence { (text) } })
     }
 
     /// The whole page. The suggestions are only for those who can type
@@ -94,8 +94,9 @@ impl Page {
                     }
                 }
                 body {
+                    a.button id="skip" href="#page" { "Skip to the page" }
                     header { (search(header, &self.search)) }
-                    div id="side" {
+                    aside id="side" aria-label="Sidebar" {
                         div id="top" {
                             a id="logo" href="/" { "catalogue" }
                             @if header.person.is_user() { (add()) }
@@ -112,7 +113,7 @@ impl Page {
                         }
                     }
                     script src=(TREE_WIDTH.address()) {}
-                    main { div #page { (self.contents) } }
+                    main { div #page tabindex="-1" { (self.contents) } }
                 }
             }
         }
@@ -152,7 +153,7 @@ pub struct Header {
 /// The search field. Visitors can see it, but not use it.
 fn search(header: &Header, text: &str) -> Html {
     html! {
-        form id="search" action="/search" {
+        form id="search" role="search" action="/search" {
             div.complete {
                 @if header.person.is_user() {
                     input type="search" name="q" value=(text) aria-label="Search"

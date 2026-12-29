@@ -45,6 +45,7 @@ pub fn home(viewer: &Viewer) -> Page {
     let home = viewer.own_home();
     let is_empty = home.is_some_and(|home| viewer.inside(home).next().is_none());
     let contents = html! {
+        h1.unseen { "Home" }
         @if viewer.person.is_user() {
             p {
                 a href=(address::search("kind:bookmark")) { "All bookmarks" }

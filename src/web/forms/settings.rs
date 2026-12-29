@@ -50,7 +50,7 @@ impl Settings {
             h1 { "Settings" }
             (message(problem))
             form.fields action="/settings" method="post" {
-                fieldset.field {
+                fieldset.field aria-describedby="sidebar-help" {
                     legend { "Sidebar" }
                     (choice("homes", Sidebar::Homes, "All the homes that you can see"))
                     (choice("tag", Sidebar::Tag, "What is in this tag:"))
@@ -59,7 +59,7 @@ impl Settings {
                             autocomplete="off" spellcheck="false" aria-label="Tag of the sidebar"
                             placeholder="home";
                     }))
-                    p.help {
+                    p.help id="sidebar-help" {
                         "To arrange the sidebar your way, " a href="/add/tag" { "make a tag" }
                         " for it, then add this tag to all the tags and queries that you want there."
                     }

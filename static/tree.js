@@ -11,8 +11,7 @@
     if ("onPath" in folder.dataset) open[path] = true
     else folder.open = open[path] ?? folder.open
 
-    folder.querySelector("summary").addEventListener("click", event => {
-      if (event.target.closest("a")) return // goes to its page instead
+    folder.querySelector("summary").addEventListener("click", () => {
       open[path] = !folder.open // it hasn't changed yet
       save()
     })
