@@ -80,8 +80,12 @@ impl<'a> Viewer<'a> {
         let mut bookmarks: Vec<_> = (self.view.all())
             .filter(|entry| entry.object.kind() == Kind::Bookmark)
             .collect();
+        // Put the latest first, in any order, to only sort these.
+        if limit < bookmarks.len() {
+            bookmarks.select_nth_unstable_by_key(limit, |entry| latest_first(entry));
+            bookmarks.truncate(limit);
+        }
         bookmarks.sort_by_key(|entry| latest_first(entry));
-        bookmarks.truncate(limit);
         bookmarks
     }
 
@@ -108,9 +112,7 @@ impl<'a> Viewer<'a> {
 
     /// Sorted by name.
     pub fn tags_and_queries(&self) -> Vec<&'a Entry> {
-        let mut named: Vec<_> = (self.view.all())
-            .filter(|entry| entry.object.key().is_some())
-            .collect();
+        let mut named: Vec<_> = self.view.all_named().collect();
         named.sort_by_key(|entry| (entry.object.key(), entry.id));
         named
     }
@@ -145,7 +147,7 @@ impl<'a> Viewer<'a> {
     /// The homes, where browsing starts: one's own, those of one's groups, then those
     /// of others.
     pub fn homes(&self) -> Vec<&'a Entry> {
-        let mut homes: Vec<_> = (self.view.all())
+        let mut homes: Vec<_> = (self.view.all_named())
             .filter(|entry| entry.object.is_home())
             .collect();
         homes.sort_by_cached_key(|home| {

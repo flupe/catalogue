@@ -82,10 +82,10 @@ With more bookmarks, and more tags and queries too:
 
 | Bookmarks | Memory        | A page        | Adding a bookmark |
 |-----------|---------------|---------------|-------------------|
-| 5,000     | 25 to 30 MB   | 3 to 6 ms     | 16 to 24 ms       |
-| 20,000    | 50 to 80 MB   | 7 to 11 ms    | 70 ms             |
-| 100,000   | 170 to 235 MB | 30 to 50 ms   | 440 ms            |
-| 500,000   | 0.7 to 1.2 GB | 170 to 290 ms | 2.7 s             |
+| 5,000     | 25 to 30 MB   | 2 to 3 ms     | 16 to 24 ms       |
+| 20,000    | 50 to 80 MB   | 5 to 7 ms     | 70 ms             |
+| 100,000   | 170 to 235 MB | 20 to 30 ms   | 440 ms            |
+| 500,000   | 0.7 to 1.2 GB | 120 to 260 ms | 2.7 s             |
 
 This is the memory of the whole program: about 1.5 KB for each object, and more
 during a change, when there are two graphs.

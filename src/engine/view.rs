@@ -65,6 +65,12 @@ impl<'a> View<'a> {
             .map(|id| &self.graph.objects[&(id as Id)])
     }
 
+    /// All the tags and queries that they can read, without looking at the bookmarks.
+    pub fn all_named(&self) -> impl Iterator<Item = &'a Entry> {
+        let ids = self.graph.named.values().flat_map(HashMap::values);
+        ids.filter_map(|id| self.get(*id))
+    }
+
     /// The tag or query with this owner and name.
     pub fn named(&self, owner: &Person, key: &Key) -> Option<&'a Entry> {
         self.get(*self.graph.named.get(owner)?.get(key)?)
