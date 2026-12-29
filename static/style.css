@@ -471,6 +471,28 @@ body:has(> #tree)::before {
   .bubble { font-size: .875rem; font-weight: normal; vertical-align: .2em }
 }
 
+/* Whose it is, then the buttons to change it: on the right, or below if it's too narrow */
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5em 1.5em;
+  margin: .75em 0 1em;
+
+  .info { flex: 1 1 20em; margin: 0 }
+}
+
+.buttons {
+  display: flex;
+  gap: .5em;
+  font-size: .875em;
+
+  .button, button { font-size: inherit; padding: .3em 1em }
+}
+
+/* An icon before the text of a button */
+:is(button, .button) > .icon { vertical-align: -.125em }
+
 /* What an object is in and, for a query, its formula: labels, then values */
 .properties {
   display: grid;
@@ -626,6 +648,15 @@ body:has(> #tree)::before {
   align-items: center;
   gap: 1em;
   margin: 1.5em 0;
+}
+
+/* A button that first shows what it does, and asks to confirm */
+.confirm {
+  margin: 1em 0 1.5em;
+
+  summary { color: inherit; list-style: none }
+  summary::-webkit-details-marker { display: none }
+  .warning { margin: 1em 0 }
 }
 
 /* The button that the Enter key uses: the first one of the form, unseen */

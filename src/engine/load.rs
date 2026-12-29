@@ -12,7 +12,7 @@ use super::{Graph, Set, results::run_queries};
 use crate::{
     formula::Property,
     model::{Content, Id, Object},
-    store::{self, Entry, Rows, Saved},
+    store::{self, Entry, Rows},
 };
 
 impl Graph {
@@ -42,14 +42,16 @@ impl Graph {
             put(&mut self.tagged, tag, target, is_tagged);
         }
         // First remove all the old ones, because one can take the name of another.
-        for Saved { entry, .. } in &objects {
-            self.trash.remove(&entry.id);
-            if let Some(old) = self.objects.remove(&entry.id) {
+        for (id, _) in &objects {
+            self.trash.remove(id);
+            if let Some(old) = self.objects.remove(id) {
                 self.index(&old, false);
             }
         }
-        for saved in objects {
-            let id = saved.entry.id;
+        for (id, saved) in objects {
+            let Some(saved) = saved else {
+                continue; // deleted for good
+            };
             if saved.trashed.is_some() {
                 self.trash.insert(id, saved);
             } else {

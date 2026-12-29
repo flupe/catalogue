@@ -35,7 +35,8 @@ pub(super) struct Changed {
 /// The current state of some rows.
 #[derive(Default)]
 pub struct Rows {
-    pub objects: Vec<Saved>,
+    /// `None` if it was deleted for good.
+    pub objects: Vec<(Id, Option<Saved>)>,
     /// Each tag, with something, and whether it's tagged with it. Either can be in the
     /// trash.
     pub taggings: Vec<(Id, Id, bool)>,
@@ -51,7 +52,10 @@ impl Transaction<'_> {
     /// The new state of what was changed.
     pub fn changes(&self) -> Result<Rows> {
         let changed = self.changed.borrow();
-        let objects = changed.objects.iter().map(|id| objects::saved(self, *id));
+        let objects = changed
+            .objects
+            .iter()
+            .map(|id| Ok((*id, objects::saved(self, *id)?)));
         let taggings = (changed.taggings.iter())
             .map(|&(tag, target)| Ok((tag, target, objects::is_tagged(self, tag, target)?)));
         let groups =
@@ -93,8 +97,9 @@ pub fn everything(db: &Connection) -> Result<Rows> {
         groups.entry(user).or_default().push(group);
     }
     let taggings = objects::taggings(db)?.into_iter();
+    let objects = objects::all_saved(db)?.into_iter();
     Ok(Rows {
-        objects: objects::all_saved(db)?,
+        objects: objects.map(|saved| (saved.entry.id, Some(saved))).collect(),
         taggings: taggings.map(|(tag, target)| (tag, target, true)).collect(),
         groups,
     })

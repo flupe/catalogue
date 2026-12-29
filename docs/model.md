@@ -209,6 +209,7 @@ created-by:me after:30d
 - It has *no permissions of its own*: you see it if you can read both the tag and the target.
 - If the tag or the target is deleted, the tagging is trashed.
   Deleted objects can be restored by their owners, and their taggings come back with them.
+  Their owners can also delete them for good, with their taggings.
 - If its creator only loses access to the target, the tagging is kept, but they no longer see it.
 
 ## Behaviour

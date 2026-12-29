@@ -233,6 +233,15 @@ impl<'a> Editor<'a> {
         let object = &entry.ok_or(Error::NotFound)?.object;
         store::set_trashed(self.viewer.db, id, false).map_err(|e| name_taken(e, object))
     }
+
+    /// Deletes for good those that this person could restore. The others are ignored:
+    /// someone may have just restored or deleted them.
+    pub fn empty_trash(&self, ids: &[Id]) -> Result<()> {
+        for entry in self.trash().filter(|entry| ids.contains(&entry.id)) {
+            store::delete(self.viewer.db, entry.id)?;
+        }
+        Ok(())
+    }
 }
 
 /// Other addresses, like `javascript:`, could run code in the browser of whoever

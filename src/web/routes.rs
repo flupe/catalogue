@@ -47,6 +47,7 @@ pub fn routes() -> Router<Arc<Site>> {
         )
         .route("/not-filed", get(not_filed))
         .route("/trash", get(trash))
+        .route("/trash/empty", post(empty_trash))
         .route("/o/{id}", get(object))
         .route("/o/{id}/edit", get(edit_form).post(edit))
         .route("/o/{id}/tag", post(tag))
@@ -111,6 +112,19 @@ async fn not_filed(
 async fn trash(visitor: Visitor) -> Response {
     visitor
         .show_to_user(|editor| Ok(pages::trash(editor)))
+        .await
+}
+
+#[derive(Deserialize)]
+struct EmptyTrash {
+    /// Separated by spaces.
+    ids: String,
+}
+
+async fn empty_trash(visitor: Visitor, Form(EmptyTrash { ids }): Form<EmptyTrash>) -> Response {
+    let ids: Vec<Id> = ids.split(' ').filter_map(|id| id.parse().ok()).collect();
+    visitor
+        .change(move |editor| actions::empty_trash(editor, &ids))
         .await
 }
 

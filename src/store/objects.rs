@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use jiff::civil::Date;
-use rusqlite::{Connection, Error, Result, Row, params, types::Type};
+use rusqlite::{Connection, Error, OptionalExtension, Result, Row, params, types::Type};
 
 use super::Transaction;
 use crate::model::{Content, Id, Kind, Object, Person};
@@ -45,13 +45,15 @@ pub(super) fn all_saved(db: &Connection) -> Result<Vec<Saved>> {
         .collect()
 }
 
-pub(super) fn saved(db: &Connection, id: Id) -> Result<Saved> {
+/// `None` if it was deleted for good.
+pub(super) fn saved(db: &Connection, id: Id) -> Result<Option<Saved>> {
     let readers = db
         .prepare_cached("SELECT person FROM reader WHERE object = ? ORDER BY person")?
         .query_map([id], |row| row.get(0))?
         .collect::<Result<_>>()?;
     db.prepare_cached(&format!("SELECT {COLUMNS} FROM object WHERE id = ?"))?
         .query_row([id], |row| read_saved(row, readers))
+        .optional()
 }
 
 /// Each tag, with something tagged with it.
@@ -197,5 +199,20 @@ pub fn set_trashed(db: &Transaction, id: Id, trashed: bool) -> Result<()> {
         params![trashed, id],
     )?;
     db.changed(|changed| _ = changed.objects.insert(id));
+    Ok(())
+}
+
+/// Deletes an object for good, with its taggings.
+pub fn delete(db: &Transaction, id: Id) -> Result<()> {
+    let taggings = db
+        .prepare_cached("SELECT tag, target FROM tagging WHERE tag = ?1 OR target = ?1")?
+        .query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<_>>>()?;
+    db.prepare_cached("DELETE FROM object WHERE id = ?")?
+        .execute([id])?;
+    db.changed(|changed| {
+        changed.objects.insert(id);
+        changed.taggings.extend(taggings);
+    });
     Ok(())
 }

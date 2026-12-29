@@ -27,6 +27,8 @@ pub use object::object;
 pub use search::{answer, search, syntax_error};
 pub use tree::tree;
 
+use icon::trash_can;
+
 /// The tree is beside it, as on the other pages.
 pub fn home(viewer: &Viewer) -> Page {
     let home = viewer.own_home();
@@ -76,12 +78,12 @@ pub fn not_filed(viewer: &Viewer, page: usize) -> Page {
     Page::new("Not filed", contents)
 }
 
-/// What the person can restore.
+/// What the person can restore, or delete for good.
 pub fn trash(editor: &Editor) -> Page {
     let entries: Vec<_> = editor.trash().collect();
     let contents = html! {
         h1 { "Trash" }
-        @if entries.is_empty() { p.info { "Nothing here." } }
+        @if entries.is_empty() { p.info { "Nothing here." } } @else { (empty_trash(editor, &entries)) }
         ul.entries {
             @for entry in entries {
                 li {
@@ -97,6 +99,31 @@ pub fn trash(editor: &Editor) -> Page {
         }
     };
     Page::new("Trash", contents)
+}
+
+/// Asks to confirm. Only deletes what the page shows, and not what others have put there
+/// since.
+fn empty_trash(editor: &Editor, entries: &[&Entry]) -> Html {
+    let is_shared = |entry: &&&Entry| entry.object.owner != editor.viewer.person;
+    let shared = entries.iter().filter(is_shared).count();
+    let ids: Vec<_> = entries.iter().map(|entry| entry.id.to_string()).collect();
+    html! {
+        details.confirm {
+            summary.button { (trash_can()) " Empty the trash" }
+            form.warning action="/trash/empty" method="post" {
+                p {
+                    "Everything below (" (entries.len()) ") will be deleted for good. "
+                    @if shared > 0 {
+                        "This includes what others own with you (" (shared) "): they won't be able \
+                         to restore it either. "
+                    }
+                    "This can't be undone."
+                }
+                input type="hidden" name="ids" value=(ids.join(" "));
+                button.main { "Delete for good" }
+            }
+        }
+    }
 }
 
 /// A list with a heading, or nothing if it's empty. `trail` is the path to the page

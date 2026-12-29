@@ -361,4 +361,20 @@ fn updates() {
         store::add(db, &copy, "").map(|_| ())
     });
     check(&|db, _| store::set_groups(db, "peio", &[]));
+    // A tag, and something tagged.
+    for id in [watched, alien] {
+        check(&|db, _| store::set_trashed(db, id, true));
+        check(&|db, _| store::delete(db, id));
+    }
+}
+
+/// Otherwise, a query that mentions a deleted tag could then mean something else.
+#[test]
+fn ids_are_not_used_again() {
+    let w = World::new();
+    w.tag("public", "last", &[]);
+    let last = w.id("last");
+    w.change(|db| store::delete(db, last));
+    w.tag("public", "new", &[]);
+    assert!(w.id("new") > last);
 }

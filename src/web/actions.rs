@@ -144,6 +144,11 @@ pub fn restore(editor: &Editor, id: Id) -> Outcome {
     Ok(address::object(&id.into()))
 }
 
+pub fn empty_trash(editor: &Editor, ids: &[Id]) -> Outcome {
+    editor.empty_trash(ids)?;
+    Ok("/trash".to_owned())
+}
+
 /// Adds tags to something that exists.
 pub fn tag(editor: &Editor, place: &Place, fields: &Fields) -> Outcome {
     let entry = editor.viewer.get(place.id).ok_or(Error::NotFound)?;

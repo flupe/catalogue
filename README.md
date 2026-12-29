@@ -154,6 +154,6 @@ which stores the sessions, needs this one.
 ## Open questions
 
 - Snapshots: format, and when they are taken.
-- When the trash is emptied. For now, deleted objects stay in the database.
+- If the trash should also be emptied automatically, after some time.
 - What to do with queries that become malformed when something they mention is
   deleted.

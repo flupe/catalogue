@@ -85,6 +85,16 @@ fn only_owners_change_an_object() {
         as_user(db, "peio", |peio| peio.delete(id)).unwrap();
         assert!(not_found(as_user(db, "ana", |ana| ana.restore(id))));
         as_user(db, "peio", |peio| peio.restore(id)).unwrap();
+
+        // Only what is in the trash, and theirs, can be deleted for good.
+        as_user(db, "peio", |peio| peio.empty_trash(&[id])).unwrap();
+        assert!(as_user(db, "peio", |peio| Ok(peio.owned(id).is_ok())).unwrap());
+        as_user(db, "peio", |peio| peio.delete(id)).unwrap();
+        as_user(db, "ana", |ana| ana.empty_trash(&[id])).unwrap();
+        let in_trash = || as_user(db, "peio", |peio| Ok(peio.trash().count())).unwrap();
+        assert_eq!(in_trash(), 1);
+        as_user(db, "peio", |peio| peio.empty_trash(&[id])).unwrap();
+        assert_eq!(in_trash(), 0);
     });
 }
 

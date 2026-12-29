@@ -9,7 +9,7 @@ use super::{
     Page, creator,
     formula::formula as pretty,
     full_name,
-    icon::icon,
+    icon::{icon, trash_can},
     link, list,
     markdown::markdown,
     new_owner, person,
@@ -73,10 +73,13 @@ pub fn object(
                 @if object.key().is_some() { " " span.bubble { (full_name(viewer, object)) } }
             }
         }
-        p.info {
-            (origin(viewer, object))
-            // As in the form, which only they can open.
-            @if viewer.can_change(object) { ", visible to " (readers(viewer, object)) }
+        div.about {
+            p.info {
+                (origin(viewer, object))
+                // As in the form, which only they can open.
+                @if viewer.can_change(object) { ", visible to " (readers(viewer, object)) }
+            }
+            @if viewer.can_change(object) { (buttons(place, object)) }
         }
         dl.properties {
             (tagged_with(viewer, place, &trail, &tags))
@@ -90,9 +93,6 @@ pub fn object(
         @match object.kind() {
             Kind::Bookmark => {}
             kind => (inside(viewer, kind, place, &trail, direct, page)),
-        }
-        @if viewer.can_change(object) {
-            p { a.button href=(address::object_action(place, "edit")) { "Edit" } }
         }
         @if let Content::Bookmark { url } = &object.content {
             (versions(viewer, entry.id, url)?)
@@ -111,6 +111,23 @@ fn origin(viewer: &Viewer, object: &Object) -> Html {
     html! {
         "Owned by " (person(viewer, &object.owner))
         ", added by " (creator(viewer, object)) " on " (object.created)
+    }
+}
+
+/// What its owners can do with an object.
+fn buttons(place: &Place, object: &Object) -> Html {
+    html! {
+        div.buttons {
+            a.button href=(address::object_action(place, "edit")) { "Edit" }
+            // A home can't be deleted.
+            @if !object.is_home() {
+                form action=(address::object_action(place, "delete")) method="post" {
+                    button title="Move to the trash, where it can be restored" {
+                        (trash_can()) " Trash"
+                    }
+                }
+            }
+        }
     }
 }
 

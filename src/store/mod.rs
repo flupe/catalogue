@@ -11,7 +11,7 @@ mod types;
 
 pub use logins::{LastLogin, end_login, last_login, postpone_check, save_login, set_groups};
 pub use objects::{
-    Entry, Saved, add, add_tagging, description, remove_tagging, replace, set_trashed,
+    Entry, Saved, add, add_tagging, delete, description, remove_tagging, replace, set_trashed,
 };
 pub use open::{Pool, open, open_in_memory};
 pub use transaction::{Rows, Transaction, everything};

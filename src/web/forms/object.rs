@@ -25,7 +25,7 @@ pub struct ObjectForm<'a> {
 #[derive(Clone, Copy)]
 pub enum Purpose<'a> {
     New,
-    /// A home can't be deleted, and keeps its name and owner.
+    /// A home keeps its name and owner.
     Edit {
         place: &'a Place,
         is_home: bool,
@@ -137,7 +137,6 @@ impl<'a> ObjectForm<'a> {
                 }
             }
             @if let Some(results) = &self.preview { h2 { "Preview" } (results) }
-            @if let Purpose::Edit { place, is_home: false } = self.purpose { (delete(place)) }
         };
         Page::new(heading, contents).without_tree()
     }
@@ -261,16 +260,6 @@ pub fn readers(fields: &Fields) -> Html {
                     autocomplete="off" spellcheck="false" aria-label="Other people"
                     placeholder="~peio @cinema";
             }))
-        }
-    }
-}
-
-fn delete(place: &Place) -> Html {
-    html! {
-        h2 { "Delete" }
-        p.help { "It goes to the trash, where its owners can restore it." }
-        form.fields action=(address::object_action(place, "delete")) method="post" {
-            button { "Move to trash" }
         }
     }
 }
