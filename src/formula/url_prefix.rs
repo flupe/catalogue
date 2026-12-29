@@ -5,7 +5,7 @@ use std::fmt;
 use url::Url;
 
 /// What follows `url:`, a domain and the start of a path: `github.com/sqlite`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct UrlPrefix {
     pub(crate) host: String,
     /// Without a final slash.

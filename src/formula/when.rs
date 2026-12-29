@@ -6,7 +6,7 @@ use jiff::{ToSpan, civil::Date};
 
 /// A date in a formula. An age like `30d` is kept as it is, so that a saved query
 /// follows the current date.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum When {
     On(Date),
     DaysAgo(i32),

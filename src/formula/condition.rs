@@ -6,7 +6,7 @@ use crate::model::{Id, Kind, Name, Person};
 /// What a single word asks of an object. See the table in README.md.
 ///
 /// Tags and queries are mentioned by id, so that they can be renamed.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Condition {
     /// Inside this tag or query, at any depth.
     Under(Id),

@@ -19,7 +19,7 @@ pub use person::{InvalidPerson, Person};
 pub type Id = i64;
 
 /// What an object is. For `kind:` in formulas.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     Bookmark,
     Tag,
