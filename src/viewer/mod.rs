@@ -5,20 +5,17 @@
 
 mod inclusions;
 
-use std::{
-    cmp::Reverse,
-    collections::{BTreeSet, HashSet},
-};
+use std::{cmp::Reverse, collections::BTreeSet};
 
 use jiff::civil::Date;
-use rusqlite::{Result, Transaction};
+use rusqlite::Result;
 use url::Url;
 
 use crate::{
     engine::{Answer, Graph, View},
     formula::{Condition, Formula, Property, SyntaxError},
     model::{Content, Id, Key, Kind, Name, Object, Person},
-    store::{self, Entry},
+    store::{self, Entry, Transaction},
 };
 
 pub use inclusions::{Inclusions, Inherited};
@@ -77,16 +74,7 @@ impl<'a> Viewer<'a> {
     }
 
     pub fn latest_bookmarks(&self, limit: usize) -> Vec<&'a Entry> {
-        let mut bookmarks: Vec<_> = (self.view.all())
-            .filter(|entry| entry.object.kind() == Kind::Bookmark)
-            .collect();
-        // Put the latest first, in any order, to only sort these.
-        if limit < bookmarks.len() {
-            bookmarks.select_nth_unstable_by_key(limit, |entry| latest_first(entry));
-            bookmarks.truncate(limit);
-        }
-        bookmarks.sort_by_key(|entry| latest_first(entry));
-        bookmarks
+        self.view.latest_bookmarks().take(limit).collect()
     }
 
     /// The tags of an object.
@@ -119,14 +107,9 @@ impl<'a> Viewer<'a> {
 
     /// The people that appear on objects. Some may not be able to log in any more.
     pub fn people(&self) -> BTreeSet<String> {
-        let (mut people, mut creators) = (HashSet::new(), HashSet::new());
-        for Entry { object, .. } in self.view.all() {
-            people.extend(object.readers.iter().chain([&object.owner]));
-            creators.insert(&object.creator);
-        }
-        let creators = creators.into_iter().map(|name| format!("~{name}"));
-        creators
-            .chain(people.into_iter().map(Person::to_string))
+        self.view
+            .people()
+            .map(|person| person.to_string())
             .collect()
     }
 
@@ -137,9 +120,7 @@ impl<'a> Viewer<'a> {
 
     /// The tags and queries directly inside another: tags first, then by title.
     pub fn folders_in(&self, id: Id) -> Vec<&'a Entry> {
-        let mut folders: Vec<_> = (self.inside(id))
-            .filter(|entry| entry.object.kind() != Kind::Bookmark)
-            .collect();
+        let mut folders: Vec<_> = self.view.folders_in(id).collect();
         folders.sort_by_cached_key(|entry| (entry.object.kind() == Kind::Query, by_title(entry)));
         folders
     }

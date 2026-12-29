@@ -9,14 +9,28 @@ The catalogue is kept in memory, in `Graph`: all the objects, what is tagged
 with what, and who is in which group. Only the descriptions stay in the
 database, which remains the only place where things are saved.
 
-The graph never changes. After each change in the catalogue, a new one is read
-from the database, and replaces it at the moment when the change is saved. This
-is in `src/web/database.rs`. So a page always sees the graph and the database in
-the same state. There is also a new one each day, for conditions like
-`after:30d`.
+The graph also has indexes: for example, the set of objects that each person or
+group can read, or the bookmarks of each domain. So nothing needs to look at all
+the objects one by one.
+
+Everything is read when the site starts. Then, for each change:
+
+1. the functions of `src/store/` save it, and remember which rows they touched;
+2. these rows are read again from the database;
+3. the graph is locked, the change is confirmed in the database, and the graph
+   replaces the same rows, then runs the saved queries again.
+
+The first loading uses the same code as step 3, in `src/engine/load.rs`: it's a
+change where everything is new. Tests compare the graph after each kind of
+change with one that has just been loaded.
+
+A page locks the graph while it's made, but only against changes, so it sees the
+graph and the database in the same state. This is in `src/web/database.rs`.
+Everything is loaded again each day, for conditions like `after:30d`, or if an
+update fails in the middle.
 
 So if another program changes the database, restart the site. Otherwise, the
-site only sees it after the next change made there, or the next day.
+site only sees it the next day.
 
 Pages are made from the graph too, through `src/viewer/`. What someone can read
 is decided in one place, `src/engine/view.rs`.
@@ -35,7 +49,8 @@ set of objects:
 - `child:C`: what is tagged with C, or the results of C if it's a query;
 - `under:C`: the same, then the children of each tag and open query found, until
   there is nothing new;
-- the others, like `kind:tag`: all the objects are checked one by one.
+- the others, like `kind:tag`: a set that the graph already has, or a few of
+  its indexes, for addresses and dates.
 
 Most conditions don't depend on the results of saved queries: only `child:` and
 `under:` can, when there is a query on their way. What satisfies the others is
@@ -45,7 +60,7 @@ owner.
 ## Saved queries
 
 The results of a saved query depend on its owner, but not on who is looking. So
-they are all computed in advance, when the graph is loaded. Then a search only
+they are all computed in advance, after each change. Then a search only
 has one formula to run: its own.
 
 Saved queries can depend on each other, even in a loop. So we start with no
@@ -73,19 +88,16 @@ through the open queries that have it in their results.
 
 ## How fast it is
 
-Measured in December 2026, on a laptop, with 5,000 bookmarks, 200 tags and 40
-queries: a page takes about 3 ms, even with a search. Adding a bookmark takes
-about 16 ms, including the page that follows. More than half is to read the
-catalogue again from the database.
+Measured in December 2026, on a laptop, with more tags and queries when there
+are more bookmarks: from 200 tags and 40 queries, to 5,000 tags and 200 queries.
 
-With more bookmarks, and more tags and queries too:
+| Bookmarks | Memory | A page        | Adding a bookmark | Start  |
+|-----------|--------|---------------|-------------------|--------|
+| 5,000     | 20 MB  | under 1 ms    | 3 ms              | 0.03 s |
+| 20,000    | 35 MB  | 1 to 5 ms     | 3 ms              | 0.06 s |
+| 100,000   | 125 MB | 5 to 20 ms    | 20 ms             | 0.3 s  |
+| 500,000   | 560 MB | 12 to 150 ms  | 94 ms             | 1.6 s  |
 
-| Bookmarks | Memory        | A page        | Adding a bookmark |
-|-----------|---------------|---------------|-------------------|
-| 5,000     | 25 to 30 MB   | 2 to 3 ms     | 16 to 24 ms       |
-| 20,000    | 50 to 80 MB   | 5 to 7 ms     | 70 ms             |
-| 100,000   | 170 to 235 MB | 20 to 30 ms   | 440 ms            |
-| 500,000   | 0.7 to 1.2 GB | 120 to 260 ms | 2.7 s             |
-
-This is the memory of the whole program: about 1.5 KB for each object, and more
-during a change, when there are two graphs.
+Adding a bookmark includes the page that follows. The slowest pages are those of
+large tags, and searches with many results, because these are sorted by date.
+Memory is for the whole program: about 1 KB for each object.

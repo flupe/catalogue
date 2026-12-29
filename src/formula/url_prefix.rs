@@ -26,16 +26,16 @@ impl UrlPrefix {
         })
     }
 
+    /// Is it this domain, or a subdomain?
+    pub fn matches_host(&self, host: &str) -> bool {
+        host.strip_suffix(&self.host)
+            .is_some_and(|sub| sub.is_empty() || sub.ends_with('.'))
+    }
+
     /// Accepts subdomains, and cuts paths between segments only: `github.com/sqlite`
     /// doesn't match `github.com/sqlitebrowser`.
     pub fn matches(&self, url: &Url) -> bool {
-        let host = url.host_str().unwrap_or_default();
-
-        let same_host = host
-            .strip_suffix(&self.host)
-            .is_some_and(|sub| sub.is_empty() || sub.ends_with('.'));
-
-        same_host
+        self.matches_host(url.host_str().unwrap_or_default())
             && path_and_query(url)
                 .strip_prefix(&self.path)
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?']))

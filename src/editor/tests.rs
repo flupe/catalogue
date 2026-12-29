@@ -1,19 +1,19 @@
 //! Who can change what.
 
 use jiff::civil::date;
-use rusqlite::Transaction;
 
 use super::*;
 use crate::{
     engine::Graph,
     formula::{Condition, Formula},
+    store::Transaction,
 };
 
 /// Runs `f` with an empty catalogue, where Lucas and Peio are in `@cinema`, but not
 /// Ana.
 fn world(f: impl Fn(&Transaction)) {
     let mut db = store::open_in_memory().unwrap().get().unwrap();
-    let db = db.transaction().unwrap();
+    let db = db.transaction().unwrap().into();
     for user in ["lucas", "peio"] {
         store::set_groups(&db, user, &["@cinema".parse().unwrap()]).unwrap();
     }
@@ -23,9 +23,13 @@ fn world(f: impl Fn(&Transaction)) {
 /// Does something as this user.
 fn as_user<T>(db: &Transaction, user: &str, f: impl Fn(&Editor) -> Result<T>) -> Result<T> {
     let person = format!("~{user}").parse().unwrap();
-    let graph = Graph::load(db, date(2026, 1, 1))?;
-    let viewer = Viewer::new(db, &graph, person);
-    f(&Editor::new(&viewer)?)
+    let load = || Graph::load(db, date(2026, 1, 1)).unwrap();
+    let mut graph = load();
+    let result = f(&Editor::new(&Viewer::new(db, &graph, person))?);
+    // Whatever was changed, updating the graph is the same as loading it again.
+    graph.update(db.changes()?);
+    assert_eq!(graph, load());
+    result
 }
 
 fn tag(key: &str, owner: &str, readers: &[&str]) -> Object {

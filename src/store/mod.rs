@@ -6,12 +6,12 @@
 mod logins;
 mod objects;
 mod open;
+mod transaction;
 mod types;
 
-pub use logins::{
-    LastLogin, end_login, groups, last_login, postpone_check, save_login, set_groups,
-};
+pub use logins::{LastLogin, end_login, last_login, postpone_check, save_login, set_groups};
 pub use objects::{
-    Entry, add, add_tagging, description, objects, remove_tagging, replace, set_trashed, taggings,
+    Entry, Saved, add, add_tagging, description, remove_tagging, replace, set_trashed,
 };
 pub use open::{Pool, open, open_in_memory};
+pub use transaction::{Rows, Transaction, everything};

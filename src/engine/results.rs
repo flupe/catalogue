@@ -3,13 +3,12 @@
 use std::collections::{BTreeMap, HashMap};
 
 use super::{
-    Graph, Set,
+    Graph, Set, ids,
     view::{Prepared, View},
 };
 use crate::{
-    formula::Formula,
-    model::{Id, Person},
-    store::Entry,
+    formula::{Formula, Property},
+    model::{Id, Kind, Person},
 };
 
 /// What each query finds.
@@ -35,8 +34,11 @@ struct Query<'a> {
 /// This is the *alternating fixpoint*, for the well-founded semantics. It returns what
 /// is certain, then what is possible. The malformed queries are in neither.
 pub fn run_queries(graph: &Graph) -> (Results, Results) {
-    let saved = (graph.objects.values())
-        .filter_map(|Entry { id, object, .. }| Some((*id, &object.owner, object.formula()?)));
+    let saved = ids(&graph.having(&Property::Kind(Kind::Query)));
+    let saved = saved.iter().filter_map(|id| {
+        let object = &graph.objects[id].object;
+        Some((*id, &object.owner, object.formula()?))
+    });
     let mut views: HashMap<&Person, View> = HashMap::new();
     for (_, owner, _) in saved.clone() {
         views

@@ -22,7 +22,6 @@ use axum::{
     routing::{get, post},
 };
 use axum_login::{AuthManagerLayerBuilder, AuthSession, AuthUser, AuthnBackend, UserId};
-use rusqlite::Transaction;
 use serde::Deserialize;
 use tokio::sync::Mutex;
 use tower_sessions::{
@@ -36,7 +35,7 @@ use super::{Site, add_homes, database::Database, visitor::Visitor};
 use crate::{
     engine::Graph,
     model::Person,
-    store::{self, LastLogin},
+    store::{self, LastLogin, Transaction},
 };
 pub use provider::Config;
 use provider::{Attempt, Callback, Identity, Provider};

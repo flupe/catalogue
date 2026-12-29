@@ -1,7 +1,8 @@
 //! Who has logged in, their groups, and what is needed to update them.
 
-use rusqlite::{Connection, OptionalExtension, Result, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, Result, params};
 
+use super::Transaction;
 use crate::model::Person;
 
 /// The last login of a user.
@@ -54,9 +55,16 @@ pub fn end_login(db: &Transaction, user: &str) -> Result<()> {
 }
 
 /// Each user, whose name is without `~`, with one of their groups.
-pub fn groups(db: &Connection) -> Result<Vec<(String, Person)>> {
-    db.prepare_cached("SELECT user, person FROM membership")?
+pub(super) fn groups(db: &Connection) -> Result<Vec<(String, Person)>> {
+    db.prepare_cached("SELECT user, person FROM membership ORDER BY user, person")?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect()
+}
+
+/// The groups of a user, whose name is without `~`.
+pub(super) fn groups_of(db: &Connection, user: &str) -> Result<Vec<Person>> {
+    db.prepare_cached("SELECT person FROM membership WHERE user = ? ORDER BY person")?
+        .query_map([user], |row| row.get(0))?
         .collect()
 }
 
@@ -69,5 +77,6 @@ pub fn set_groups(db: &Transaction, user: &str, groups: &[Person]) -> Result<()>
             params![user, group],
         )?;
     }
+    db.changed(|changed| _ = changed.users.insert(user.to_owned()));
     Ok(())
 }

@@ -43,7 +43,7 @@ async fn count(database: &Database) -> (usize, usize) {
     let count = |db: &Transaction, graph: &Graph| {
         // Even if something is saved meanwhile, both must stay as they were at the start.
         thread::sleep(Duration::from_micros(500));
-        let saved = store::objects(db)?.0.len();
+        let saved = store::everything(db)?.objects.len();
         Ok::<_, Error>((saved, View::new(graph, &Person::Public).all().count()))
     };
     database.read(count).await.unwrap()
@@ -89,13 +89,28 @@ fn the_day_changes() {
         let become_old = || {
             let mut graph = database.graph.write().unwrap();
             let yesterday = graph.today - 1.day();
-            let db = &mut database.pool.get().unwrap();
-            *graph = Arc::new(Graph::load(&db.transaction().unwrap(), yesterday).unwrap());
+            *graph = Graph::load(&database.pool.get().unwrap(), yesterday).unwrap();
         };
         let date = |_: &Transaction, graph: &Graph| Ok::<_, Error>(graph.today);
         become_old();
         assert_eq!(database.write(date).await.unwrap(), today());
         become_old();
         assert_eq!(database.read(date).await.unwrap(), today());
+    });
+}
+
+#[test]
+fn a_failed_update_is_repaired() {
+    with_database("repair", async |database| {
+        database.write(add).await.unwrap();
+        let graph = database.graph.clone();
+        let failure = thread::spawn(move || {
+            let mut graph = graph.write().unwrap();
+            *graph =
+                Graph::load(&store::open_in_memory().unwrap().get().unwrap(), today()).unwrap();
+            panic!("on purpose, with a wrong graph");
+        });
+        assert!(failure.join().is_err());
+        assert_eq!(count(&database).await, (1, 1));
     });
 }

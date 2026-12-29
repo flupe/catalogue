@@ -61,7 +61,7 @@ impl FromStr for Kind {
 ///
 /// The description isn't there, because it can be long, and only the page of the object
 /// needs it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Object {
     pub title: String,
     /// Who can change it. The owner of a tag can also add it to objects.
@@ -75,7 +75,7 @@ pub struct Object {
 }
 
 /// What is specific to each kind of object.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Content {
     Bookmark {
         url: Url,

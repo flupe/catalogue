@@ -58,7 +58,7 @@ fn reads_a_file() {
 #[test]
 fn makes_tags_from_folders() {
     let mut db = store::open_in_memory().unwrap().get().unwrap();
-    let db = db.transaction().unwrap();
+    let db = store::Transaction::from(db.transaction().unwrap());
     let load = || Graph::load(&db, date(2026, 1, 1)).unwrap();
     let lucas: Person = "~lucas".parse().unwrap();
     let graph = load();

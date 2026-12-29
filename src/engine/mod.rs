@@ -10,15 +10,16 @@ mod results;
 mod tests;
 mod view;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use jiff::civil::Date;
 use roaring::RoaringTreemap;
 use url::Url;
 
 use crate::{
+    formula::Property,
     model::{Id, Key, Person},
-    store::Entry,
+    store::{Entry, Saved},
 };
 use results::Results;
 pub use view::View;
@@ -29,18 +30,25 @@ type Set = RoaringTreemap;
 
 /// The objects and their links. Only the descriptions aren't there.
 ///
-/// It never changes: another one is loaded when the catalogue does.
-#[derive(Debug)]
+/// The indexes don't contain what is in the trash, except for `tagged`.
+#[derive(Debug, PartialEq)]
 pub struct Graph {
     /// For conditions like `after:30d`.
     pub today: Date,
     objects: BTreeMap<Id, Entry>,
-    /// What was deleted, starting with the last one. For the rest, it doesn't exist.
-    trash: Vec<Entry>,
+    /// What was deleted. For the rest, it doesn't exist.
+    trash: BTreeMap<Id, Saved>,
     /// The tags and queries, by owner and name.
     named: HashMap<Person, HashMap<Key, Id>>,
-    /// The bookmarks with each address.
-    addresses: HashMap<Url, Vec<Id>>,
+    /// The objects with each property. Only [`Property::Kind`], `CreatedBy`, `OwnedBy`
+    /// and `ReadableBy`, which here doesn't include the groups of the person.
+    having: HashMap<Property, Set>,
+    /// The objects by date.
+    dates: BTreeSet<(Date, Id)>,
+    /// The bookmarks by address.
+    addresses: BTreeSet<(Url, Id)>,
+    /// The bookmarks of each domain.
+    hosts: HashMap<String, Set>,
     /// What is tagged with each tag.
     tagged: HashMap<Id, Set>,
     /// What `under:` opens when it meets it: the tags and the open queries.
@@ -52,6 +60,26 @@ pub struct Graph {
     certain: Results,
     /// The same, with the undecided objects.
     possible: Results,
+}
+
+impl Graph {
+    fn empty(today: Date) -> Self {
+        Self {
+            today,
+            objects: BTreeMap::new(),
+            trash: BTreeMap::new(),
+            named: HashMap::new(),
+            having: HashMap::new(),
+            dates: BTreeSet::new(),
+            addresses: BTreeSet::new(),
+            hosts: HashMap::new(),
+            tagged: HashMap::new(),
+            opened: Set::new(),
+            groups: HashMap::new(),
+            certain: Results::new(),
+            possible: Results::new(),
+        }
+    }
 }
 
 /// What a search finds, limited to what the person searching can read.

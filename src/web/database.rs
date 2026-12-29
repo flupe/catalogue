@@ -3,32 +3,36 @@
 #[cfg(test)]
 mod tests;
 
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use jiff::{ZonedDateTime, civil::Date};
-use rusqlite::{Connection, Transaction, TransactionBehavior};
+use rusqlite::{Connection, TransactionBehavior};
 
-use crate::{engine::Graph, error::Error, store::Pool};
+use crate::{
+    engine::Graph,
+    error::Error,
+    store::{Pool, Transaction},
+};
 
 /// The database. Requests can read it at the same time, but SQLite only lets one
 /// write at a time.
 ///
 /// All changes must go through [`Database::write`]: with another program, the graph
-/// wouldn't follow until the next change, or the next day.
+/// wouldn't follow until the next day.
 #[derive(Clone, Debug)]
 pub struct Database {
     pool: Pool,
-    /// The last version of the graph. It's replaced at the same moment as a change is
-    /// saved, so whoever holds the lock sees both in the same state.
-    graph: Arc<RwLock<Arc<Graph>>>,
+    /// Always in the same state as what is saved: nothing is saved without locking it.
+    /// So whoever reads it sees the same state in both.
+    graph: Arc<RwLock<Graph>>,
 }
 
 impl Database {
     pub fn new(pool: Pool) -> Result<Self, Error> {
-        let graph = Graph::load(&pool.get()?.transaction()?, today())?;
+        let graph = Graph::load(&*pool.get()?, today())?;
         Ok(Self {
             pool,
-            graph: Arc::new(RwLock::new(Arc::new(graph))),
+            graph: Arc::new(RwLock::new(graph)),
         })
     }
 
@@ -45,32 +49,11 @@ impl Database {
         in_thread(move || {
             // Waits if all the connections are in use.
             let mut db = this.pool.get().map_err(Error::from)?;
-            let (transaction, graph) = this.start_reading(&mut db)?;
-            f(&transaction, &graph)
+            let graph = this.graph_of_today(&db)?;
+            let transaction = db.transaction().map_err(Error::from)?;
+            f(&transaction.into(), &graph)
         })
         .await
-    }
-
-    fn start_reading<'a>(
-        &self,
-        db: &'a mut Connection,
-    ) -> Result<(Transaction<'a>, Arc<Graph>), Error> {
-        let (transaction, graph) = {
-            let graph = self.graph.read().unwrap_or_else(PoisonError::into_inner);
-            let transaction = db.transaction()?;
-            // The state that a transaction sees is only chosen when it first reads.
-            transaction.query_row("SELECT count(*) FROM sqlite_schema", [], |_| Ok(()))?;
-            (transaction, graph.clone())
-        };
-        let of_today = of_today(&transaction, &graph)?;
-        if !Arc::ptr_eq(&of_today, &graph) {
-            let mut current = self.graph.write().unwrap_or_else(PoisonError::into_inner);
-            // Otherwise, something was changed since, and there is a more recent one.
-            if Arc::ptr_eq(&current, &graph) {
-                *current = of_today.clone();
-            }
-        }
-        Ok((transaction, of_today))
     }
 
     /// Runs `f`, and cancels all its changes if it fails. The graph doesn't follow the
@@ -87,32 +70,44 @@ impl Database {
         in_thread(move || {
             let mut db = this.pool.get().map_err(Error::from)?;
             // Waits for the other writes from the start, rather than failing in the
-            // middle.
-            let transaction = db
+            // middle. The graph must not be locked meanwhile, because they need it.
+            let transaction: Transaction = db
                 .transaction_with_behavior(TransactionBehavior::Immediate)
-                .map_err(Error::from)?;
-            let graph = (this.graph.read())
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone();
-            let graph = of_today(&transaction, &graph)?;
-            let result = f(&transaction, &graph)?;
-            let new = Graph::load(&transaction, today()).map_err(Error::from)?;
-            let mut current = this.graph.write().unwrap_or_else(PoisonError::into_inner);
-            transaction.commit().map_err(Error::from)?;
-            *current = Arc::new(new);
+                .map_err(Error::from)?
+                .into();
+            let result = f(&transaction, &*this.graph_of_today(&transaction)?)?;
+            this.save(transaction)?;
             Ok(result)
         })
         .await
     }
-}
 
-/// The same graph, or a new one if it's from another day: conditions like `after:30d`, and
-/// the date of what is added, depend on it.
-fn of_today(db: &Transaction, graph: &Arc<Graph>) -> Result<Arc<Graph>, Error> {
-    if graph.today == today() {
-        Ok(graph.clone())
-    } else {
-        Ok(Arc::new(Graph::load(db, today())?))
+    /// Saves the changes, and updates the graph.
+    fn save(&self, transaction: Transaction) -> Result<(), Error> {
+        let changes = transaction.changes()?;
+        let mut graph = self.graph.write().unwrap_or_else(PoisonError::into_inner);
+        transaction.commit()?;
+        graph.update(changes);
+        Ok(())
+    }
+
+    /// The graph, loaded again if it's from another day: conditions like `after:30d`, and
+    /// the date of what is added, depend on it. Also if updating it has failed, because
+    /// it could then be wrong.
+    ///
+    /// Nothing can be saved until it's dropped.
+    fn graph_of_today(&self, db: &Connection) -> Result<RwLockReadGuard<'_, Graph>, Error> {
+        loop {
+            // It's an error after a panic in the middle of an update.
+            if let Ok(graph) = self.graph.read()
+                && graph.today == today()
+            {
+                return Ok(graph);
+            }
+            let mut graph = self.graph.write().unwrap_or_else(PoisonError::into_inner);
+            *graph = Graph::load(db, today())?;
+            self.graph.clear_poison();
+        }
     }
 }
 

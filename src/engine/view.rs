@@ -1,13 +1,19 @@
 //! What satisfies a formula, for someone.
 
-use std::{cell::RefCell, collections::HashMap, convert::Infallible};
+use std::{
+    cell::RefCell,
+    cmp::Reverse,
+    collections::HashMap,
+    convert::Infallible,
+    ops::Bound::{Excluded, Unbounded},
+};
 
 use url::Url;
 
 use super::{Answer, Graph, Set, ids, results::Results};
 use crate::{
     formula::{Condition, Expr, Formula, Property},
-    model::{Content, Id, Key, Kind, Object, Person},
+    model::{Content, Id, Key, Kind, Person},
     store::Entry,
 };
 
@@ -41,7 +47,7 @@ impl<'a> View<'a> {
         let identities = graph.identities(person);
         Self {
             graph,
-            visible: graph.all(|object| object.is_readable(&identities)),
+            visible: graph.readable(&identities),
             identities,
             known: RefCell::default(),
         }
@@ -54,8 +60,12 @@ impl<'a> View<'a> {
 
     /// What they own in the trash, starting with the last deleted.
     pub fn trash(&self) -> impl Iterator<Item = &'a Entry> {
-        let trash = self.graph.trash.iter();
-        trash.filter(|entry| self.identities.contains(&entry.object.owner))
+        let trash = self.graph.trash.values();
+        let mut mine: Vec<_> = trash
+            .filter(|saved| self.identities.contains(&saved.entry.object.owner))
+            .collect();
+        mine.sort_by_key(|saved| Reverse((&saved.trashed, saved.entry.id)));
+        mine.into_iter().map(|saved| &saved.entry)
     }
 
     /// All that they can read, starting with the oldest.
@@ -71,6 +81,24 @@ impl<'a> View<'a> {
         ids.filter_map(|id| self.get(*id))
     }
 
+    /// The bookmarks, starting with the latest.
+    pub fn latest_bookmarks(&self) -> impl Iterator<Item = &'a Entry> {
+        let entries = self.graph.dates.iter().rev();
+        let entries = entries.filter_map(|(_, id)| self.get(*id));
+        entries.filter(|entry| entry.object.kind() == Kind::Bookmark)
+    }
+
+    /// The people that appear on objects: owners, readers and creators.
+    pub fn people(&self) -> impl Iterator<Item = Person> {
+        let all = self.graph.having.iter();
+        let visible = all.filter(|(_, objects)| !objects.is_disjoint(&self.visible));
+        visible.filter_map(|(property, _)| match property {
+            Property::CreatedBy(name) => Some(Person::User(name.clone())),
+            Property::ReadableBy(person) => Some(person.clone()),
+            _ => None,
+        })
+    }
+
     /// The tag or query with this owner and name.
     pub fn named(&self, owner: &Person, key: &Key) -> Option<&'a Entry> {
         self.get(*self.graph.named.get(owner)?.get(key)?)
@@ -78,8 +106,9 @@ impl<'a> View<'a> {
 
     /// The bookmarks with this address.
     pub fn at_address(&self, url: &Url) -> impl Iterator<Item = &'a Entry> {
-        let ids = self.graph.addresses.get(url).into_iter().flatten();
-        ids.filter_map(|id| self.get(*id))
+        let all = (url.clone(), Id::MIN)..=(url.clone(), Id::MAX);
+        let entries = self.graph.addresses.range(all);
+        entries.filter_map(|(_, id)| self.get(*id))
     }
 
     /// The tags that are on an object.
@@ -111,6 +140,13 @@ impl<'a> View<'a> {
     pub fn inside(&self, id: Id) -> impl Iterator<Item = &'a Entry> {
         let children = self.children(id, &self.graph.certain);
         children.into_iter().filter_map(|id| self.get(id as Id))
+    }
+
+    /// The same, without the bookmarks.
+    pub fn folders_in(&self, id: Id) -> impl Iterator<Item = &'a Entry> {
+        let bookmarks = self.graph.having(&Property::Kind(Kind::Bookmark));
+        let folders = self.children(id, &self.graph.certain) - bookmarks;
+        folders.into_iter().filter_map(|id| self.get(id as Id))
     }
 
     /// Is this object in the results of a saved query, for its owner?
@@ -159,7 +195,7 @@ impl<'a> View<'a> {
                     Part::Found(found)
                 }
             }
-            Condition::Has(property) => Part::Found(&self.visible & &self.having(property)),
+            Condition::Has(property) => Part::Found(&self.visible & &self.graph.having(property)),
         }
     }
 
@@ -200,40 +236,46 @@ impl<'a> View<'a> {
         }
         found
     }
-
-    /// All the objects that have a property.
-    fn having(&self, property: &Property) -> Set {
-        let today = self.graph.today;
-        let graph = self.graph;
-        match property {
-            Property::Kind(kind) => graph.all(|object| object.kind() == *kind),
-            Property::Url(prefix) => graph.all(|object| match &object.content {
-                Content::Bookmark { url } => prefix.matches(url),
-                _ => false,
-            }),
-            Property::Before(when) => {
-                let date = when.date(today);
-                graph.all(|object| object.created < date)
-            }
-            Property::After(when) => {
-                let date = when.date(today);
-                graph.all(|object| object.created > date)
-            }
-            Property::CreatedBy(user) => graph.all(|object| object.creator == *user),
-            Property::OwnedBy(person) => graph.all(|object| object.owner == *person),
-            Property::ReadableBy(person) => {
-                let identities = graph.identities(person);
-                graph.all(|object| object.is_readable(&identities))
-            }
-        }
-    }
 }
 
 impl Graph {
-    /// The objects for which this is true, one by one.
-    fn all(&self, is_true: impl Fn(&Object) -> bool) -> Set {
-        let matching = (self.objects.values()).filter(|entry| is_true(&entry.object));
-        matching.map(|entry| entry.id as u64).collect()
+    /// All the objects that have a property.
+    pub(super) fn having(&self, property: &Property) -> Set {
+        match property {
+            Property::Kind(_) | Property::CreatedBy(_) | Property::OwnedBy(_) => {
+                self.having.get(property).cloned().unwrap_or_default()
+            }
+            Property::ReadableBy(person) => self.readable(&self.identities(person)),
+            Property::Url(prefix) => {
+                let hosts = self.hosts.iter();
+                let hosts = hosts.filter(|(host, _)| prefix.matches_host(host));
+                let ids = hosts.flat_map(|(_, bookmarks)| bookmarks);
+                ids.filter(|id| match &self.objects[&(*id as Id)].object.content {
+                    Content::Bookmark { url } => prefix.matches(url),
+                    _ => false,
+                })
+                .collect()
+            }
+            Property::Before(when) => {
+                let start = (when.date(self.today), Id::MIN);
+                self.dates
+                    .range(..start)
+                    .map(|(_, id)| *id as u64)
+                    .collect()
+            }
+            Property::After(when) => {
+                let end = (when.date(self.today), Id::MAX);
+                let after = self.dates.range((Excluded(end), Unbounded));
+                after.map(|(_, id)| *id as u64).collect()
+            }
+        }
+    }
+
+    /// What can be read by someone who counts as all of these `identities`.
+    fn readable(&self, identities: &[Person]) -> Set {
+        let sets = identities.iter();
+        sets.filter_map(|person| self.having.get(&Property::ReadableBy(person.clone())))
+            .fold(Set::new(), |all, objects| all | objects)
     }
 
     /// Everyone that `person` counts as: themselves, their groups, and everyone. They

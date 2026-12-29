@@ -24,11 +24,16 @@ use axum::{
     middleware,
     response::Response,
 };
-use rusqlite::Transaction;
 use tower_http::csrf::CsrfLayer;
 use url::Url;
 
-use crate::{editor::Editor, engine::Graph, model::Person, store::Pool, viewer::Viewer};
+use crate::{
+    editor::Editor,
+    engine::Graph,
+    model::Person,
+    store::{Pool, Transaction},
+    viewer::Viewer,
+};
 use database::Database;
 pub use livereload::with_livereload;
 pub use login::Config as LoginConfig;

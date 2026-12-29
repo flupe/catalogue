@@ -8,7 +8,6 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
 };
 use axum_login::AuthSession;
-use rusqlite::Transaction;
 
 use super::{
     Site,
@@ -23,6 +22,7 @@ use crate::{
     engine::Graph,
     error::{Error, Result},
     model::Person,
+    store::Transaction,
     viewer::Viewer,
 };
 

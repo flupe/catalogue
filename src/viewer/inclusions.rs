@@ -86,7 +86,7 @@ mod tests {
     fn same_as_under_and_child() {
         let mut db = store::open_in_memory().unwrap().get().unwrap();
         db.execute_batch(include_str!("../sample.sql")).unwrap();
-        let db = db.transaction().unwrap();
+        let db = store::Transaction::from(db.transaction().unwrap());
         let graph = Graph::load(&db, date(2026, 12, 31)).unwrap();
         for person in ["~lucas", "~peio", "public"] {
             let viewer = Viewer::new(&db, &graph, person.parse().unwrap());

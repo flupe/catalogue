@@ -1,15 +1,16 @@
 //! The examples of docs/semantics.md, then the permissions.
 
+use std::{cell::RefCell, slice};
+
 use jiff::civil::date;
 use r2d2::PooledConnection;
 use r2d2_sqlite::SqliteConnectionManager;
-use rusqlite::Transaction;
 
 use super::*;
 use crate::{
     formula::{Condition, Formula},
     model::{Content, Object},
-    store,
+    store::{self, Transaction},
 };
 
 /// Objects are identified by their title. Tags and queries also have it as key.
@@ -27,7 +28,7 @@ impl World {
     }
 
     fn change<T>(&self, f: impl FnOnce(&Transaction) -> rusqlite::Result<T>) -> T {
-        let transaction = self.0.unchecked_transaction().unwrap();
+        let transaction = self.0.unchecked_transaction().unwrap().into();
         let result = f(&transaction).unwrap();
         transaction.commit().unwrap();
         result
@@ -287,4 +288,77 @@ fn long_formula() {
     let w = World::new();
     let formula = "kind:tag ".repeat(crate::formula::MAX_LENGTH / 9);
     w.check("public", &formula, "movies", "");
+}
+
+/// Updating the graph after a change is the same as loading it again.
+#[test]
+fn updates() {
+    let w = World::new();
+    w.tag("@cinema", "watched", &["alien", "brazil"]);
+    w.open_query("public", "unseen", "kind:bookmark not under:movies");
+    w.query("~peio", "seen", "under:watched");
+    let [alien, movies, watched] = ["alien", "movies", "watched"].map(|title| w.id(title));
+    let group: Person = "@cinema".parse().unwrap();
+    let today = date(2026, 12, 31);
+    let load = || w.change(|db| Graph::load(db, today));
+    let graph = RefCell::new(load());
+    let check = |change: &dyn Fn(&Transaction, &Graph) -> rusqlite::Result<()>| {
+        let changes = w.change(|db| {
+            change(db, &graph.borrow())?;
+            db.changes()
+        });
+        graph.borrow_mut().update(changes);
+        let expected = load();
+        assert_eq!(*graph.borrow(), expected);
+    };
+    let edit = |id: Id, edit: &dyn Fn(&mut Object)| {
+        check(&|db, graph| {
+            let mut object = graph.objects[&id].object.clone();
+            edit(&mut object);
+            store::replace(db, id, &object, "")
+        });
+    };
+
+    check(&|db, _| store::set_groups(db, "peio", slice::from_ref(&group)));
+    check(&|db, _| store::remove_tagging(db, movies, alien));
+    check(&|db, _| store::add_tagging(db, movies, watched, "lucas", today));
+    edit(alien, &|it| {
+        it.owner = group.clone();
+        it.readers = vec![Person::Public];
+        it.content = Content::Bookmark {
+            url: "https://example.org/alien".parse().unwrap(),
+        };
+    });
+    edit(alien, &|it| it.readers.clear());
+    edit(w.id("unseen"), &|it| {
+        let (key, formula) = ("rest".parse().unwrap(), w.formula("child:movies"));
+        it.content = Content::Query {
+            key,
+            formula,
+            open: false,
+        };
+    });
+    // One takes the name of the other in the same change.
+    check(&|db, graph| {
+        let [mut old, mut new] = [movies, watched].map(|id| graph.objects[&id].object.clone());
+        old.content = Content::Tag {
+            key: "old".parse().unwrap(),
+        };
+        store::replace(db, movies, &old, "")?;
+        new.owner = Person::Public;
+        new.content = Content::Tag {
+            key: "movies".parse().unwrap(),
+        };
+        store::replace(db, watched, &new, "")
+    });
+    for trashed in [true, false] {
+        for id in [alien, watched] {
+            check(&|db, _| store::set_trashed(db, id, trashed));
+        }
+    }
+    check(&|db, graph| {
+        let copy = graph.objects[&alien].object.clone();
+        store::add(db, &copy, "").map(|_| ())
+    });
+    check(&|db, _| store::set_groups(db, "peio", &[]));
 }

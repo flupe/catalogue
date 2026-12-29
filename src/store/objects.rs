@@ -3,12 +3,13 @@
 use std::collections::HashMap;
 
 use jiff::civil::Date;
-use rusqlite::{Connection, Error, Result, Row, Transaction, params, types::Type};
+use rusqlite::{Connection, Error, Result, Row, params, types::Type};
 
+use super::Transaction;
 use crate::model::{Content, Id, Kind, Object, Person};
 
 /// An object, as it is in the database.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
     pub id: Id,
     /// Increases when the object is replaced.
@@ -16,37 +17,53 @@ pub struct Entry {
     pub object: Object,
 }
 
-/// All the objects, then what is in the trash, starting with the last deleted.
-pub fn objects(db: &Connection) -> Result<(Vec<Entry>, Vec<Entry>)> {
+/// An object that is in the catalogue or in the trash.
+#[derive(Debug, PartialEq)]
+pub struct Saved {
+    pub entry: Entry,
+    /// When it was deleted, in a format that sorts correctly.
+    pub trashed: Option<String>,
+}
+
+/// What is read of each object. Not the descriptions, which can be long.
+const COLUMNS: &str = "id, kind, title, owner, creator, created, trashed, url, key, formula, open, \
+                       version";
+
+pub(super) fn all_saved(db: &Connection) -> Result<Vec<Saved>> {
     let mut readers: HashMap<Id, Vec<Person>> = HashMap::new();
     for reader in db
-        .prepare_cached("SELECT object, person FROM reader")?
+        .prepare("SELECT object, person FROM reader ORDER BY object, person")?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
     {
         let (object, person) = reader?;
         readers.entry(object).or_default().push(person);
     }
-    let (mut objects, mut trash) = (vec![], vec![]);
-    // Not the descriptions, which can be long.
-    let mut all = db.prepare_cached(
-        "SELECT id, kind, title, owner, creator, created, trashed, url, key, formula, open, version \
-         FROM object ORDER BY trashed DESC, id DESC",
-    )?;
-    let mut rows = all.query([])?;
-    while let Some(row) = rows.next()? {
-        let readers = readers.remove(&row.get("id")?).unwrap_or_default();
-        let is_trashed = row.get::<_, Option<String>>("trashed")?.is_some();
-        let list = if is_trashed { &mut trash } else { &mut objects };
-        list.push(read_entry(row, readers)?);
-    }
-    Ok((objects, trash))
+    db.prepare(&format!("SELECT {COLUMNS} FROM object"))?
+        .query_map([], |row| {
+            read_saved(row, readers.remove(&row.get("id")?).unwrap_or_default())
+        })?
+        .collect()
 }
 
-/// Each tag, with something tagged with it. Either can be in the trash.
-pub fn taggings(db: &Connection) -> Result<Vec<(Id, Id)>> {
-    db.prepare_cached("SELECT tag, target FROM tagging")?
+pub(super) fn saved(db: &Connection, id: Id) -> Result<Saved> {
+    let readers = db
+        .prepare_cached("SELECT person FROM reader WHERE object = ? ORDER BY person")?
+        .query_map([id], |row| row.get(0))?
+        .collect::<Result<_>>()?;
+    db.prepare_cached(&format!("SELECT {COLUMNS} FROM object WHERE id = ?"))?
+        .query_row([id], |row| read_saved(row, readers))
+}
+
+/// Each tag, with something tagged with it.
+pub(super) fn taggings(db: &Connection) -> Result<Vec<(Id, Id)>> {
+    db.prepare("SELECT tag, target FROM tagging")?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
         .collect()
+}
+
+pub(super) fn is_tagged(db: &Connection, tag: Id, target: Id) -> Result<bool> {
+    db.prepare_cached("SELECT 1 FROM tagging WHERE tag = ? AND target = ?")?
+        .exists([tag, target])
 }
 
 /// The description of an object, in Markdown.
@@ -55,7 +72,7 @@ pub fn description(db: &Connection, id: Id) -> Result<String> {
         .query_row([id], |row| row.get(0))
 }
 
-fn read_entry(row: &Row, readers: Vec<Person>) -> Result<Entry> {
+fn read_saved(row: &Row, readers: Vec<Person>) -> Result<Saved> {
     let content = match row.get("kind")? {
         Kind::Bookmark => Content::Bookmark {
             url: row.get("url")?,
@@ -69,7 +86,7 @@ fn read_entry(row: &Row, readers: Vec<Person>) -> Result<Entry> {
             open: row.get("open")?,
         },
     };
-    Ok(Entry {
+    let entry = Entry {
         id: row.get("id")?,
         version: row.get("version")?,
         object: Object {
@@ -80,6 +97,10 @@ fn read_entry(row: &Row, readers: Vec<Person>) -> Result<Entry> {
             created: read_date(row, "created")?,
             content,
         },
+    };
+    Ok(Saved {
+        entry,
+        trashed: row.get("trashed")?,
     })
 }
 
@@ -141,6 +162,7 @@ fn save(db: &Transaction, id: Option<Id>, object: &Object, description: &str) ->
         db.prepare_cached("INSERT OR IGNORE INTO reader VALUES (?, ?)")?
             .execute(params![id, reader])?;
     }
+    db.changed(|changed| _ = changed.objects.insert(id));
     Ok(id)
 }
 
@@ -154,6 +176,7 @@ pub fn add_tagging(
 ) -> Result<()> {
     db.prepare_cached("INSERT OR IGNORE INTO tagging VALUES (?, ?, ?, ?)")?
         .execute(params![tag, target, creator, created.to_string()])?;
+    db.changed(|changed| _ = changed.taggings.insert((tag, target)));
     Ok(())
 }
 
@@ -163,6 +186,7 @@ pub fn remove_tagging(db: &Transaction, tag: Id, target: Id) -> Result<()> {
         "DELETE FROM tagging WHERE tag = ? AND target = ?",
         [tag, target],
     )?;
+    db.changed(|changed| _ = changed.taggings.insert((tag, target)));
     Ok(())
 }
 
@@ -172,5 +196,6 @@ pub fn set_trashed(db: &Transaction, id: Id, trashed: bool) -> Result<()> {
         "UPDATE object SET trashed = iif(?, datetime('now'), NULL) WHERE id = ?",
         params![trashed, id],
     )?;
+    db.changed(|changed| _ = changed.objects.insert(id));
     Ok(())
 }
