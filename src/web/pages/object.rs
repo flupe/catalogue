@@ -19,7 +19,7 @@ use super::{
 use crate::{
     editor::is_web,
     error::Result,
-    formula::{Condition, Formula},
+    formula::{Condition, Formula, Property},
     model::{Content, Id, Kind, Object, Person},
     store::Entry,
     viewer::{Displayed, Inclusions, Inherited, Viewer},
@@ -283,7 +283,7 @@ fn query(viewer: &Viewer, formula: &Formula, open: bool) -> Html {
 fn inside(viewer: &Viewer, place: &Place, trail: &Trail, direct: bool, page: usize) -> Html {
     let child = || Formula::Is(Condition::Child(place.id));
     let under = || Formula::Is(Condition::Under(place.id));
-    let is_bookmark = || Formula::Is(Condition::Kind(Kind::Bookmark));
+    let is_bookmark = || Formula::Is(Condition::Has(Property::Kind(Kind::Bookmark)));
     let (Some(named), Some(direct_bookmarks), Some(all_bookmarks)) = (
         viewer.search(&child().and(is_bookmark().negate())),
         viewer.search(&child().and(is_bookmark())),

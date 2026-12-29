@@ -16,7 +16,7 @@ use url::Url;
 
 use crate::{
     engine::{Answer, Graph, View},
-    formula::{Condition, Formula, SyntaxError},
+    formula::{Condition, Formula, Property, SyntaxError},
     model::{Content, Id, Key, Kind, Name, Object, Person},
     store::{self, Entry},
 };
@@ -171,7 +171,8 @@ impl<'a> Viewer<'a> {
         let Some(home) = self.own_home() else {
             return Answer::default();
         };
-        let mine = Formula::Is(Condition::OwnedBy(self.person.clone()));
+        let mine = Property::OwnedBy(self.person.clone());
+        let mine = Formula::Is(Condition::Has(mine));
         let filed = Formula::Is(Condition::Under(home));
         let mut answer = self.search(&mine.and(filed.negate())).unwrap_or_default();
         answer.results.retain(|id| *id != home);

@@ -12,6 +12,12 @@ pub enum Condition {
     Under(Id),
     /// Directly inside this tag or query.
     Child(Id),
+    Has(Property),
+}
+
+/// What only depends on the object, and not on what contains it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Property {
     /// Of a given kind.
     Kind(Kind),
     /// Matching a given URL prefix.
@@ -50,52 +56,56 @@ impl Condition {
             (true, Person::User(_)) => Ok(me.clone()),
             (true, _) => Err("\"me\" is only possible when signed in".to_owned()),
         };
-        Ok(match field.to_ascii_lowercase().as_str() {
-            "under" => Self::Under(object()?),
-            "child" => Self::Child(object()?),
-            "kind" => Self::Kind(value.parse().map_err(|e| format!("{e}"))?),
+        Ok(Self::Has(match field.to_ascii_lowercase().as_str() {
+            "under" => return Ok(Self::Under(object()?)),
+            "child" => return Ok(Self::Child(object()?)),
+            "kind" => Property::Kind(value.parse().map_err(|e| format!("{e}"))?),
             "url" => {
-                Self::Url(UrlPrefix::parse(value).ok_or_else(|| {
+                Property::Url(UrlPrefix::parse(value).ok_or_else(|| {
                     format!("invalid address {value:?}; example, without https://: url:example.org")
                 })?)
             }
-            "before" => Self::Before(When::parse(value)?),
-            "after" => Self::After(When::parse(value)?),
+            "before" => Property::Before(When::parse(value)?),
+            "after" => Property::After(When::parse(value)?),
             "created-by" => match person()? {
-                Person::User(name) => Self::CreatedBy(name),
+                Person::User(name) => Property::CreatedBy(name),
                 _ => return Err("only users create objects, not groups".to_owned()),
             },
-            "owned-by" => Self::OwnedBy(person()?),
-            "readable-by" => Self::ReadableBy(person()?),
+            "owned-by" => Property::OwnedBy(person()?),
+            "readable-by" => Property::ReadableBy(person()?),
             _ => return Err(format!("unknown condition \"{field}:\"")),
-        })
+        }))
     }
 
     /// What is before the `:`.
     pub fn field(&self) -> &'static str {
         match self {
-            Self::Under(_)      => "under",
-            Self::Child(_)      => "child",
-            Self::Kind(_)       => "kind",
-            Self::Url(_)        => "url",
-            Self::Before(_)     => "before",
-            Self::After(_)      => "after",
-            Self::CreatedBy(_)  => "created-by",
-            Self::OwnedBy(_)    => "owned-by",
-            Self::ReadableBy(_) => "readable-by",
+            Self::Under(_) => "under",
+            Self::Child(_) => "child",
+            Self::Has(property) => match property {
+                Property::Kind(_)       => "kind",
+                Property::Url(_)        => "url",
+                Property::Before(_)     => "before",
+                Property::After(_)      => "after",
+                Property::CreatedBy(_)  => "created-by",
+                Property::OwnedBy(_)    => "owned-by",
+                Property::ReadableBy(_) => "readable-by",
+            },
         }
     }
 
     /// `name` gives the full name of a tag or query.
     pub(super) fn write(&self, name: &impl Fn(Id) -> String) -> String {
-        let field = self.field();
-        match self {
-            Self::Under(id) | Self::Child(id) => format!("{field}:{}", name(*id)),
-            Self::Kind(kind) => format!("{field}:{kind}"),
-            Self::Url(prefix) => format!("{field}:{prefix}"),
-            Self::Before(when) | Self::After(when) => format!("{field}:{when}"),
-            Self::CreatedBy(user) => format!("{field}:~{user}"),
-            Self::OwnedBy(person) | Self::ReadableBy(person) => format!("{field}:{person}"),
-        }
+        let value = match self {
+            Self::Under(id) | Self::Child(id) => name(*id),
+            Self::Has(property) => match property {
+                Property::Kind(kind) => kind.to_string(),
+                Property::Url(prefix) => prefix.to_string(),
+                Property::Before(when) | Property::After(when) => when.to_string(),
+                Property::CreatedBy(user) => format!("~{user}"),
+                Property::OwnedBy(person) | Property::ReadableBy(person) => person.to_string(),
+            },
+        };
+        format!("{}:{value}", self.field())
     }
 }

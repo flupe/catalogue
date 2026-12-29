@@ -5,7 +5,7 @@ use maud::{Html, html};
 
 use super::{icon::icon, owner_color, person};
 use crate::{
-    formula::{Condition, Expr, Formula},
+    formula::{Condition, Expr, Formula, Property},
     model::{Id, Kind, Object, Person},
     store::Entry,
     viewer::Viewer,
@@ -69,11 +69,13 @@ impl Writer<'_> {
                 span.field { (condition.field()) ":" }
                 @match condition {
                     Condition::Under(id) | Condition::Child(id) => (self.mention(*id)),
-                    Condition::Kind(kind) => (kind_name(*kind)),
-                    Condition::Url(prefix) => (prefix),
-                    Condition::Before(when) | Condition::After(when) => (when),
-                    Condition::CreatedBy(user) => (self.person(&Person::User(user.clone()))),
-                    Condition::OwnedBy(person) | Condition::ReadableBy(person) => (self.person(person)),
+                    Condition::Has(property) => @match property {
+                        Property::Kind(kind) => (kind_name(*kind)),
+                        Property::Url(prefix) => (prefix),
+                        Property::Before(when) | Property::After(when) => (when),
+                        Property::CreatedBy(user) => (self.person(&Person::User(user.clone()))),
+                        Property::OwnedBy(person) | Property::ReadableBy(person) => (self.person(person)),
+                    },
                 }
                 (end)
             }

@@ -14,7 +14,7 @@ mod when;
 use std::collections::BTreeSet;
 
 use crate::model::{Id, Name, Person};
-pub use condition::Condition;
+pub use condition::{Condition, Property};
 pub use url_prefix::UrlPrefix;
 pub use when::When;
 

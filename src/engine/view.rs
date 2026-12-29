@@ -6,7 +6,7 @@ use url::Url;
 
 use super::{Answer, Graph, Set, ids, results::Results};
 use crate::{
-    formula::{Condition, Expr, Formula},
+    formula::{Condition, Expr, Formula, Property},
     model::{Content, Id, Key, Kind, Object, Person},
     store::Entry,
 };
@@ -15,6 +15,7 @@ use crate::{
 pub type Prepared = Expr<Part>;
 
 /// A condition of a [`Prepared`] formula.
+#[derive(Clone)]
 pub enum Part {
     /// What satisfies the condition, when it doesn't depend on the queries.
     Found(Set),
@@ -31,8 +32,8 @@ pub struct View<'a> {
     pub identities: Vec<Person>,
     /// All that they can read.
     visible: Set,
-    /// What satisfies the conditions already met, unless they depend on the queries.
-    known: RefCell<HashMap<Condition, Set>>,
+    /// The conditions that are already prepared.
+    known: RefCell<HashMap<Condition, Part>>,
 }
 
 impl<'a> View<'a> {
@@ -121,46 +122,39 @@ impl<'a> View<'a> {
         })
     }
 
-    /// Finds what satisfies the conditions that don't depend on the queries.
+    /// Finds what satisfies the conditions that don't depend on the queries. This is only
+    /// done once for each condition, even for several formulas.
     pub fn prepare(&self, formula: &Formula) -> Prepared {
         let Ok(prepared) = formula.try_map(&mut |condition| {
-            let part = match (self.fixed(condition), condition) {
-                (Some(found), _) => Part::Found(found),
-                (None, Condition::Child(id)) => Part::Child(*id),
-                (None, Condition::Under(id)) => Part::Under(*id),
-                (None, _) => unreachable!("the others only depend on the objects"),
-            };
-            Ok::<_, Infallible>(part)
+            let known = self.known.borrow().get(condition).cloned();
+            Ok::<_, Infallible>(known.unwrap_or_else(|| {
+                let part = self.part(condition);
+                let mut known = self.known.borrow_mut();
+                known.insert(condition.clone(), part.clone());
+                part
+            }))
         });
         prepared
     }
 
-    /// What satisfies a condition, or `None` if it depends on the results of a query.
-    /// It's only computed once, even for several formulas.
-    fn fixed(&self, condition: &Condition) -> Option<Set> {
-        if let Some(found) = self.known.borrow().get(condition) {
-            return Some(found.clone());
-        }
+    fn part(&self, condition: &Condition) -> Part {
         let objects = &self.graph.objects;
         let is_query = |id| (objects.get(&id)).is_some_and(|it| it.object.kind() == Kind::Query);
-        let found = match condition {
-            Condition::Child(id) | Condition::Under(id) if is_query(*id) => return None,
-            Condition::Child(id) => self.children(*id, &Results::new()),
+        match condition {
+            Condition::Child(id) if is_query(*id) => Part::Child(*id),
+            Condition::Under(id) if is_query(*id) => Part::Under(*id),
+            Condition::Child(id) => Part::Found(self.children(*id, &Results::new())),
             Condition::Under(id) => {
                 let found = self.under(*id, &Results::new());
-                if ids(&(&found & &self.graph.opened))
-                    .into_iter()
-                    .any(is_query)
-                {
-                    return None;
+                let opened = ids(&(&found & &self.graph.opened));
+                if opened.into_iter().any(is_query) {
+                    Part::Under(*id)
+                } else {
+                    Part::Found(found)
                 }
-                found
             }
-            condition => &self.visible & &self.matching(condition),
-        };
-        let mut known = self.known.borrow_mut();
-        known.insert(condition.clone(), found.clone());
-        Some(found)
+            Condition::Has(property) => Part::Found(&self.visible & &self.having(property)),
+        }
     }
 
     /// The visible objects that satisfy a formula, given the results of the saved
@@ -201,28 +195,27 @@ impl<'a> View<'a> {
         found
     }
 
-    /// All that matches a condition that only depends on the object.
-    fn matching(&self, condition: &Condition) -> Set {
+    /// All the objects that have a property.
+    fn having(&self, property: &Property) -> Set {
         let today = self.graph.today;
         let graph = self.graph;
-        match condition {
-            Condition::Child(_) | Condition::Under(_) => unreachable!("these need the links"),
-            Condition::Kind(kind) => graph.all(|object| object.kind() == *kind),
-            Condition::Url(prefix) => graph.all(|object| match &object.content {
+        match property {
+            Property::Kind(kind) => graph.all(|object| object.kind() == *kind),
+            Property::Url(prefix) => graph.all(|object| match &object.content {
                 Content::Bookmark { url } => prefix.matches(url),
                 _ => false,
             }),
-            Condition::Before(when) => {
+            Property::Before(when) => {
                 let date = when.date(today);
                 graph.all(|object| object.created < date)
             }
-            Condition::After(when) => {
+            Property::After(when) => {
                 let date = when.date(today);
                 graph.all(|object| object.created > date)
             }
-            Condition::CreatedBy(user) => graph.all(|object| object.creator == *user),
-            Condition::OwnedBy(person) => graph.all(|object| object.owner == *person),
-            Condition::ReadableBy(person) => {
+            Property::CreatedBy(user) => graph.all(|object| object.creator == *user),
+            Property::OwnedBy(person) => graph.all(|object| object.owner == *person),
+            Property::ReadableBy(person) => {
                 let identities = graph.identities(person);
                 graph.all(|object| object.is_readable(&identities))
             }
