@@ -20,8 +20,9 @@ pub use when::When;
 
 /// Leaves of type `T`, combined with `and`, `or` and `not`.
 ///
-/// The same structure is used twice, with different leaves: the words of the text,
-/// then their meaning ([`Condition`]). [`Expr::try_map`] goes from one to the other.
+/// The same structure is used with different leaves: the words of the text, then their
+/// meaning ([`Condition`]), then what the engine needs to run them. [`Expr::try_map`]
+/// goes from one to the next.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Expr<T> {
     /// A leaf.

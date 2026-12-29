@@ -1,5 +1,7 @@
 //! What satisfies a formula, for someone.
 
+use std::convert::Infallible;
+
 use url::Url;
 
 use super::{Answer, Graph, Set, ids, results::Results};
@@ -8,6 +10,19 @@ use crate::{
     model::{Content, Id, Key, Kind, Object, Person},
     store::Entry,
 };
+
+/// A formula that is ready to run, as many times as needed.
+pub type Prepared = Expr<Part>;
+
+/// A condition of a [`Prepared`] formula.
+pub enum Part {
+    /// This one depends on the results of the queries.
+    Child(Id),
+    /// This one too.
+    Under(Id),
+    /// What satisfies any other condition, which is always the same.
+    Found(Set),
+}
 
 /// The catalogue from the point of view of someone. This is the only place that
 /// decides what they can read: the rest doesn't exist for them.
@@ -74,8 +89,9 @@ impl<'a> View<'a> {
         if !self.is_well_formed(formula, certain) {
             return None;
         }
-        let found = self.satisfying(formula, certain, possible);
-        let maybe = self.satisfying(formula, possible, certain);
+        let formula = self.prepare(formula);
+        let found = self.satisfying(&formula, certain, possible);
+        let maybe = self.satisfying(&formula, possible, certain);
         Some(Answer {
             undecided: ids(&(&maybe - &found)),
             results: ids(&found),
@@ -103,21 +119,33 @@ impl<'a> View<'a> {
         })
     }
 
+    /// Finds once what satisfies the conditions that only depend on the objects.
+    pub fn prepare(&self, formula: &Formula) -> Prepared {
+        let Ok(prepared) = formula.try_map(&mut |condition| {
+            Ok::<_, Infallible>(match condition {
+                Condition::Child(id) => Part::Child(*id),
+                Condition::Under(id) => Part::Under(*id),
+                condition => Part::Found(&self.visible & &self.matching(condition)),
+            })
+        });
+        prepared
+    }
+
     /// The visible objects that satisfy a formula, given the results of the saved
     /// queries.
     ///
     /// `inside_not` are the results to use inside a `not`. When looking for what is
     /// certain, we can only exclude an object if it's not even possible, and the other
     /// way around.
-    pub fn satisfying(&self, formula: &Formula, results: &Results, inside_not: &Results) -> Set {
+    pub fn satisfying(&self, formula: &Prepared, results: &Results, inside_not: &Results) -> Set {
         let satisfying = |part| self.satisfying(part, results, inside_not);
         match formula {
             Expr::Not(a) => &self.visible - &self.satisfying(a, inside_not, results),
             Expr::And(a, b) => &satisfying(a) & &satisfying(b),
             Expr::Or(a, b) => &satisfying(a) | &satisfying(b),
-            Expr::Is(Condition::Child(id)) => self.children(*id, results),
-            Expr::Is(Condition::Under(id)) => self.under(*id, results),
-            Expr::Is(condition) => &self.visible & &self.matching(condition),
+            Expr::Is(Part::Child(id)) => self.children(*id, results),
+            Expr::Is(Part::Under(id)) => self.under(*id, results),
+            Expr::Is(Part::Found(found)) => found.clone(),
         }
     }
 

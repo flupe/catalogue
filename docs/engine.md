@@ -35,7 +35,8 @@ set of objects:
 - `child:C`: what is tagged with C, or the results of C if it's a query;
 - `under:C`: the same, then the children of each tag and open query found, until
   there is nothing new;
-- the others, like `kind:tag`: all the objects are checked one by one.
+- the others, like `kind:tag`: all the objects are checked one by one. This only
+  depends on the objects, so it's done once, before running the formula.
 
 ## Saved queries
 
@@ -69,8 +70,8 @@ through the open queries that have it in their results.
 ## How fast it is
 
 Measured in December 2026, on a laptop, with 5,000 bookmarks, 200 tags and 40
-queries: a page takes about 3 ms, even with a search. A change takes about 30
-ms, mostly to run the queries again.
+queries: a page takes about 3 ms, even with a search. Adding a
+bookmark takes about 20 ms, including the page that follows.
 
 This grows with the number of objects multiplied by the number of queries. If
 changes become slow, the first thing to do is to only run again the queries that

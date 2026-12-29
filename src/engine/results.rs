@@ -2,7 +2,10 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use super::{Graph, Set, view::View};
+use super::{
+    Graph, Set,
+    view::{Prepared, View},
+};
 use crate::{
     formula::Formula,
     model::{Id, Person},
@@ -17,6 +20,8 @@ struct Query<'a> {
     id: Id,
     view: &'a View<'a>,
     formula: &'a Formula,
+    /// The same, ready to run.
+    prepared: Prepared,
 }
 
 /// Runs all the queries of a graph, starting from nothing being certain:
@@ -43,6 +48,7 @@ pub fn run_queries(graph: &Graph) -> (Results, Results) {
             id,
             view: &views[owner],
             formula,
+            prepared: views[owner].prepare(formula),
         })
         .collect();
 
@@ -83,7 +89,7 @@ fn run_until_stable(queries: &[Query], inside_not: &Results) -> Results {
             if !results.contains_key(&query.id) {
                 continue; // malformed
             }
-            let found = query.view.satisfying(query.formula, &results, inside_not);
+            let found = query.view.satisfying(&query.prepared, &results, inside_not);
             if results[&query.id] != found {
                 results.insert(query.id, found);
                 is_stable = false;
