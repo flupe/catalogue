@@ -36,21 +36,22 @@ impl FromStr for Person {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let invalid = || InvalidPerson(s.to_owned());
 
-        // TODO: make the check more consistent?
-        if s.is_empty()
-             || s.contains(|c: char| c.is_whitespace() || "/:()\"".contains(c)) {
+        // These characters would be ambiguous in a formula.
+        if s.contains(|c: char| c.is_whitespace() || "/:()\"".contains(c)) {
             return Err(invalid());
         }
 
         let lower = s.to_lowercase();
 
         match lower.as_str() {
-            "users"  => return Ok(Self::SignedUsers),
-            "public" => return Ok(Self::Public),
+            "users"  => Ok(Self::SignedUsers),
+            "public" => Ok(Self::Public),
+            // A prefix needs a name after it.
+            "~" | "@" => Err(invalid()),
             other => match (other.strip_prefix('~'), other.strip_prefix('@')) {
                 (Some(name), _) => Ok(Self::User(name.to_owned())),
                 (_, Some(name)) => Ok(Self::Group(name.to_owned())),
-                _ => return Err(invalid()),
+                _ => Err(invalid()),
             },
         }
     }
