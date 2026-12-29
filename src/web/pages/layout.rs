@@ -188,11 +188,12 @@ fn add() -> Html {
 fn account(header: &Header) -> Html {
     html! {
         div id="account" {
-            @if let Person::User(user) = &header.person {
+            @let person = &header.person;
+            @if person.is_user() {
                 @if let Some(home) = header.home {
-                    a href=(address::object(&home.into())) { (user) }
+                    a href=(address::object(&home.into())) title=(person) { (person) }
                 } @else {
-                    span { (user) }
+                    span title=(person) { (person) }
                 }
                 a.button.round href="/settings" title="Settings" aria-label="Settings" { (gear()) }
                 @if header.can_login {
