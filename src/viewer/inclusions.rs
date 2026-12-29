@@ -2,9 +2,6 @@
 //!
 //! This follows the rules of docs/semantics.md in the other direction. `under:` goes
 //! down from a tag, and this goes up from an object.
-//!
-//! This runs every query, but only on the object and on what may be above it, because
-//! nothing else matters: see [`engine::search_among`].
 
 use std::collections::{HashSet, VecDeque};
 
@@ -12,8 +9,6 @@ use rusqlite::Result;
 
 use super::Viewer;
 use crate::{
-    engine,
-    formula::{Condition, Formula},
     model::{Content, Id},
     store::Entry,
 };
@@ -37,15 +32,7 @@ pub struct Inherited {
 impl Viewer<'_> {
     /// What contains an object, as far as this person can see.
     pub fn inclusions(&self, id: Id) -> Result<Inclusions> {
-        let above = engine::all_above(self.db, id)?;
-        let mut queries = vec![];
-        for query in self.select("kind = 'query' ORDER BY title COLLATE NOCASE, id", &[])? {
-            let results = Formula::Is(Condition::Child(query.id));
-            // There are none if it's malformed.
-            let answer = engine::search_among(self.db, self.today, &self.person, &results, &above)?
-                .unwrap_or_default();
-            queries.push((query, HashSet::<Id>::from_iter(answer.results)));
-        }
+        let mut queries = self.select("kind = 'query' ORDER BY title COLLATE NOCASE, id", &[])?;
 
         // Go up, starting from the object. Each step finds what directly contains
         // `inside`, and continues from there. Closed queries lead nowhere.
@@ -66,19 +53,19 @@ impl Viewer<'_> {
                     inherited.push(Inherited { tag, through });
                 }
             }
-            for (query, results) in &queries {
+            for query in &queries {
                 let is_open = matches!(query.object.content, Content::Query { open: true, .. });
-                if is_open && results.contains(&inside) && found.insert(query.id) {
+                if is_open && self.graph.is_result(inside, query.id) && found.insert(query.id) {
                     to_climb.push_back((query.id, query.object.title.clone()));
                 }
             }
         }
 
-        queries.retain(|(query, results)| query.id != id && results.contains(&id));
+        queries.retain(|query| query.id != id && self.graph.is_result(id, query.id));
         Ok(Inclusions {
             tags,
             inherited,
-            queries: queries.into_iter().map(|(query, _)| query).collect(),
+            queries,
         })
     }
 }
@@ -88,7 +75,12 @@ mod tests {
     use jiff::civil::date;
 
     use super::*;
-    use crate::{model::Kind, store};
+    use crate::{
+        engine::Graph,
+        formula::{Condition, Formula},
+        model::Kind,
+        store,
+    };
 
     /// Going up finds the same as going down, in the made-up catalogue.
     #[test]
@@ -96,9 +88,15 @@ mod tests {
         let mut db = store::open_in_memory().unwrap().get().unwrap();
         db.execute_batch(include_str!("../sample.sql")).unwrap();
         let db = db.transaction().unwrap();
+        let graph = Graph::load(&db, date(2026, 12, 31)).unwrap();
         for person in ["~lucas", "~peio", "public"] {
-            let viewer = Viewer::new(&db, person.parse().unwrap(), date(2026, 12, 31)).unwrap();
+            let viewer = Viewer::new(&db, &graph, person.parse().unwrap()).unwrap();
             let all = viewer.select("true ORDER BY id", &[]).unwrap();
+            // The database and the graph agree on what can be read.
+            let is_tag = Formula::Is(Condition::Kind(Kind::Tag));
+            let anything = viewer.search(&is_tag.clone().or(is_tag.negate())).unwrap();
+            let ids: Vec<Id> = all.iter().map(|entry| entry.id).collect();
+            assert_eq!(anything.results, ids);
             for Entry { id, object, .. } in &all {
                 let Inclusions {
                     tags,
@@ -113,7 +111,7 @@ mod tests {
                         Kind::Tag => Condition::Under(container.id),
                         Kind::Query => Condition::Child(container.id),
                     };
-                    let answer = viewer.search(&Formula::Is(condition)).unwrap();
+                    let answer = viewer.search(&Formula::Is(condition));
                     container.id != *id && answer.unwrap_or_default().results.contains(id)
                 };
                 let down = all.iter().filter(contains).map(|entry| entry.id).collect();

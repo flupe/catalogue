@@ -4,10 +4,7 @@ use std::path::Path;
 
 use anyhow::ensure;
 use r2d2_sqlite::SqliteConnectionManager;
-use rusqlite::{Connection, Result, functions::FunctionFlags};
-use url::Url;
-
-use crate::formula::UrlPrefix;
+use rusqlite::{Connection, Result};
 
 /// The changes to the tables since the first version, in order: see the folder
 /// `migrations`. Never modify one that is already in use: add another.
@@ -55,21 +52,5 @@ fn create_tables(db: &mut Connection) -> anyhow::Result<()> {
 
 /// What SQLite forgets when a connection is closed.
 fn set_up(db: &mut Connection) -> Result<()> {
-    db.pragma_update(None, "foreign_keys", true)?;
-    // Makes `UrlPrefix::matches` available in SQL.
-    db.create_scalar_function(
-        "url_matches",
-        3,
-        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
-        |args| {
-            let prefix = UrlPrefix {
-                host: args.get(0)?,
-                path: args.get(1)?,
-            };
-            // Only bookmarks have an address.
-            let url: Option<String> = args.get(2)?;
-            let url = url.and_then(|url| Url::parse(&url).ok());
-            Ok(url.is_some_and(|url| prefix.matches(&url)))
-        },
-    )
+    db.pragma_update(None, "foreign_keys", true)
 }

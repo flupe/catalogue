@@ -24,12 +24,11 @@ use axum::{
     middleware,
     response::Response,
 };
-use jiff::ZonedDateTime;
 use rusqlite::Transaction;
 use tower_http::csrf::CsrfLayer;
 use url::Url;
 
-use crate::{editor::Editor, model::Person, store::Pool, viewer::Viewer};
+use crate::{editor::Editor, engine::Graph, model::Person, store::Pool, viewer::Viewer};
 use database::Database;
 pub use livereload::with_livereload;
 pub use login::Config as LoginConfig;
@@ -54,13 +53,14 @@ pub enum Access {
 
 /// `file` is the one of the database, where the sessions are kept too.
 pub async fn router(pool: Pool, file: Option<&Path>, access: Access) -> anyhow::Result<Router> {
-    let db = Database::new(pool);
+    let db = Database::new(pool)?;
     let routes = routes::routes();
     let (routes, default_viewer, url) = match access {
         Access::Always(person) => {
             if person.is_user() {
                 let user = person.clone();
-                db.write(move |db| add_homes(db, user)).await?;
+                db.write(move |db, graph| add_homes(db, graph, user))
+                    .await?;
             }
             (routes, person, None)
         }
@@ -84,8 +84,8 @@ pub async fn router(pool: Pool, file: Option<&Path>, access: Access) -> anyhow::
 }
 
 /// See [`Editor::add_homes`].
-fn add_homes(db: &Transaction, user: Person) -> anyhow::Result<()> {
-    let viewer = Viewer::new(db, user, ZonedDateTime::now().date())?;
+fn add_homes(db: &Transaction, graph: &Graph, user: Person) -> anyhow::Result<()> {
+    let viewer = Viewer::new(db, graph, user)?;
     Editor::new(&viewer)?.add_homes()?;
     Ok(())
 }

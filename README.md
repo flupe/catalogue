@@ -30,7 +30,8 @@ To see how to deploy it, see [Deployment](docs/deployment.md).
 
 Implemented in Rust. Page rendering is server-side.
 Minimal javascript for autocompletion and other (small) UI conveniences.
-Queries are run by SQLite at each request, and browsers only cache the files of `static/`.
+Everything is saved with SQLite. Queries are run in memory, as explained in
+[How queries are run](docs/engine.md). Browsers only cache the files of `static/`.
 
 To try the site with a made-up catalogue, without a login,
 seen by everyone or by user (who can also change it, until the server stops):
@@ -116,7 +117,7 @@ From the core to the pages:
 - `migrations/`: the tables of the database
 - `src/store/`: opens the database, reads and writes objects, and says who can
   read what
-- `src/engine/`: finds the results of queries, by translating them to SQL
+- `src/engine/`: finds the results of queries, in memory
 - `src/viewer/`: what someone can see. Pages read everything through it.
 - `src/import/`: adds the bookmarks exported by a browser
 - `src/editor.rs`: what someone can change. All changes go through it.

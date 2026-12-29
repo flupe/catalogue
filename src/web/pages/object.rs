@@ -298,9 +298,9 @@ fn inside(
     let under = || Formula::Is(Condition::Under(place.id));
     let is_bookmark = || Formula::Is(Condition::Kind(Kind::Bookmark));
     let (Some(named), Some(direct_bookmarks), Some(all_bookmarks)) = (
-        viewer.search(&child().and(is_bookmark().negate()))?,
-        viewer.search(&child().and(is_bookmark()))?,
-        viewer.search(&under().and(is_bookmark()))?,
+        viewer.search(&child().and(is_bookmark().negate())),
+        viewer.search(&child().and(is_bookmark())),
+        viewer.search(&under().and(is_bookmark())),
     ) else {
         return Ok(broken());
     };

@@ -1,0 +1,73 @@
+# How queries are run
+
+The rules are in [semantics.md](semantics.md). This is how `src/engine/` applies
+them.
+
+## The graph
+
+All that formulas can ask about is kept in memory, in `Graph`: the kind,
+address, date, creator, owner and readers of each object, what is tagged with
+what, and who is in which group. Titles and descriptions stay in the database,
+which remains the only place where things are saved.
+
+The graph never changes. After each change in the catalogue, a new one is read
+from the database, and replaces it at the moment when the change is saved. This
+is in `src/web/database.rs`. So a page always sees the graph and the database in
+the same state. There is also a new one each day, for conditions like
+`after:30d`.
+
+So if another program changes the database, restart the site. Otherwise, queries
+only see it after the next change made on the site, or the next day.
+
+## Running a formula
+
+A formula is run for someone, among what they can read. Each part of it gives a
+set of objects:
+
+- `a and b`, `a or b`: what is in both sets, or in any of them;
+- `not a`: all that they can read, except this set;
+- `child:C`: what is tagged with C, or the results of C if it's a query;
+- `under:C`: the same, then the children of each tag and open query found, until
+  there is nothing new;
+- the others, like `kind:tag`: all the objects are checked one by one.
+
+## Saved queries
+
+The results of a saved query depend on its owner, but not on who is looking. So
+they are all computed in advance, when the graph is loaded. Then a search only
+has one formula to run: its own.
+
+Saved queries can depend on each other, even in a loop. So we start with no
+result for any, and run them all again and again, until nothing changes.
+
+This isn't enough if there is a `not` in a loop, because adding a result to one
+query can remove one from another. So we compute two versions of the results:
+those that are **certain**, and those that are **possible**. For what is inside
+a `not`, each one uses the other:
+
+1. At first, nothing is certain.
+2. What is possible: exclude only what is certain.
+3. What is certain: exclude all that is possible.
+4. Start again from 2, until nothing changes.
+
+What is possible but not certain is undecided. This is the *alternating
+fixpoint* of Van Gelder, in `src/engine/results.rs`.
+
+## Finding what contains an object
+
+The page of an object shows the tags that it inherits, and the queries that it
+matches. For the queries, their results are already known. For the tags,
+`src/viewer/inclusions.rs` goes up from the object: through its tags, and
+through the open queries that have it in their results.
+
+## How fast it is
+
+Measured in December 2026, on a laptop, with 5,000 bookmarks, 200 tags and 40
+queries: a search takes less than 1 ms, and a page about 10 ms. A change takes
+about 30 ms, mostly to run the queries again.
+
+This grows with the number of objects multiplied by the number of queries. If
+changes become slow, the first thing to do is to only run again the queries that
+depend on another one that has changed.
+
+In memory, an object takes less than 1 KB, so all this is a few megabytes.

@@ -1,7 +1,7 @@
 use jiff::civil::date;
 
 use super::*;
-use crate::{store, viewer::Viewer};
+use crate::{engine::Graph, store, viewer::Viewer};
 
 /// As Firefox writes it, with less attributes. Chrome does the same.
 const FILE: &str = r#"<!DOCTYPE NETSCAPE-Bookmark-file-1>
@@ -59,7 +59,9 @@ fn reads_a_file() {
 fn makes_tags_from_folders() {
     let mut db = store::open_in_memory().unwrap().get().unwrap();
     let db = db.transaction().unwrap();
-    let viewer = Viewer::new(&db, "~lucas".parse().unwrap(), date(2026, 1, 1)).unwrap();
+    let load = || Graph::load(&db, date(2026, 1, 1)).unwrap();
+    let graph = load();
+    let viewer = Viewer::new(&db, &graph, "~lucas".parse().unwrap()).unwrap();
     let editor = Editor::new(&viewer).unwrap();
     editor.add_homes().unwrap();
     let home = viewer.own_home().unwrap().unwrap();
@@ -69,7 +71,11 @@ fn makes_tags_from_folders() {
         import.add(&read(FILE), true).unwrap();
         let count = |text: &str| {
             let formula = viewer.parse(text).unwrap().unwrap();
-            viewer.search(&formula).unwrap().unwrap().results.len()
+            load()
+                .search(&viewer.person, &formula)
+                .unwrap()
+                .results
+                .len()
         };
         assert_eq!(count("kind:bookmark"), 4);
         assert_eq!(count("child:home"), 5); // example.org, work, news-2, linux, kernel

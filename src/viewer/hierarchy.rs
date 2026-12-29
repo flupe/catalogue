@@ -51,13 +51,13 @@ impl Hierarchy {
         self.inside.get(&id).map_or(&[], Vec::as_slice)
     }
 
-    /// The tags and queries in the results of a query, by running it.
-    pub fn inside_query(&self, viewer: &Viewer, id: Id) -> Result<Vec<Id>> {
+    /// The tags and queries in the results of a query.
+    pub fn inside_query(&self, viewer: &Viewer, id: Id) -> Vec<Id> {
         let is_bookmark = Formula::Is(Condition::Kind(Kind::Bookmark));
         let results = Formula::Is(Condition::Child(id)).and(is_bookmark.negate());
-        let mut ids = viewer.search(&results)?.unwrap_or_default().results;
+        let mut ids = viewer.search(&results).unwrap_or_default().results;
         sort(&self.folders, &mut ids);
-        Ok(ids)
+        ids
     }
 }
 

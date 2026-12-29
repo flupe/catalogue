@@ -34,6 +34,7 @@ use url::Url;
 
 use super::{Site, add_homes, database::Database, visitor::Visitor};
 use crate::{
+    engine::Graph,
     model::Person,
     store::{self, LastLogin},
 };
@@ -76,14 +77,14 @@ impl Login {
 
     async fn save(&self, identity: Identity) -> anyhow::Result<()> {
         self.db
-            .write(move |db| {
+            .write(move |db, graph| {
                 let Identity {
                     name,
                     groups,
                     refresh_token,
                 } = identity;
                 store::save_login(db, &name, &groups, refresh_token.as_deref())?;
-                add_homes(db, Person::User(name))
+                add_homes(db, graph, Person::User(name))
             })
             .await
     }
@@ -91,7 +92,7 @@ impl Login {
     /// The last login of a user, and whether to ask the provider about them again.
     async fn last_login(&self, name: &str) -> anyhow::Result<Option<(LastLogin, bool)>> {
         let name = name.to_owned();
-        let read = move |db: &Transaction| anyhow::Ok(store::last_login(db, &name)?);
+        let read = move |db: &Transaction, _: &Graph| anyhow::Ok(store::last_login(db, &name)?);
         Ok(self.db.read(read).await?.map(|login| {
             let is_old = login.age >= MAX_AGE && login.refresh_token.is_some();
             (login, is_old)
@@ -109,12 +110,13 @@ impl Login {
             Ok(Some(identity)) if identity.name == name => self.save(identity).await,
             Ok(_) => {
                 tracing::info!("the provider wants ~{name} to log in again");
-                let end = move |db: &Transaction| Ok(store::end_login(db, &name)?);
+                let end = move |db: &Transaction, _: &Graph| Ok(store::end_login(db, &name)?);
                 self.db.write(end).await
             }
             Err(error) => {
                 tracing::warn!("can't update the groups of ~{name}: {error:#}");
-                let postpone = move |db: &Transaction| Ok(store::postpone_check(db, &name)?);
+                let postpone =
+                    move |db: &Transaction, _: &Graph| Ok(store::postpone_check(db, &name)?);
                 self.db.write(postpone).await
             }
         }

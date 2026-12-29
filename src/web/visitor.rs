@@ -8,7 +8,6 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
 };
 use axum_login::AuthSession;
-use jiff::ZonedDateTime;
 use rusqlite::Transaction;
 
 use super::{
@@ -21,6 +20,7 @@ use super::{
 };
 use crate::{
     editor::Editor,
+    engine::Graph,
     error::{Error, Result},
     model::Person,
     viewer::Viewer,
@@ -105,8 +105,8 @@ impl Visitor {
         page: impl FnOnce(&Viewer) -> Result<Page> + Send + 'static,
     ) -> Response {
         let mut header = self.header.clone();
-        let work = move |db: &Transaction| {
-            let viewer = Viewer::new(db, header.person.clone(), ZonedDateTime::now().date())?;
+        let work = move |db: &Transaction, graph: &Graph| {
+            let viewer = Viewer::new(db, graph, header.person.clone())?;
             let page = page(&viewer)?;
             header.home = viewer.own_home()?;
             let tree = (page.path.as_ref()).map(|path| pages::tree(&viewer, path));
@@ -135,8 +135,8 @@ impl Visitor {
                  come back here and reload the page to send it again.",
             );
         }
-        let work = move |db: &Transaction| {
-            let viewer = Viewer::new(db, person, ZonedDateTime::now().date())?;
+        let work = move |db: &Transaction, graph: &Graph| {
+            let viewer = Viewer::new(db, graph, person)?;
             action(&Editor::new(&viewer)?)
         };
         match self.site.db.write(work).await {

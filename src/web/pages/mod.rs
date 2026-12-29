@@ -33,7 +33,7 @@ pub use tree::tree;
 pub fn home(viewer: &Viewer) -> Result<Page> {
     let is_empty = match viewer.own_home()? {
         Some(home) => {
-            let inside = viewer.search(&Formula::Is(Condition::Child(home)))?;
+            let inside = viewer.search(&Formula::Is(Condition::Child(home)));
             inside.unwrap_or_default().results.is_empty()
         }
         None => false,

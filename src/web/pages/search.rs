@@ -39,7 +39,7 @@ pub fn syntax_error(text: &str, error: &SyntaxError) -> Html {
 
 /// The results of a formula. `text` is how it was typed.
 pub fn answer(viewer: &Viewer, text: &str, formula: &Formula, page: usize) -> Result<Html> {
-    let Some(answer) = viewer.search(formula)? else {
+    let Some(answer) = viewer.search(formula) else {
         return Ok(broken());
     };
     let count = answer.results.len();

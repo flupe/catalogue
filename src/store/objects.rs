@@ -88,7 +88,7 @@ fn read_entry(db: &Connection, row: &Row) -> Result<Entry> {
 }
 
 /// `rusqlite` can only read the dates of another version of `jiff`.
-fn read_date(row: &Row, column: &str) -> Result<Date> {
+pub fn read_date(row: &Row, column: &str) -> Result<Date> {
     let index = row.as_ref().column_index(column)?;
     (row.get_ref(index)?.as_str()?.parse())
         .map_err(|error| Error::FromSqlConversionFailure(index, Type::Text, Box::new(error)))

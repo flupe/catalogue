@@ -15,7 +15,7 @@ use jiff::civil::Date;
 use rusqlite::{Result, ToSql, Transaction, params_from_iter};
 
 use crate::{
-    engine::{self, Answer},
+    engine::{Answer, Graph},
     formula::{Condition, Formula, SyntaxError},
     model::{Content, Id, Key, Name, Object, Person},
     store::{self, Entry},
@@ -28,19 +28,22 @@ pub use inclusions::{Inclusions, Inherited};
 /// same transaction, so it's consistent.
 pub struct Viewer<'a> {
     pub(crate) db: &'a Transaction<'a>,
+    /// To run queries. In the same state as `db`, until something is changed.
+    graph: &'a Graph,
     pub person: Person,
     identities: Vec<Person>,
     pub today: Date,
 }
 
 impl<'a> Viewer<'a> {
-    pub fn new(db: &'a Transaction, person: Person, today: Date) -> Result<Self> {
+    pub fn new(db: &'a Transaction, graph: &'a Graph, person: Person) -> Result<Self> {
         let identities = store::identities(db, &person)?;
         Ok(Self {
             db,
+            graph,
             person,
             identities,
-            today,
+            today: graph.today,
         })
     }
 
@@ -195,7 +198,7 @@ impl<'a> Viewer<'a> {
         };
         let mine = Formula::Is(Condition::OwnedBy(self.person.clone()));
         let filed = Formula::Is(Condition::Under(home));
-        let mut answer = self.search(&mine.and(filed.negate()))?.unwrap_or_default();
+        let mut answer = self.search(&mine.and(filed.negate())).unwrap_or_default();
         answer.results.retain(|id| *id != home);
         Ok(answer)
     }
@@ -236,8 +239,8 @@ impl<'a> Viewer<'a> {
     }
 
     /// `None` if the formula is malformed.
-    pub fn search(&self, formula: &Formula) -> Result<Option<Answer>> {
-        engine::search(self.db, self.today, &self.person, formula)
+    pub fn search(&self, formula: &Formula) -> Option<Answer> {
+        self.graph.search(&self.person, formula)
     }
 }
 

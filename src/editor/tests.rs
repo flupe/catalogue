@@ -4,6 +4,7 @@ use jiff::civil::date;
 use rusqlite::Transaction;
 
 use super::*;
+use crate::engine::Graph;
 
 /// Runs `f` with an empty catalogue, where Lucas and Peio are in `@cinema`, but not
 /// Ana.
@@ -19,7 +20,8 @@ fn world(f: impl Fn(&Transaction)) {
 /// Does something as this user.
 fn as_user<T>(db: &Transaction, user: &str, f: impl Fn(&Editor) -> Result<T>) -> Result<T> {
     let person = format!("~{user}").parse().unwrap();
-    let viewer = Viewer::new(db, person, date(2026, 1, 1))?;
+    let graph = Graph::load(db, date(2026, 1, 1))?;
+    let viewer = Viewer::new(db, &graph, person)?;
     f(&Editor::new(&viewer)?)
 }
 
@@ -49,7 +51,8 @@ fn refused<T>(result: Result<T>) -> bool {
 fn visitors_change_nothing() {
     world(|db| {
         for person in [Person::Public, Person::SignedUsers] {
-            let viewer = Viewer::new(db, person, date(2026, 1, 1)).unwrap();
+            let graph = Graph::load(db, date(2026, 1, 1)).unwrap();
+            let viewer = Viewer::new(db, &graph, person).unwrap();
             assert!(not_found(Editor::new(&viewer).map(|_| ())));
         }
     });

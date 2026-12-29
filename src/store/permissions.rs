@@ -7,17 +7,24 @@ use crate::model::{Id, Person};
 /// Everyone that `person` counts as: themselves, their groups, and everyone. They
 /// can read an object if one of these is its owner or a reader.
 pub fn identities(db: &Connection, person: &Person) -> Result<Vec<Person>> {
+    let groups = match person {
+        Person::User(name) => db
+            .prepare_cached("SELECT person FROM membership WHERE user = ?")?
+            .query_map([name], |row| row.get(0))?
+            .collect::<Result<_>>()?,
+        _ => vec![],
+    };
+    Ok(counts_as(person, groups))
+}
+
+/// The same as [`identities`], for someone whose groups are known.
+pub fn counts_as(person: &Person, groups: Vec<Person>) -> Vec<Person> {
     let mut all = vec![person.clone()];
-    if let Person::User(name) = person {
-        let mut groups = db.prepare_cached("SELECT person FROM membership WHERE user = ?")?;
-        for group in groups.query_map([name], |row| row.get(0))? {
-            all.push(group?);
-        }
-    }
+    all.extend(groups);
     if *person != Person::Public {
         all.extend([Person::SignedUsers, Person::Public]);
     }
-    Ok(all)
+    all
 }
 
 /// Replaces the groups of a user, whose name is given without `~`.
@@ -35,8 +42,8 @@ pub fn set_groups(db: &Transaction, user: &str, groups: &[Person]) -> Result<()>
 /// The SQL condition for a row of `object` to be readable. `identities` are the
 /// names of the SQL parameters that contain the [`identities`] of the person.
 ///
-/// This is the only place that decides who can read what. What is in the trash
-/// isn't readable, so it doesn't exist for anyone.
+/// What is in the trash isn't readable, so it doesn't exist for anyone. The only other
+/// place that decides who can read what is `src/engine/view.rs`, for queries.
 pub fn readable(identities: &[String]) -> String {
     let persons = identities.join(", ");
     format!(

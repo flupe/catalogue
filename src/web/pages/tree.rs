@@ -59,7 +59,7 @@ pub fn tree(viewer: &Viewer, here: &Trail) -> Result<Html> {
         let is_open = here.ids().starts_with(&path);
         let inside = match entry.object.kind() {
             // Running them all would be slow.
-            Kind::Query if is_open => hierarchy.inside_query(viewer, id)?,
+            Kind::Query if is_open => hierarchy.inside_query(viewer, id),
             Kind::Tag if is_open || nodes.len() < MAX_NODES => hierarchy.inside_tag(id).to_vec(),
             _ => vec![],
         };
@@ -86,7 +86,7 @@ pub fn tree(viewer: &Viewer, here: &Trail) -> Result<Html> {
 }
 
 fn has_something(viewer: &Viewer, home: Id) -> Result<bool> {
-    let answer = viewer.search(&Formula::Is(Condition::Child(home)))?;
+    let answer = viewer.search(&Formula::Is(Condition::Child(home)));
     Ok(!answer.unwrap_or_default().results.is_empty())
 }
 
