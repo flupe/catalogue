@@ -68,7 +68,7 @@ struct Parameters {
     q: String,
     /// Part of a long list, from 1. It's 0 if it's missing, which shows the first.
     page: usize,
-    /// On a tag or query: only the bookmarks directly inside.
+    /// On a tag: only the bookmarks directly inside.
     direct: bool,
 }
 

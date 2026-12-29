@@ -29,8 +29,8 @@ use crate::{
     },
 };
 
-/// On a tag or query, `direct` limits the bookmarks to those directly inside, and
-/// `page` is the part of them to show, from 1.
+/// On a tag, `direct` limits the bookmarks to those directly inside. `page` is the part
+/// of the bookmarks to show, from 1.
 pub fn object(
     viewer: &Viewer,
     entry: &Entry,
@@ -89,7 +89,7 @@ pub fn object(
         (description(viewer, entry)?)
         @match object.kind() {
             Kind::Bookmark => {}
-            Kind::Tag | Kind::Query => (inside(viewer, place, &trail, direct, page)),
+            kind => (inside(viewer, kind, place, &trail, direct, page)),
         }
         @if viewer.can_change(object) {
             p { a.button href=(address::object_action(place, "edit")) { "Edit" } }
@@ -278,16 +278,28 @@ fn query(viewer: &Viewer, formula: &Formula, open: bool) -> Html {
     }
 }
 
-/// What a tag or query contains: the tags and queries directly inside, to walk down,
-/// then the bookmarks, by default at any depth.
-fn inside(viewer: &Viewer, place: &Place, trail: &Trail, direct: bool, page: usize) -> Html {
+/// What a tag contains: the tags and queries directly inside, to walk down, then the
+/// bookmarks, by default at any depth. For a query, only its results.
+fn inside(
+    viewer: &Viewer,
+    kind: Kind,
+    place: &Place,
+    trail: &Trail,
+    direct: bool,
+    page: usize,
+) -> Html {
     let child = || Formula::Is(Condition::Child(place.id));
     let under = || Formula::Is(Condition::Under(place.id));
+    let all = if kind == Kind::Query {
+        child()
+    } else {
+        under()
+    };
     let is_bookmark = || Formula::Is(Condition::Has(Property::Kind(Kind::Bookmark)));
     let (Some(named), Some(direct_bookmarks), Some(all_bookmarks)) = (
         viewer.search(&child().and(is_bookmark().negate())),
         viewer.search(&child().and(is_bookmark())),
-        viewer.search(&under().and(is_bookmark())),
+        viewer.search(&all.and(is_bookmark())),
     ) else {
         return broken();
     };

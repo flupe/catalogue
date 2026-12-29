@@ -222,6 +222,9 @@ created-by:me after:30d
 - Everyone sees their own version of the hierarchy, built only from what they can read.
   Something reachable only through a tag you can't see doesn't appear there for you.
 - The page of an object shows its tags, those that it inherits from them (except homes), and the queries that it matches.
+- The page of a tag shows the tags and queries directly inside, then the
+  bookmarks under it, at any depth. The page of a query only shows its results:
+  if one is a tag, what it contains is on the page of that tag.
 - Anyone can organise shared tags their own way, by tagging them with their own tags.
 - Whoever can add to a tag also adds to everything above it.
   If Peio puts `public/sci-fi` under `~peio/movies`,
