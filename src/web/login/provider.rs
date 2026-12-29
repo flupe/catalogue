@@ -132,11 +132,6 @@ impl Provider {
         Ok((provider, client.set_redirect_uri(redirect)))
     }
 
-    /// Address of our site.
-    pub fn site(&self) -> &Url {
-        &self.config.url
-    }
-
     /// Returns where to send the browser, and what to remember until it's back.
     pub async fn start(&self, back: String) -> anyhow::Result<(Url, Attempt)> {
         let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();

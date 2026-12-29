@@ -191,12 +191,18 @@ fn account(header: &Header) -> Html {
         div id="account" {
             @let person = &header.person;
             @if person.is_user() {
+                // From the settings themselves, still the page before.
+                @let settings = if header.address.starts_with("/settings") {
+                    header.address.clone()
+                } else {
+                    address::settings(&header.address)
+                };
                 @if let Some(home) = header.home {
                     a href=(address::object(&home.into())) title=(person) { (person) }
                 } @else {
                     span title=(person) { (person) }
                 }
-                a.button.round href="/settings" title="Settings" aria-label="Settings" { (gear()) }
+                a.button.round href=(settings) title="Settings" aria-label="Settings" { (gear()) }
                 @if header.can_login {
                     form action="/logout" method="post" { button { "Log out" } }
                 } @else {

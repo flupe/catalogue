@@ -29,9 +29,8 @@ use tower_sessions::{
     cookie::{SameSite, time::Duration},
 };
 use tower_sessions_rusqlite_store::{RusqliteStore, tokio_rusqlite};
-use url::Url;
 
-use super::{Site, add_homes, database::Database, monitoring, visitor::Visitor};
+use super::{Site, add_homes, address, database::Database, monitoring, visitor::Visitor};
 use crate::{
     engine::Graph,
     model::Person,
@@ -232,7 +231,7 @@ async fn start(
 ) -> Response {
     let provider = &auth.backend().provider;
     let start = async || {
-        let (address, attempt) = provider.start(local_page(provider.site(), &to)).await?;
+        let (address, attempt) = provider.start(address::local(&to)).await?;
         session.insert(ATTEMPT, attempt).await?;
         anyhow::Ok(address)
     };
@@ -275,19 +274,4 @@ fn failed(visitor: &Visitor, error: &anyhow::Error) -> Response {
         StatusCode::BAD_GATEWAY,
         "Logging in didn't work. You can try again, or keep browsing without an account.",
     )
-}
-
-/// Where to go after a login: the address of a page of this site, without the
-/// domain. If it's one of another site, returns the home page instead: a link to our
-/// login must not lead there. The same goes for the pages of the login itself.
-fn local_page(site: &Url, page: &str) -> String {
-    match site.join(page) {
-        Ok(url)
-            if url.origin() == site.origin()
-                && !["/login", "/auth/callback"].contains(&url.path()) =>
-        {
-            url[url::Position::BeforePath..url::Position::AfterQuery].to_owned()
-        }
-        _ => "/".to_owned(),
-    }
 }

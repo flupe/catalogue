@@ -1,7 +1,7 @@
 //! The addresses of our pages, for links and forms. See `routes.rs` for what is
 //! there.
 
-use url::form_urlencoded;
+use url::{Position, Url, form_urlencoded};
 
 use super::place::Place;
 
@@ -49,6 +49,29 @@ pub fn new_query(formula: &str) -> String {
 /// `back` is where to go after the login.
 pub fn login(back: &str) -> String {
     with_parameters("/login", &[("to", back)])
+}
+
+/// `back` is where to go after having saved them.
+pub fn settings(back: &str) -> String {
+    with_parameters("/settings", &[("back", back)])
+}
+
+/// Where to go back to, when the address comes from a link or a form: only a page of this
+/// site, without the domain. Otherwise, returns the home page: our links must not lead to
+/// another site. The same goes for the pages of the login.
+pub fn local(page: &str) -> String {
+    let site = Url::parse("http://localhost").expect("this is valid");
+    match site.join(page) {
+        Ok(url)
+            if url.origin() == site.origin()
+                // Browsers would take what follows for a domain.
+                && !url.path().starts_with("//")
+                && !["/login", "/auth/callback"].contains(&url.path()) =>
+        {
+            url[Position::BeforePath..Position::AfterQuery].to_owned()
+        }
+        _ => "/".to_owned(),
+    }
 }
 
 /// Adds the path that was followed, if there is one.

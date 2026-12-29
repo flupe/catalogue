@@ -120,9 +120,15 @@ async fn empty_trash(visitor: Visitor, Form(EmptyTrash { ids }): Form<EmptyTrash
         .await
 }
 
-async fn settings(visitor: Visitor) -> Response {
+#[derive(Deserialize)]
+struct Back {
+    #[serde(default)]
+    back: String,
+}
+
+async fn settings(visitor: Visitor, Query(Back { back }): Query<Back>) -> Response {
     visitor
-        .show_to_user(|editor| Ok(Settings::of(editor.viewer)?.page(None)))
+        .show_to_user(|editor| Ok(Settings::of(editor.viewer, back)?.page(None)))
         .await
 }
 

@@ -170,10 +170,10 @@ pub fn empty_trash(editor: &Editor, ids: &[Id]) -> Outcome {
     Ok("/trash".to_owned())
 }
 
-/// Shows them again.
+/// Goes back to the page where the settings were opened.
 pub fn save_settings(editor: &Editor, settings: &Settings) -> Outcome {
     match settings.save(editor) {
-        Ok(()) => Ok("/settings".to_owned()),
+        Ok(()) => Ok(address::local(&settings.back)),
         Err(Failure::Error(error)) => Err(Stop::Error(error)),
         Err(Failure::Problem(problem)) => {
             let page = settings.page(Some(&problem));
