@@ -78,4 +78,14 @@ queries: a page takes about 3 ms, even with a search. Adding a bookmark takes
 about 16 ms, including the page that follows. More than half is to read the
 catalogue again from the database.
 
-In memory, an object takes less than 1 KB, so all this is a few megabytes.
+With more bookmarks, and more tags and queries too:
+
+| Bookmarks | Memory        | A page        | Adding a bookmark |
+|-----------|---------------|---------------|-------------------|
+| 5,000     | 25 to 30 MB   | 3 to 6 ms     | 16 to 24 ms       |
+| 20,000    | 50 to 80 MB   | 7 to 11 ms    | 70 ms             |
+| 100,000   | 170 to 235 MB | 30 to 50 ms   | 440 ms            |
+| 500,000   | 0.7 to 1.2 GB | 170 to 290 ms | 2.7 s             |
+
+This is the memory of the whole program: about 1.5 KB for each object, and more
+during a change, when there are two graphs.
