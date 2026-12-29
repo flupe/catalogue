@@ -7,7 +7,9 @@ use axum::http::StatusCode;
 
 use super::{
     address,
-    forms::{self, Button, Failure, Fields, ImportForm, ObjectForm, Problem, Purpose, Tags},
+    forms::{
+        self, Button, Failure, Fields, ImportForm, ObjectForm, Problem, Purpose, Settings, Tags,
+    },
     pages::{self, Page},
     place::Place,
 };
@@ -166,6 +168,18 @@ pub fn restore(editor: &Editor, id: Id) -> Outcome {
 pub fn empty_trash(editor: &Editor, ids: &[Id]) -> Outcome {
     editor.empty_trash(ids)?;
     Ok("/trash".to_owned())
+}
+
+/// Shows them again.
+pub fn save_settings(editor: &Editor, settings: &Settings) -> Outcome {
+    match settings.save(editor) {
+        Ok(()) => Ok("/settings".to_owned()),
+        Err(Failure::Error(error)) => Err(Stop::Error(error)),
+        Err(Failure::Problem(problem)) => {
+            let page = settings.page(Some(&problem));
+            Err(Stop::Page(StatusCode::BAD_REQUEST, page))
+        }
+    }
 }
 
 /// Adds tags to something that exists.

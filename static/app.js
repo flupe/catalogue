@@ -73,6 +73,7 @@ function matching(typed, items) {
 // Suggestions for a word, and where the part to replace starts in it.
 function suggest(kind, word) {
   if (kind === "tag") return { start: 0, items: matching(word, usableTags) };
+  if (kind === "any-tag") return { start: 0, items: matching(word, tags) };
   if (kind === "person") return { start: 0, items: matching(word, [...persons, ...groups]) };
   const colon = word.indexOf(":");
   if (colon < 0) {
@@ -228,15 +229,15 @@ function complete(input) {
 // Every input field with [data-complete] is augmented with auto-completion
 $$("input[data-complete]").forEach(complete)
 
-// Listing people also chooses the option "Its owner and".
-const readers = $("#people");
-
-if (readers)
+// Some choices have a field: typing there also chooses them.
+for (const [field, choice] of [
+  ["#people", "input[name=see][value=people]"],
+  ["#sidebar-tag", "input[name=sidebar][value=tag]"],
+])
   for (const event of ["input", "change"])
-    readers.on(event, () => {
-      if (readers.value.trim())
-        $("input[name=see][value=people]").checked = true;
-    });
+    $(field)?.on(event, ({ target }) => {
+      if (target.value.trim()) $(choice).checked = true
+    })
 
 // The menu beside "Add" closes with a click elsewhere, or Escape.
 const menu = $("#add details")

@@ -36,6 +36,14 @@ pub fn trash_can() -> Html {
     )
 }
 
+/// For the settings.
+pub fn gear() -> Html {
+    draw(
+        "icon",
+        "M6.7 3.5L6.9 1.7L9.1 1.7L9.3 3.5L10.3 3.9L11.7 2.8L13.2 4.3L12.1 5.7L12.5 6.7L14.3 6.9L14.3 9.1L12.5 9.3L12.1 10.3L13.2 11.7L11.7 13.2L10.3 12.1L9.3 12.5L9.1 14.3L6.9 14.3L6.7 12.5L5.7 12.1L4.3 13.2L2.8 11.7L3.9 10.3L3.5 9.3L1.7 9.1L1.7 6.9L3.5 6.7L3.9 5.7L2.8 4.3L4.3 2.8L5.7 3.9zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
+    )
+}
+
 /// An arrow into a tray, for an import.
 pub fn tray() -> Html {
     draw("icon", "M8 2v8M4.5 6.8 8 10.3l3.5-3.5M2.5 10v3.5h11V10")

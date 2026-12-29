@@ -2,7 +2,7 @@
 
 use maud::{DOCTYPE, Html, html};
 
-use super::icon::{icon, moon, screen, sun, tray};
+use super::icon::{gear, icon, moon, screen, sun, tray};
 use crate::{
     model::{Id, Kind, Person},
     web::{
@@ -194,6 +194,7 @@ fn account(header: &Header) -> Html {
                 } @else {
                     span { (user) }
                 }
+                a.button.round href="/settings" title="Settings" aria-label="Settings" { (gear()) }
                 @if header.can_login {
                     form action="/logout" method="post" { button { "Log out" } }
                 } @else {

@@ -13,7 +13,7 @@ use serde::Deserialize;
 use super::{
     Site, actions,
     files::{APP, STYLE, THEME, TREE, TREE_WIDTH},
-    forms::{self, Button, Fields, ImportForm, ObjectForm, Purpose},
+    forms::{self, Button, Fields, ImportForm, ObjectForm, Purpose, Settings},
     pages,
     place::Place,
     visitor::Visitor,
@@ -47,6 +47,7 @@ pub fn routes() -> Router<Arc<Site>> {
         )
         .route("/trash", get(trash))
         .route("/trash/empty", post(empty_trash))
+        .route("/settings", get(settings).post(save_settings))
         .route("/o/{id}", get(object))
         .route("/o/{id}/edit", get(edit_form).post(edit))
         .route("/o/{id}/tag", post(tag))
@@ -116,6 +117,18 @@ async fn empty_trash(visitor: Visitor, Form(EmptyTrash { ids }): Form<EmptyTrash
     let ids: Vec<Id> = ids.split(' ').filter_map(|id| id.parse().ok()).collect();
     visitor
         .change(move |editor| actions::empty_trash(editor, &ids))
+        .await
+}
+
+async fn settings(visitor: Visitor) -> Response {
+    visitor
+        .show_to_user(|editor| Ok(Settings::of(editor.viewer)?.page(None)))
+        .await
+}
+
+async fn save_settings(visitor: Visitor, Form(settings): Form<Settings>) -> Response {
+    visitor
+        .change(move |editor| actions::save_settings(editor, &settings))
         .await
 }
 

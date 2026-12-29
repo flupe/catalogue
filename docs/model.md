@@ -241,6 +241,15 @@ The hierarchy of each owner starts at their home: the tag `~lucas/home` for Luca
   Only their owner can see them, unless they add readers.
 - A home can't be deleted, and keeps its key and owner.
 
+### Sidebar
+
+- The sidebar shows all the homes that you can see, with the tags and queries
+  inside.
+- In your settings, you can choose a tag that you can read instead. The sidebar
+  then shows the tags and queries directly inside this tag.
+  Tag what you want there to arrange it your way.
+- If you can't read this tag any more, or if it's in the trash, the homes are back.
+
 ## Search page
 
 - A search is an unsaved query, which runs as the current user. It can be saved as a query.

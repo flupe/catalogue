@@ -66,17 +66,6 @@ pub fn home(viewer: &Viewer) -> Page {
     Page::new("Home", contents).with_tree_on_phones()
 }
 
-/// The title of a home. One's own is "My home", unless it was given another title.
-fn home_title<'a>(viewer: &Viewer, home: &'a Entry) -> &'a str {
-    let Object { title, owner, .. } = &home.object;
-    let is_own = *owner == viewer.person && viewer.person.is_user();
-    if is_own && *title == owner.to_string() {
-        "My home"
-    } else {
-        title
-    }
-}
-
 /// What the person can restore, or delete for good.
 pub fn trash(editor: &Editor) -> Page {
     let entries: Vec<_> = editor.trash().collect();

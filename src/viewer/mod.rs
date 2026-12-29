@@ -139,6 +139,14 @@ impl<'a> Viewer<'a> {
         homes
     }
 
+    /// The tag that this person has chosen for the sidebar, as long as they can see it.
+    pub fn sidebar_tag(&self) -> Result<Option<&'a Entry>> {
+        let Person::User(name) = &self.person else {
+            return Ok(None);
+        };
+        Ok(store::sidebar(self.db, name)?.and_then(|id| self.get(id)))
+    }
+
     /// This person's own home. Visitors have none.
     pub fn own_home(&self) -> Option<Id> {
         (self.person.is_user()).then(|| self.home_of(&self.person))?

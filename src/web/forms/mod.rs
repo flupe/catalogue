@@ -6,6 +6,7 @@ mod import;
 mod inputs;
 mod object;
 mod read;
+mod settings;
 
 use maud::{Html, html};
 
@@ -20,6 +21,7 @@ pub use import::{ImportForm, import_file};
 use inputs::{completed, default_button, message, tags};
 pub use object::{ObjectForm, Purpose};
 pub use read::{Failure, Problem, Tags};
+pub use settings::Settings;
 
 /// On the page of each object.
 pub fn add_tags(place: &Place) -> Html {

@@ -80,7 +80,7 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--link) }
 
 button, .button {
   display: inline-block;
-  padding: .4em 1.2em;
+  padding: .375em 1.2em; /* whole pixels, or icons aren't exactly centered */
   border: 0;
   border-radius: 999px;
   background: var(--soft);
@@ -227,6 +227,14 @@ main {
 
   button { white-space: nowrap }
   > a:not(.button) { color: inherit; &:not(:hover) { text-decoration: none } }
+
+  /* the settings, just before "Log out" */
+  .round {
+    display: flex;
+    margin-left: auto;
+    margin-right: -.5em;
+    padding: .625em; /* as high as the other buttons */
+  }
 }
 
 /* Light or dark mode: three icons, side by side */
@@ -281,7 +289,7 @@ main {
 
   ul { list-style: none; margin: 0; padding: 0 }
   > ul { padding-left: calc(var(--gap) + 23px) } /* the arrows are 23px before the titles */
-  > ul > li + li { margin-top: .75em }
+  > ul > .home + li, > ul > li + .home { margin-top: .75em }
 
   div, summary { display: flex; position: relative; margin-right: var(--gap); color: inherit }
 
@@ -307,14 +315,16 @@ main {
   .icon { color: var(--muted) }
 
   /* a slash after the homes, like in names */
-  > ul > li > div > a::after, > ul > li > details > summary > a::after {
+  > ul > .home > div > a::after, > ul > .home > details > summary > a::after {
     content: "/";
     margin-left: -.5em;
     color: var(--muted);
   }
 
   /* only the homes are bold */
-  li li .owner { font-weight: normal }
+  li:not(.home) > div > .owner, li:not(.home) > details > summary > .owner {
+    font-weight: normal;
+  }
 
   /* The arrow to fold or unfold, halfway between the title and the line of the parent.
      Whole pixels, and an odd size, keep it centered on its own line. */
@@ -840,7 +850,7 @@ main {
 @media (max-width: 40em) {
   body {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: calc(2.3em + 1rem) auto auto 1fr auto; /* first, a button and its margins */
+    grid-template-rows: calc(2.25em + 1rem) auto auto 1fr auto; /* first, a button and its margins */
   }
   #logo { justify-self: start }
   #account { grid-area: 1 / 1 / auto / -1; justify-self: end }

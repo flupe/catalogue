@@ -6,6 +6,7 @@
 mod logins;
 mod objects;
 mod open;
+mod settings;
 mod transaction;
 mod types;
 
@@ -14,4 +15,5 @@ pub use objects::{
     Entry, Saved, add, add_tagging, delete, description, remove_tagging, replace, set_trashed,
 };
 pub use open::{Pool, open, open_in_memory};
+pub use settings::{set_sidebar, sidebar};
 pub use transaction::{Rows, Transaction, everything};

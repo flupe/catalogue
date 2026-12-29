@@ -142,3 +142,32 @@ fn queries_only_mention_what_their_owner_can_see() {
         .unwrap();
     });
 }
+
+#[test]
+fn the_sidebar_shows_a_visible_tag() {
+    world(|db| {
+        let sidebar = |user| {
+            as_user(db, user, |editor| {
+                Ok(editor.viewer.sidebar_tag()?.map(|tag| tag.id))
+            })
+            .unwrap()
+        };
+        let choose = |user, id| as_user(db, user, |editor| editor.set_sidebar(Some(id)));
+        let shared = as_user(db, "peio", |e| e.add(&tag("a", "~peio", &["users"]), "")).unwrap();
+        let secret = as_user(db, "peio", |e| e.add(&tag("b", "~peio", &[]), "")).unwrap();
+
+        choose("lucas", shared).unwrap();
+        assert_eq!(sidebar("lucas"), Some(shared));
+        assert_eq!(sidebar("peio"), None);
+        assert!(not_found(choose("lucas", secret)));
+
+        // Not while it's in the trash, nor once it's deleted for good.
+        as_user(db, "peio", |e| e.delete(shared)).unwrap();
+        assert_eq!(sidebar("lucas"), None);
+        as_user(db, "peio", |e| e.restore(shared)).unwrap();
+        assert_eq!(sidebar("lucas"), Some(shared));
+        as_user(db, "peio", |e| e.delete(shared)).unwrap();
+        as_user(db, "peio", |e| e.empty_trash(&[shared])).unwrap();
+        assert_eq!(sidebar("lucas"), None);
+    });
+}

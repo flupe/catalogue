@@ -49,6 +49,18 @@ impl<'a> Editor<'a> {
             .ok_or(Error::NotFound)
     }
 
+    /// Chooses the tag that the sidebar shows to this person. Without one, it shows the
+    /// homes.
+    pub fn set_sidebar(&self, tag: Option<Id>) -> Result<()> {
+        if let Some(id) = tag {
+            let entry = self.viewer.get(id).ok_or(Error::NotFound)?;
+            if entry.object.kind() != Kind::Tag {
+                return Err(Error::Invalid("the sidebar can only show a tag".to_owned()));
+            }
+        }
+        Ok(store::set_sidebar(self.viewer.db, self.name, tag)?)
+    }
+
     /// Something that this person can see, even if this editor has just added it.
     pub fn get(&self, id: Id) -> Result<Object> {
         let added = self.added.borrow().get(&id).cloned();

@@ -110,6 +110,7 @@ impl Visitor {
             let page = page(&viewer)?;
             header.home = viewer.own_home();
             let tree = (page.path.as_ref()).map(|path| pages::tree(&viewer, path));
+            let tree = tree.transpose()?;
             let suggestions = (viewer.person.is_user()).then(|| Suggestions::new(&viewer));
             Ok(page.render(&header, suggestions.as_ref(), tree.as_ref()))
         };
