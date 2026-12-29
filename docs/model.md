@@ -1,0 +1,267 @@
+# Model
+
+There are three kinds of objects: **bookmarks**, **tags** and **queries**. Any
+object can be tagged, including queries and tags themselves.
+We call **tagging** the link between a tag and an object.
+
+
+## Persons
+
+The subjects of permissions:
+
+- A user, e.g. `~lucas` or `~peio`.
+- A named group of users, e.g. `@cinema` or `@admin`.
+  Groups and their members are managed by the external OpenID Connect provider.
+- An anonymous group: a list of users and named groups, written directly on an
+  object. This allows sharing with someone quickly, without going through the
+  auth system. It can only be a reader, never an owner.
+- `users`: every signed-in user.
+- `public`: everyone, including anonymous visitors.
+
+Only `users` and `public` have no prefix, like `me` in formulas.
+This avoids any confusion and ambiguity with the group and user names coming from the external auth system.
+Having a group `@users` and a user `~public` is perfectly fine (but discouraged).
+
+## Permissions
+
+Every object has:
+
+- An **owner**: who can edit it, *including its permissions*.
+  Owning a tag also allows tagging things with it.
+- A **reader**: who can see it, in addition to its owner.
+
+Rules:
+
+- Who can read is always owner + reader.
+  A *private* object has no reader besides its owner.
+- Editing always requires being signed in. So an object owned by `public` is
+  readable by everyone, and editable by any signed-in user.
+- An owner can freely transfer ownership of an object to a group they belong to.
+  For example, Peio can make `~peio/movies` public property:
+  it becomes `public/movies`, provided that this tag doesn't exist yet.
+
+Objects have a unique internal id, which is what references use, so they survive
+a change of key or owner. However, giving a query to a group can change its
+results, since it then runs with what the group can read.
+
+Every object also records its creation date and the user who created it.
+The creator is merely informative (e.g. to filter by user), and grants no permission.
+
+Someone could hijack or delete a shared object, since all its owners can edit its permissions.
+We rely on the good faith of the few people using the service.
+An admin group could be added later if this becomes a problem.
+
+## Bookmarks
+
+- a URL
+- a title: one line of freeform text
+- a description, in Markdown
+- archived versions (optional), readable by whoever can read the bookmark
+- owner, reader, creator, creation date
+
+Bookmarks are not identified by their URL: several bookmarks can have the same one.
+See [Several bookmarks for one URL](#several-bookmarks-for-one-url).
+
+## Tags
+
+- a key: a short name, can change.
+  It contains letters (accents included), digits, and any of `-` `_` `.` `#`. Case is ignored.
+- a title: the readable name, can change.
+- a description, in Markdown.
+- owner, reader, creator, creation date
+
+Keys are *unique per owner*, and a tag is displayed as `owner/key`. For example:
+
+| Tag              | Who can read                              | Who can edit and use it |
+|------------------|-------------------------------------------|-------------------------|
+| `~lucas/compsci` | lucas, plus its reader                    | lucas                   |
+| `@admin/compsci` | members of the `admin` group, plus reader | the admin group         |
+| `users/compsci`  | signed-in users, plus reader              | signed-in users         |
+| `public/compsci` | everyone                                  | signed-in users         |
+
+- `~lucas/videos`, with no reader: a private tag, nobody else can see it.
+- `~peio/movies`, with reader `public`: anyone can browse Peio's selection, only Peio can add to it.
+
+## Queries
+
+A saved selection over objects (bookmarks, tags and queries).
+
+- a key: a short name, like for tags.
+  Tags and queries share the same namespace:
+  one owner can't have a tag and a query with the same key, so `owner/key` is never ambiguous.
+- a title.
+- a description, in Markdown.
+- a formula, see [Query language](#query-language).
+- open or closed (the default): whether its results inherit its tags.
+- owner, reader, creator, creation date
+
+Queries can be tagged, so they can be placed anywhere in the hierarchy, as a document that lists more objects.
+Nothing can be tagged *with* a query.
+
+### Open and closed queries
+
+Like any objects, queries can be tagged. This is useful to place queries in the hierarchy.
+The owner of the query chooses whether the results of the query also inherit such tags.
+
+- A **closed** query is only filed under its tags. This is the default. For
+  example `recent := under:movies and after:30d`, tagged with `movies`: it's
+  there because it's about movies, and says nothing new about its results.
+
+- An **open** query also puts its results under its tags. For example
+  `imdb := url:imdb.com`, tagged with `movies`: everything from IMDb is then
+  under `movies`.
+
+This only matters when `under:` meets the query on its way. A formula that names
+a query always gets its results, open or closed.
+
+### Queries rules
+
+- A query runs with the permissions of its owner, and its results are filtered by what the viewer can read.
+  If the owner is a group, it runs with what the group itself can read, not with what the member who wrote it can read.
+- The tags and queries mentioned in a formula are looked up from the point of view of the query's owner.
+  One that the owner can't read doesn't exist for them, so a formula that mentions it is *malformed*,
+  exactly as if the name had a typo.
+  For example `~lucas/secret` means something in a query owned by `~lucas`, but not in one owned by `public`.
+- A malformed query returns nothing, and its error doesn't reveal whether the tag exists.
+  A valid query can become malformed, if its owner loses access to something it mentions, or if that is deleted.
+- A mentioned query still runs with the permissions of its own owner.
+  Its results are then filtered by what the owner of the mentioning query can read.
+- Queries can mention each other in a loop, or mention themselves. See [Contradictory queries](#contradictory-queries).
+- If a formula mentions a tag or query that the viewer can't read, then the
+  viewer should not be able to read the entire formula. They however can still
+  see its results (the visible ones to them).
+
+### Contradictory queries
+
+The results of an open query are under its tags, so it can contradict itself.
+For example "everything not under `movies`", placed under `movies`: its results
+are then under `movies`, so they no longer match. Queries that mention each
+other can do the same, open or not.
+
+- This is decided for each object separately: an object is either a result, not a result, or *undecided* if the formula contradicts itself.
+- Undecided objects are not results. The interface *may* show that there are some, and list them.
+- The same rule applies to all loops. For example `foo := not under:foo` has no results, and everything is undecided.
+- Loops without exclusion are fine: "everything under `movies`", open and placed under `movies`, just adds nothing new.
+- This is not an error when saving, because the loop may involve objects that the user can't see. The interface warns when it can.
+
+The precise rules are in [docs/semantics.md](docs/semantics.md).
+
+### Query language
+
+For example:
+
+```
+under:movies and not (kind:tag or url:imdb.com)
+created-by:me after:30d
+```
+
+| Component                    | Matches                                           |
+|------------------------------|---------------------------------------------------|
+| `under:TAG`                  | anything under the tag, at any depth              |
+| `child:TAG`                  | anything tagged with the tag                      |
+| `under:QUERY`                | the results of the query, and anything under them |
+| `child:QUERY`                | the results of the query                          |
+| `kind:KIND`                  | bookmarks, tags or queries                        |
+| `url:PREFIX`                 | bookmarks by domain and optional path             |
+| `before:DATE`, `after:DATE`  | creation date of the object                       |
+| `created-by:PERSON`          | creator of the object                             |
+| `owned-by:PERSON`            | exact owner of the object                         |
+| `readable-by:PERSON`         | what the person can actually read                 |
+| `not Q`, `Q and Q`, `Q or Q` | logical connectors, with parentheses              |
+
+- The results of an open query placed under a tag are matched by `under:TAG`,
+  but not by `child:TAG`. Those of a closed query are matched by neither.
+- `url:example.org` includes subdomains. A path can be added, e.g.
+  `url:github.com/sqlite`.
+- A DATE is `2026-12-25`, `25/12/2026`, or an age: `30d`, `6m` or `1y`.
+  The day itself is not included.
+- `not` binds tightest, then `and`, then `or`. A space means `and`.
+- `movies` alone means your own tag or query if you have one, and otherwise
+  `public/movies`.
+  The full name is used once the query is saved.
+- A *value* with spaces or parentheses must be quoted, e.g. `url:"x.org/a_(b)"`.
+- `owned-by:~lucas` doesn't include what their groups own.
+- `readable-by:~peio` includes public objects.
+- `me` can be used as a PERSON. It is replaced by the actual user when the query
+  is saved.
+- Sorting and limits are display settings, not part of the formula.
+- Later: `has-snapshot`, for bookmarks that have been saved.
+- Later: fulltext search, as one more component. It must be a yes/no condition;
+  relevance only affects the order.
+
+## Tagging
+
+- a tag
+- a target object: a bookmark, tag or query
+- creator, creation date
+
+### Tagging rules
+
+- There is at most one tagging per (tag, target) pair.
+- To create one, you must be an *owner* of the tag a *reader* of the target.
+  In particular, *you can tag bookmarks that you don't own*.
+- To remove a tagging, you must be an owner of the tag.
+- It has *no permissions of its own*: you see it if you can read both the tag and the target.
+- If the tag or the target is deleted, the tagging is trashed.
+  Deleted objects can be restored by their owners, and their taggings come back with them.
+- If its creator only loses access to the target, the tagging is kept, but they no longer see it.
+
+## Behaviour
+
+### Hierarchy
+
+- Tagging a tag means containment: if `sqlite` is tagged with `databases`,
+  everything under `sqlite` is also under `databases`.
+- A tag can have several parents, so hierarchies are graphs and not trees.
+  Cycles are allowed, and must be handled when browsing.
+- Everyone sees their own version of the hierarchy, built only from what they can read.
+  Something reachable only through a tag you can't see doesn't appear there for you.
+- The page of an object shows its tags, those that it inherits from them (except homes), and the queries that it matches.
+- Anyone can organise shared tags their own way, by tagging them with their own tags.
+- Whoever can add to a tag also adds to everything above it.
+  If Peio puts `public/sci-fi` under `~peio/movies`,
+  any signed-in user can make things appear under `~peio/movies`.
+
+## Homes
+
+The hierarchy of each owner starts at their home: the tag `~lucas/home` for Lucas, `@cinema/home` for a group, `users/home` and `public/home`.
+
+- They are ordinary tags, which the site recognises by their key.
+  Only tags can use this reserved key.
+- When someone logs in, the site creates their home and those of their groups, if they are missing.
+  Only their owner can see them, unless they add readers.
+- A home can't be deleted, and keeps its key and owner.
+
+## Search page
+
+- A search is an unsaved query, which runs as the current user. It can be saved as a query.
+- Anonymous visitors can't search, since anyone could keep the server busy with
+  slow formulas. They can still browse, and see the results of saved queries.
+- The interface can offer controls that modify the formula, e.g. a select box
+  for `kind:`.
+
+## Maintenance
+
+Separate from queries: a kind of linter, running periodic background jobs, which
+suggests cleanups (untagged bookmarks, duplicate URLs, malformed or
+contradictory queries, etc). The query language doesn't get filters that are
+only useful for this.
+
+What Wikipedia and others do, and what we could take from it, is in
+[docs/maintenance.md](docs/maintenance.md).
+
+## Several bookmarks for one URL
+
+- The page of a bookmark also shows its other versions: the bookmarks with the
+  same URL that you can read, each with its title, tags and description.
+- In lists, a bookmark that has several versions says how many.
+- When adding a URL that you can already see, the interface says so, and offers
+  to tag the existing bookmark or to create your own.
+- Filters look at each bookmark separately. Results with the same URL are then
+  displayed together.
+- You can merge bookmarks if you own all of them. The interface warns if this
+  would show something to more people.
+- If someone deletes or hides a bookmark that you tagged, you lose access to it.
+  To avoid that, you can make your own copy.
+- We trust users to delete a bookmark only when they really want it gone for
+  everyone. To remove it from your own hierarchy, untag it instead.
