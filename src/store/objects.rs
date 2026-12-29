@@ -27,7 +27,11 @@ pub fn objects(db: &Connection) -> Result<(Vec<Entry>, Vec<Entry>)> {
         readers.entry(object).or_default().push(person);
     }
     let (mut objects, mut trash) = (vec![], vec![]);
-    let mut all = db.prepare_cached("SELECT * FROM object ORDER BY trashed DESC, id DESC")?;
+    // Not the descriptions, which can be long.
+    let mut all = db.prepare_cached(
+        "SELECT id, kind, title, owner, creator, created, trashed, url, key, formula, open, version \
+         FROM object ORDER BY trashed DESC, id DESC",
+    )?;
     let mut rows = all.query([])?;
     while let Some(row) = rows.next()? {
         let readers = readers.remove(&row.get("id")?).unwrap_or_default();
