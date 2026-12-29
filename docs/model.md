@@ -1,5 +1,7 @@
 # Model
 
+What is marked "Later" isn't implemented yet.
+
 There are three kinds of objects: **bookmarks**, **tags** and **queries**. Any
 object can be tagged, including queries and tags themselves.
 We call **tagging** the link between a tag and an object.
@@ -56,8 +58,8 @@ An admin group could be added later if this becomes a problem.
 - a URL
 - a title: one line of freeform text
 - a description, in Markdown
-- archived versions (optional), readable by whoever can read the bookmark
 - owner, reader, creator, creation date
+- Later: archived versions, readable by whoever can read the bookmark.
 
 Bookmarks are not identified by their URL: several bookmarks can have the same one.
 See [Several bookmarks for one URL](#several-bookmarks-for-one-url).
@@ -142,9 +144,12 @@ other can do the same, open or not.
 - Undecided objects are not results. The interface *may* show that there are some, and list them.
 - The same rule applies to all loops. For example `foo := not under:foo` has no results, and everything is undecided.
 - Loops without exclusion are fine: "everything under `movies`", open and placed under `movies`, just adds nothing new.
-- This is not an error when saving, because the loop may involve objects that the user can't see. The interface warns when it can.
+- This is not an error when saving, because the loop may involve objects that
+  the user can't see. The preview of the query shows the undecided objects, and
+  so does its page.
+- Later: a warning when saving such a query.
 
-The precise rules are in [docs/semantics.md](docs/semantics.md).
+The precise rules are in [semantics.md](semantics.md).
 
 ### Query language
 
@@ -198,7 +203,7 @@ created-by:me after:30d
 ### Tagging rules
 
 - There is at most one tagging per (tag, target) pair.
-- To create one, you must be an *owner* of the tag a *reader* of the target.
+- To create one, you must be an *owner* of the tag and a *reader* of the target.
   In particular, *you can tag bookmarks that you don't own*.
 - To remove a tagging, you must be an owner of the tag.
 - It has *no permissions of its own*: you see it if you can read both the tag and the target.
@@ -242,13 +247,13 @@ The hierarchy of each owner starts at their home: the tag `~lucas/home` for Luca
 
 ## Maintenance
 
-Separate from queries: a kind of linter, running periodic background jobs, which
-suggests cleanups (untagged bookmarks, duplicate URLs, malformed or
+Later. Separate from queries: a kind of linter, running periodic background
+jobs, which suggests cleanups (untagged bookmarks, duplicate URLs, malformed or
 contradictory queries, etc). The query language doesn't get filters that are
 only useful for this.
 
 What Wikipedia and others do, and what we could take from it, is in
-[docs/maintenance.md](docs/maintenance.md).
+[maintenance.md](maintenance.md).
 
 ## Several bookmarks for one URL
 
@@ -257,10 +262,10 @@ What Wikipedia and others do, and what we could take from it, is in
 - In lists, a bookmark that has several versions says how many.
 - When adding a URL that you can already see, the interface says so, and offers
   to tag the existing bookmark or to create your own.
-- Filters look at each bookmark separately. Results with the same URL are then
-  displayed together.
-- You can merge bookmarks if you own all of them. The interface warns if this
-  would show something to more people.
+- Filters look at each bookmark separately.
+- Later: results with the same URL are displayed together.
+- Later: you can merge bookmarks if you own all of them. The interface warns if
+  this would show something to more people.
 - If someone deletes or hides a bookmark that you tagged, you lose access to it.
   To avoid that, you can make your own copy.
 - We trust users to delete a bookmark only when they really want it gone for

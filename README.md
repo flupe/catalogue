@@ -110,6 +110,8 @@ And in another terminal:
 
 Then open <http://localhost:8080>, and log in as `1`.
 
+### Source code
+
 From the core to the pages:
 
 - `src/model/`: objects, persons and names
@@ -122,6 +124,8 @@ From the core to the pages:
 - `src/import/`: adds the bookmarks exported by a browser
 - `src/editor.rs`: what someone can change. All changes go through it.
 - `src/web/`: the site
+  - `database.rs`: reads and changes, with the catalogue in memory always in the
+    same state as the database
   - `routes.rs`: what answers each address
   - `visitor.rs`: who is asking, and how to answer them
   - `pages/` and `forms/`: their HTML, and reading what was typed
@@ -137,8 +141,8 @@ From the core to the pages:
 
 Commands:
 
-- `cargo test`: run the tests. They only cover formulas, queries, imports,
-  and who can change what, on purpose.
+- `cargo test`: run the tests. They only cover formulas, queries, imports, who
+  can change what, and `src/web/database.rs`, on purpose.
 - `cargo clippy --all-targets`: check the code
 - `cargo fmt`: format it
 - `nix develop`: a shell with all these tools

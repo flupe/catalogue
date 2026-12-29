@@ -3,7 +3,7 @@
 use super::{url_prefix::UrlPrefix, when::When};
 use crate::model::{Id, Kind, Name, Person};
 
-/// What a single word asks of an object. See the table in README.md.
+/// What a single word asks of an object. See the table in docs/model.md.
 ///
 /// Tags and queries are mentioned by id, so that they can be renamed.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

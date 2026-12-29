@@ -54,8 +54,8 @@ Then in `configuration.nix`:
 - Tables are updated when a new version starts, and there is no way back: make a
   copy first, as described below.
 
-The provider must know the site too: see below for [Kanidm](#with-kanidm)
- and [Login](#login) for what others need.
+The provider must know the site too: see below for [Kanidm](#kanidm),
+and [Login](../README.md#login) for what others need.
 `nix flake check` tries Kanidm in a virtual machine: it installs the site with
 nginx and the provider, logs in, and changes groups.
 
