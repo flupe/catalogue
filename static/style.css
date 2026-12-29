@@ -399,11 +399,21 @@ body:has(> #tree)::before {
   li {
     display: flex;
     flex-wrap: wrap;
+    flex-direction: row;
     align-items: baseline;
     justify-content: space-between;
     gap: 0 1.5em;
     padding: .5em 0;
     border-top: 1px solid var(--hover);
+
+    a {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+
+    }
   }
 
   .bubble { font-size: .875em }
