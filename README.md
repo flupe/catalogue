@@ -4,6 +4,8 @@ A collaborative online bookmark index.
 A limited set of identified users contribute shared bookmarks,
 and refine the global hierarchy together.
 
+![Screenshot of the live app](docs/screenshot.png?raw=true "Screenshot of the live app")
+
 ## Goals
 
 - Maintain a classification of links, especially for things that are hard to find.
