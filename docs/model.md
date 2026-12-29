@@ -6,7 +6,6 @@ There are three kinds of objects: **bookmarks**, **tags** and **queries**. Any
 object can be tagged, including queries and tags themselves.
 We call **tagging** the link between a tag and an object.
 
-
 ## Persons
 
 The subjects of permissions:

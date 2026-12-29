@@ -1,10 +1,13 @@
 # Deployment
 
-On NixOS, with flakes:
+This is a tailor-made project that suits our own needs.
+There is currently only one live instance, deployed using Nix.
+
+With flakes:
 
 ```nix
 {
-  inputs.catalogue.url = "github:flupe/catalogue";
+  inputs.catalogue.url = "github:flupe/catalogue?ref=v0.1.0";
 
   outputs = { nixpkgs, catalogue, ... }: {
     nixosConfigurations.my-server = nixpkgs.lib.nixosSystem {
@@ -48,9 +51,9 @@ Then in `configuration.nix`:
   `nix/module.nix`.
 - This was tested with NixOS 26.11. The Rust of an older one may be too old.
 - Without flakes, import `nix/module.nix` directly.
-- The secret must not be in the Nix store, which everyone can read. Tools like
-  `sops-nix` or `agenix` create such files. Only root needs to be able to read
-  it.
+- The secret must not be in the Nix store, which everyone can read.
+  Tools like `sops-nix` or `agenix` create such files.
+  Only root needs to be able to read it.
 - The database is `/var/lib/catalogue/catalogue.db`.
 - Tables are updated when a new version starts, and there is no way back: make a
   copy first, as described below.
