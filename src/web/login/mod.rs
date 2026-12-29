@@ -1,5 +1,5 @@
-//! Login with an OpenID Connect provider, like Kanidm or Authelia. Nothing here is
-//! specific to one of them.
+//! Login with an OpenID Connect provider, like Kanidm. Nothing here is specific to
+//! one of them.
 //!
 //! 1. `/login` sends the browser to the provider, where the person logs in.
 //! 2. The provider sends them back to `/auth/callback`, with a code.

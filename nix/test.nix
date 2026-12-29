@@ -5,23 +5,47 @@ let
   adminPassword = "very-long-password-of-the-admin";
   # Kanidm refuses those that are easy to guess.
   password = "vq7-Tundra-Kxw94-mollusc-Zed";
+
+  # An authority, and a certificate for all the sites.
+  certificate = pkgs.runCommand "certificate" { nativeBuildInputs = [ pkgs.openssl ]; } ''
+    mkdir $out
+    new() { openssl req -x509 -newkey rsa:2048 -nodes -days 36500 "$@"; }
+    new -subj "/CN=Test authority" -keyout ca-key.pem -out $out/ca.pem
+    new -subj /CN=example.org -CA $out/ca.pem -CAkey ca-key.pem \
+      -addext basicConstraints=critical,CA:FALSE \
+      -addext subjectAltName=DNS:catalogue.example.org,DNS:auth.example.org \
+      -keyout $out/key.pem -out $out/cert.pem
+  '';
+
+  withCertificate = {
+    forceSSL = true;
+    sslCertificate = "${certificate}/cert.pem";
+    sslCertificateKey = "${certificate}/key.pem";
+  };
 in
 {
   name = "catalogue-kanidm";
 
   nodes.machine =
-    { certificate, lib, ... }:
+    { config, ... }:
     {
-      imports = [ ./common.nix ];
+      imports = [ ./module.nix ];
 
-      services.catalogue.oidc = {
-        issuer = "https://auth.example.org/oauth2/openid/catalogue";
-        groupsClaim = "catalogue_groups";
+      environment.systemPackages = [ pkgs.sqlite ];
+
+      services.catalogue = {
+        enable = true;
+        url = "https://catalogue.example.org";
+        oidc = {
+          issuer = "https://auth.example.org/oauth2/openid/catalogue";
+          groupsClaim = "catalogue_groups";
+          clientSecretFile = "/etc/catalogue-secret";
+        };
       };
       environment.etc = {
-        # So that Kanidm can read it too.
         catalogue-secret = {
-          mode = lib.mkForce "0440";
+          text = "shared-with-the-provider";
+          mode = "0440"; # only root, and Kanidm
           group = "kanidm";
         };
         "kanidm-tls/cert.pem".source = "${certificate}/cert.pem";
@@ -32,7 +56,21 @@ in
         };
       };
 
-      services.nginx.virtualHosts."auth.example.org".locations."/".proxyPass = "https://127.0.0.1:8443";
+      services.nginx = {
+        enable = true;
+        recommendedProxySettings = true;
+        virtualHosts."catalogue.example.org" = withCertificate // {
+          locations."/".proxyPass = "http://127.0.0.1:${toString config.services.catalogue.port}";
+        };
+        virtualHosts."auth.example.org" = withCertificate // {
+          locations."/".proxyPass = "https://127.0.0.1:8443";
+        };
+      };
+      networking.hosts."127.0.0.1" = [
+        "catalogue.example.org"
+        "auth.example.org"
+      ];
+      security.pki.certificateFiles = [ "${certificate}/ca.pem" ];
 
       services.kanidm = {
         package = pkgs.kanidmWithSecretProvisioning_1_12;

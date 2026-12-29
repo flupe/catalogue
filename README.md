@@ -132,7 +132,7 @@ From the core to the pages:
 - `src/main.rs`: the options, and starting the server
 - `src/sample.sql`: the made-up catalogue
 - `static/`: the style and the JavaScript
-- `flake.nix` and `nix/`: the package, the service for NixOS, and its tests
+- `flake.nix` and `nix/`: the package, the service for NixOS, and its test
 
 Commands:
 
