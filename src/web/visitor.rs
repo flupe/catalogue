@@ -140,7 +140,7 @@ impl Visitor {
         };
         match self.site.db.write(work).await {
             Ok(address) => Redirect::to(&address).into_response(),
-            Err(Stop::Page(status, page)) => self.show_with(status, |_| Ok(page)).await,
+            Err(Stop::Page(status, page)) => self.show_with(status, |_| Ok(*page)).await,
             Err(Stop::Error(error)) => self.failed(&error),
         }
     }

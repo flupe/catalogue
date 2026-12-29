@@ -22,6 +22,8 @@ pub struct Page {
     pub path: Option<Trail>,
     /// There is only room for it on the home page.
     tree_on_phones: bool,
+    /// The name of the tag that the Add menu proposes, or nothing.
+    add_to: String,
     contents: Html,
 }
 
@@ -32,6 +34,7 @@ impl Page {
             search: String::new(),
             path: Some(Trail::default()),
             tree_on_phones: false,
+            add_to: String::new(),
             contents,
         }
     }
@@ -48,6 +51,14 @@ impl Page {
     pub fn at(self, path: Trail) -> Self {
         Self {
             path: Some(path),
+            ..self
+        }
+    }
+
+    /// What is added from this page goes in this tag, unless they choose another.
+    pub fn adding_to(self, tag: String) -> Self {
+        Self {
+            add_to: tag,
             ..self
         }
     }
@@ -99,7 +110,7 @@ impl Page {
                     aside id="side" aria-label="Sidebar" {
                         div id="top" {
                             a id="logo" href="/" { "catalogue" }
-                            @if header.person.is_user() { (add()) }
+                            @if header.person.is_user() { (add(&self.add_to)) }
                         }
                         @if let Some(tree) = tree {
                             nav id="tree" class=[self.tree_on_phones.then_some("on-phones")] aria-label="Hierarchy" {
@@ -167,16 +178,17 @@ fn search(header: &Header, text: &str) -> Html {
     }
 }
 
-/// Adds a bookmark, or something else from a menu, which `app.js` closes.
-fn add() -> Html {
+/// Adds a bookmark, or something else from a menu, which `app.js` closes. The forms propose
+/// this tag, if there is one.
+fn add(tag: &str) -> Html {
     html! {
         div id="add" {
-            a.button href="/add" { "Add" }
+            a.button href=(address::add("/add", tag)) { "Add" }
             details {
                 summary.button aria-label="Add something else" title="Add something else" {}
                 ul {
-                    li { a href="/add/tag" { (icon(Kind::Tag)) "Tag" } }
-                    li { a href="/add/query" { (icon(Kind::Query)) "Query" } }
+                    li { a href=(address::add("/add/tag", tag)) { (icon(Kind::Tag)) "Tag" } }
+                    li { a href=(address::add("/add/query", tag)) { (icon(Kind::Query)) "Query" } }
                     li { a href="/import" { (tray()) "Import bookmarks" } }
                 }
             }

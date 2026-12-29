@@ -24,7 +24,7 @@ use crate::{
 pub enum Stop {
     Error(Error),
     /// Usually the form again, with an explanation.
-    Page(StatusCode, Page),
+    Page(StatusCode, Box<Page>),
 }
 
 impl<E: Into<Error>> From<E> for Stop {
@@ -43,7 +43,9 @@ fn finish(
     match changed {
         Ok(place) => Ok(address::object(&place)),
         Err(Failure::Error(error)) => Err(Stop::Error(error)),
-        Err(Failure::Problem(problem)) => Err(Stop::Page(StatusCode::BAD_REQUEST, form(problem))),
+        Err(Failure::Problem(problem)) => {
+            Err(Stop::Page(StatusCode::BAD_REQUEST, Box::new(form(problem))))
+        }
     }
 }
 
@@ -55,7 +57,7 @@ pub fn add(editor: &Editor, kind: Kind, fields: &Fields) -> Outcome {
         let existing = already_there(editor, fields)?;
         if !existing.is_empty() {
             let page = forms::already_there(editor.viewer, fields, &existing);
-            return Err(Stop::Page(StatusCode::CONFLICT, page));
+            return Err(Stop::Page(StatusCode::CONFLICT, Box::new(page)));
         }
     }
     let save = || {
@@ -111,7 +113,7 @@ pub fn edit(editor: &Editor, place: &Place, fields: &Fields) -> Outcome {
         let page = form
             .with_problem(Problem::changed(&differences))
             .page(editor);
-        return Err(Stop::Page(StatusCode::CONFLICT, page));
+        return Err(Stop::Page(StatusCode::CONFLICT, Box::new(page)));
     }
     let save = || {
         let mut tags = Tags::read(editor, fields)?;
@@ -141,7 +143,7 @@ pub fn import(editor: &Editor, form: &ImportForm) -> Outcome {
         Err(Failure::Error(error)) => Err(Stop::Error(error)),
         Err(Failure::Problem(problem)) => {
             let page = form.page(editor, Some(&problem))?;
-            Err(Stop::Page(StatusCode::BAD_REQUEST, page))
+            Err(Stop::Page(StatusCode::BAD_REQUEST, Box::new(page)))
         }
     }
 }
@@ -177,7 +179,7 @@ pub fn save_settings(editor: &Editor, settings: &Settings) -> Outcome {
         Err(Failure::Error(error)) => Err(Stop::Error(error)),
         Err(Failure::Problem(problem)) => {
             let page = settings.page(Some(&problem));
-            Err(Stop::Page(StatusCode::BAD_REQUEST, page))
+            Err(Stop::Page(StatusCode::BAD_REQUEST, Box::new(page)))
         }
     }
 }

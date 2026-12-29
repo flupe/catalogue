@@ -100,7 +100,13 @@ pub fn object(
         Kind::Bookmark => place.via.clone(),
         Kind::Tag | Kind::Query => trail,
     };
-    Ok(Page::new(&object.title, contents).at(folders))
+    // Only the owners of a tag can put something in it.
+    let add_to = match object.kind() {
+        Kind::Tag if viewer.can_change(object) => viewer.shortest_name(entry),
+        _ => None,
+    };
+    let page = Page::new(&object.title, contents).at(folders);
+    Ok(page.adding_to(add_to.unwrap_or_default()))
 }
 
 /// Who an object belongs to, and where it comes from.

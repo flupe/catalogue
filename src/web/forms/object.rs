@@ -93,8 +93,8 @@ impl<'a> ObjectForm<'a> {
             h1 { (heading) }
             @if matches!(self.purpose, Purpose::New) && self.kind == Kind::Bookmark {
                 p.info {
-                    "Or create a " a href="/add/tag" { "tag" }
-                    " or a " a href="/add/query" { "query" }
+                    "Or create a " a href=(address::add("/add/tag", &self.fields.tags)) { "tag" }
+                    " or a " a href=(address::add("/add/query", &self.fields.tags)) { "query" }
                     ", or " a href="/import" { "import" } " the bookmarks of your browser."
                 }
             }

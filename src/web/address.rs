@@ -41,6 +41,15 @@ pub fn search_page(formula: &str, page: usize) -> String {
     with_parameters("/search", &[("q", formula), ("page", &page.to_string())])
 }
 
+/// The form to add something, like `/add/tag`, with these tags already in it.
+pub fn add(form: &str, tags: &str) -> String {
+    if tags.is_empty() {
+        form.to_owned()
+    } else {
+        with_parameters(form, &[("tags", tags)])
+    }
+}
+
 /// The form to save a search.
 pub fn new_query(formula: &str) -> String {
     with_parameters("/add/query", &[("formula", formula)])
