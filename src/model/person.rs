@@ -8,6 +8,7 @@ use std::{fmt, str::FromStr};
 /// Names are in lower case.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Person {
+    /// A user managed by the auth system.
     User(String),
     /// A group managed by the auth system.
     Group(String),
@@ -34,31 +35,34 @@ impl FromStr for Person {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let invalid = || InvalidPerson(s.to_owned());
-        let lower = s.to_lowercase();
-        let (person, name): (fn(String) -> Self, _) = match lower.as_str() {
-            "users" => return Ok(Self::SignedUsers),
-            "public" => return Ok(Self::Public),
-            other => match (other.strip_prefix('~'), other.strip_prefix('@')) {
-                (Some(name), _) => (Self::User, name),
-                (_, Some(name)) => (Self::Group, name),
-                _ => return Err(invalid()),
-            },
-        };
-        // These characters would be ambiguous in a formula.
-        if name.is_empty() || name.contains(|c: char| c.is_whitespace() || "/:()\"".contains(c)) {
+
+        // TODO: make the check more consistent?
+        if s.is_empty()
+             || s.contains(|c: char| c.is_whitespace() || "/:()\"".contains(c)) {
             return Err(invalid());
         }
-        Ok(person(name.to_owned()))
+
+        let lower = s.to_lowercase();
+
+        match lower.as_str() {
+            "users"  => return Ok(Self::SignedUsers),
+            "public" => return Ok(Self::Public),
+            other => match (other.strip_prefix('~'), other.strip_prefix('@')) {
+                (Some(name), _) => Ok(Self::User(name.to_owned())),
+                (_, Some(name)) => Ok(Self::Group(name.to_owned())),
+                _ => return Err(invalid()),
+            },
+        }
     }
 }
 
 impl fmt::Display for Person {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Self::User(name) => write!(f, "~{name}"),
+            Self::User(name)  => write!(f, "~{name}"),
             Self::Group(name) => write!(f, "@{name}"),
             Self::SignedUsers => write!(f, "users"),
-            Self::Public => write!(f, "public"),
+            Self::Public      => write!(f, "public"),
         }
     }
 }
