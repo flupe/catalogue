@@ -14,7 +14,12 @@ INSERT INTO object (id, kind, title, owner, creator, created, key) VALUES
   (31, 'tag', 'users', 'users', 'lucas', '2026-01-01', 'home'),
   (32, 'tag', '@cinema', '@cinema', 'lucas', '2026-01-01', 'home'),
   (33, 'tag', '~lucas', '~lucas', 'lucas', '2026-01-01', 'home'),
-  (34, 'tag', '~peio', '~peio', 'peio', '2026-01-01', 'home');
+  (34, 'tag', '~peio', '~peio', 'peio', '2026-01-01', 'home'),
+  (40, 'tag', 'Books', 'public', 'lucas', '2026-01-01', 'books'),
+  (41, 'tag', 'Science fiction', 'public', 'peio', '2026-01-01', 'sci-fi'),
+  (42, 'tag', 'Dystopias', 'public', 'peio', '2026-01-01', 'dystopias'),
+  (43, 'tag', 'Movies of the 80s', 'public', 'peio', '2026-01-01', '80s-movies'),
+  (44, 'tag', 'To read', '~lucas', 'lucas', '2026-01-01', 'to-read');
 
 INSERT INTO object (id, kind, title, owner, creator, created, url) VALUES
   (10, 'bookmark', 'SQLite query planner', 'public', 'lucas', '2026-01-10',
@@ -36,7 +41,29 @@ INSERT INTO object (id, kind, title, owner, creator, created, url) VALUES
   (18, 'bookmark', 'Alien, on IMDb', 'public', 'lucas', date('now', '-3 days'),
     'https://www.imdb.com/title/tt0078748/'),
   (19, 'bookmark', 'Alien (1979)', '~lucas', 'lucas', '2026-05-20',
-    'https://en.wikipedia.org/wiki/Alien_(film)');
+    'https://en.wikipedia.org/wiki/Alien_(film)'),
+  (50, 'bookmark', 'Blade Runner', 'public', 'peio', '2026-02-01',
+    'https://en.wikipedia.org/wiki/Blade_Runner'),
+  (51, 'bookmark', 'Back to the Future', 'public', 'peio', '2026-02-02',
+    'https://en.wikipedia.org/wiki/Back_to_the_Future'),
+  (52, 'bookmark', 'The Matrix', 'public', 'lucas', '2026-02-03',
+    'https://en.wikipedia.org/wiki/The_Matrix'),
+  (53, 'bookmark', 'Amélie', 'public', 'lucas', '2026-02-04',
+    'https://en.wikipedia.org/wiki/Am%C3%A9lie'),
+  (54, 'bookmark', 'Dune', 'public', 'lucas', '2026-02-05',
+    'https://en.wikipedia.org/wiki/Dune_(novel)'),
+  (55, 'bookmark', 'Neuromancer', 'public', 'peio', '2026-02-06',
+    'https://en.wikipedia.org/wiki/Neuromancer'),
+  (56, 'bookmark', 'Nineteen Eighty-Four', 'public', 'lucas', '2026-02-07',
+    'https://en.wikipedia.org/wiki/Nineteen_Eighty-Four'),
+  (57, 'bookmark', 'Brave New World', 'public', 'peio', '2026-02-08',
+    'https://en.wikipedia.org/wiki/Brave_New_World'),
+  (58, 'bookmark', 'Pride and Prejudice', 'public', 'peio', '2026-02-09',
+    'https://en.wikipedia.org/wiki/Pride_and_Prejudice'),
+  (59, 'bookmark', 'The Name of the Rose', 'public', 'lucas', '2026-02-10',
+    'https://en.wikipedia.org/wiki/The_Name_of_the_Rose'),
+  (60, 'bookmark', 'Internet Speculative Fiction Database', 'public', 'peio',
+    '2026-02-11', 'https://www.isfdb.org/');
 
 UPDATE object SET description = 'Found it while looking for why a join was *slow*. In short:
 
@@ -57,7 +84,7 @@ INSERT INTO object (id, kind, title, owner, creator, created, key, formula, open
   (23, 'query', 'Everything from sqlite.org', 'public', 'peio', '2026-01-02',
     'sqlite-site', 'url:sqlite.org', 1),
   (24, 'query', 'Bookmarks in no shared category', '~lucas', 'lucas', '2026-01-02',
-    'unsorted', 'kind:bookmark and not (under:1 or under:4)', 0),
+    'unsorted', 'kind:bookmark and not (under:1 or under:4 or under:40 or under:41)', 0),
   (25, 'query', 'From my private tag', '~lucas', 'lucas', '2026-01-02', 'presents',
     'under:7', 0),
   (26, 'query', 'Everything that isn''t here', 'public', 'lucas', '2026-01-02',
@@ -79,3 +106,27 @@ INSERT INTO tagging (tag, target, creator, created) VALUES
   (30, 20, 'lucas', '2026-01-02'), (32, 6, 'lucas', '2026-01-02'),
   (33, 7, 'lucas', '2026-01-02'), (33, 24, 'lucas', '2026-01-02'),
   (34, 5, 'peio', '2026-01-02');
+
+-- Science fiction crosses books and movies, to narrow each one with the other.
+INSERT INTO tagging (tag, target, creator, created) VALUES
+  (30, 40, 'lucas', '2026-01-02'), (30, 41, 'peio', '2026-01-02'),
+  (41, 42, 'peio', '2026-01-02'), (4, 43, 'peio', '2026-01-02'),
+  (33, 44, 'lucas', '2026-01-02'),
+  -- movies
+  (4, 52, 'lucas', '2026-02-03'), (4, 53, 'lucas', '2026-02-04'),
+  (43, 13, 'peio', '2026-06-01'), (43, 50, 'peio', '2026-02-01'),
+  (43, 51, 'peio', '2026-02-02'),
+  -- books
+  (40, 54, 'lucas', '2026-02-05'), (40, 55, 'peio', '2026-02-06'),
+  (40, 56, 'lucas', '2026-02-07'), (40, 57, 'peio', '2026-02-08'),
+  (40, 58, 'peio', '2026-02-09'), (40, 59, 'lucas', '2026-02-10'),
+  -- science fiction
+  (41, 12, 'peio', '2026-05-01'), (41, 18, 'lucas', '2026-05-01'),
+  (41, 51, 'peio', '2026-02-02'), (41, 52, 'lucas', '2026-02-03'),
+  (41, 54, 'lucas', '2026-02-05'), (41, 55, 'peio', '2026-02-06'),
+  (41, 60, 'peio', '2026-02-11'),
+  (42, 13, 'peio', '2026-06-01'), (42, 50, 'peio', '2026-02-01'),
+  (42, 56, 'lucas', '2026-02-07'), (42, 57, 'peio', '2026-02-08'),
+  -- to read
+  (44, 54, 'lucas', '2026-02-05'), (44, 55, 'lucas', '2026-02-06'),
+  (44, 59, 'lucas', '2026-02-10');
