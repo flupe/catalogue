@@ -44,7 +44,9 @@ impl Condition {
         find: impl Fn(&Name) -> Option<Id>,
     ) -> Result<Self, String> {
         let Some((field, value)) = word.split_once(':') else {
-            return Err(format!("{word:?} is not a condition; did you mean under:{word}?"));
+            return Err(format!(
+                "{word:?} is not a condition; did you mean under:{word}?"
+            ));
         };
         let object = || {
             let name: Name = value.parse().map_err(|e| format!("{e}"))?;
@@ -58,17 +60,19 @@ impl Condition {
         };
         Ok(Self::Has(match field.to_ascii_lowercase().as_str() {
             "under" | "child" | "kind" | "url" | "before" | "after" | "created-by" | "owned-by"
-            | "readable-by" if value.is_empty() => {
-                return Err(format!("nothing after \"{field}:\"; its value must follow, without a space"));
+            | "readable-by"
+                if value.is_empty() =>
+            {
+                return Err(format!(
+                    "nothing after \"{field}:\"; its value must follow, without a space"
+                ));
             }
             "under" => return Ok(Self::Under(object()?)),
             "child" => return Ok(Self::Child(object()?)),
             "kind" => Property::Kind(value.parse().map_err(|e| format!("{e}"))?),
-            "url" => {
-                Property::Url(UrlPrefix::parse(value).ok_or_else(|| {
-                    format!("invalid address {value:?}; example, without https://: url:example.org")
-                })?)
-            }
+            "url" => Property::Url(UrlPrefix::parse(value).ok_or_else(|| {
+                format!("invalid address {value:?}; example, without https://: url:example.org")
+            })?),
             "before" => Property::Before(When::parse(value)?),
             "after" => Property::After(When::parse(value)?),
             "created-by" => match person()? {
@@ -82,6 +86,7 @@ impl Condition {
     }
 
     /// What is before the `:`.
+    #[rustfmt::skip] // aligned
     pub fn field(&self) -> &'static str {
         match self {
             Self::Under(_) => "under",

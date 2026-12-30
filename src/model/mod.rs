@@ -28,6 +28,7 @@ pub enum Kind {
 
 // TODO: derive this directly
 impl fmt::Display for Kind {
+    #[rustfmt::skip] // aligned
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str(match self {
             Self::Bookmark => "bookmark",
@@ -97,6 +98,7 @@ impl Object {
         matches!(&self.content, Content::Tag { key } if *key == Key::home())
     }
 
+    #[rustfmt::skip] // aligned
     pub fn kind(&self) -> Kind {
         match self.content {
             Content::Bookmark { .. } => Kind::Bookmark,

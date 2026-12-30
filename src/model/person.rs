@@ -44,6 +44,7 @@ impl FromStr for Person {
         let lower = s.to_lowercase();
 
         match lower.as_str() {
+            #[rustfmt::skip] // aligned
             "users"  => Ok(Self::SignedUsers),
             "public" => Ok(Self::Public),
             // A prefix needs a name after it.
@@ -58,6 +59,7 @@ impl FromStr for Person {
 }
 
 impl fmt::Display for Person {
+    #[rustfmt::skip] // aligned
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::User(name)  => write!(f, "~{name}"),
