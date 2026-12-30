@@ -148,6 +148,26 @@ fn hierarchy() {
     w.check("public", "under:horror", "alien brazil movies horror", "");
 }
 
+/// Tags must be directly inside the step before, but bookmarks can be at any depth.
+#[test]
+fn paths() {
+    let w = World::new();
+    w.tag("public", "horror", &["brazil"]);
+    w.tag("public", "culture", &["movies"]);
+    w.put("horror", "movies");
+    let is_path = |titles: &[&str]| {
+        let steps: Vec<Id> = titles.iter().map(|title| w.id(title)).collect();
+        let graph = w.change(|db| Graph::load(db, date(2026, 12, 31)));
+        View::new(&graph, &Person::Public).is_path(&steps)
+    };
+    assert!(is_path(&["brazil"]));
+    assert!(is_path(&["culture", "movies", "horror", "brazil"]));
+    assert!(is_path(&["culture", "brazil"]));
+    assert!(!is_path(&["culture", "horror", "brazil"]));
+    assert!(!is_path(&["movies", "casablanca"]));
+    assert!(!is_path(&["brazil", "movies"]));
+}
+
 #[test]
 fn open_and_closed_queries() {
     let w = World::new();

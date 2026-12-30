@@ -40,9 +40,11 @@ pub fn object(
 ) -> Result<Page> {
     let object = &entry.object;
     // Addresses can be shared with someone who can't see all the steps. A path with a hole
-    // would be misleading, so there is none for them.
+    // would be misleading, so there is none for them. The same goes for a path that
+    // doesn't exist any more: see `place.rs`.
     let steps: Option<Vec<_>> = place.via.ids().iter().map(|id| viewer.get(*id)).collect();
-    let steps = steps.unwrap_or_default();
+    let is_path = viewer.is_path(&[place.via.ids(), &[entry.id]].concat());
+    let steps = steps.filter(|_| is_path).unwrap_or_default();
     // Up to this page, included.
     let trail: Trail = steps.iter().map(|step| step.id).chain([entry.id]).collect();
     let place = &Place {

@@ -3,6 +3,28 @@
 //! An object can be in several tags, so nothing says which of them someone comes from.
 //! The path that they followed is in the address: `/o/12?via=1-4` is object 12, reached
 //! from 4, itself reached from 1.
+//!
+//! # Checking the path
+//!
+//! The address only remembers a path that existed when the link was made. Since then, a
+//! tag can have been removed, by the person who is looking or by someone else, and anyone
+//! can write any address. The breadcrumb would then say that the object is somewhere it
+//! isn't. So the path is checked each time that a page is shown, and ignored as a whole if
+//! one step doesn't lead to the next: without that step, it would be a path that nobody
+//! followed.
+//!
+//! A step leads to the next one if its page lists it (see `inside` in `pages/object.rs`):
+//!
+//! - tags and queries are only listed by what directly contains them, as in the sidebar,
+//!   so they must be a *child* of the step before;
+//! - tags list their bookmarks at any depth, so these only have to be *under* it.
+//!   Requiring a child would lose the path right after following a link. Queries only
+//!   list their results, but the same rule is used for them, to keep it simple.
+//!
+//! This never refuses a path that was just followed, because each link adds one step, from
+//! a page that lists the next object. The links that go up, like those of the breadcrumb,
+//! only keep the beginning of a path, which is a path too. If the pages list something
+//! else one day, `View::is_path` has to follow.
 
 use std::fmt;
 

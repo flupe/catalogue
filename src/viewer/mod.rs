@@ -118,6 +118,11 @@ impl<'a> Viewer<'a> {
         self.view.inside(id)
     }
 
+    /// Can someone go from each of these objects to the next one, by following links?
+    pub fn is_path(&self, steps: &[Id]) -> bool {
+        self.view.is_path(steps)
+    }
+
     /// The tags and queries directly inside another: tags first, then by title.
     pub fn folders_in(&self, id: Id) -> Vec<&'a Entry> {
         let mut folders: Vec<_> = self.view.folders_in(id).collect();

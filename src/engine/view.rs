@@ -148,6 +148,25 @@ impl<'a> View<'a> {
         folders.into_iter().filter_map(|id| self.get(id as Id))
     }
 
+    /// Can someone go from each of these objects to the next one, by following links?
+    /// See `web/place.rs`.
+    ///
+    /// The page of a tag also lists what is undecided, hence `possible`.
+    pub fn is_path(&self, steps: &[Id]) -> bool {
+        let possible = &self.graph.possible;
+        steps.windows(2).all(|pair| {
+            let (container, id) = (pair[0], pair[1]);
+            let is_bookmark =
+                (self.get(id)).is_some_and(|entry| entry.object.kind() == Kind::Bookmark);
+            let listed = if is_bookmark {
+                self.under(container, possible)
+            } else {
+                self.children(container, possible)
+            };
+            listed.contains(id as u64)
+        })
+    }
+
     /// Is this object in the results of a saved query, for its owner?
     pub fn is_result(&self, id: Id, query: Id) -> bool {
         let results = self.graph.certain.get(&query);
