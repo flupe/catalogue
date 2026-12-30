@@ -5,14 +5,14 @@ use std::sync::Arc;
 use axum::{
     Router,
     extract::{DefaultBodyLimit, Form, Multipart, Path, Query},
+    http::uri::Uri,
     response::Response,
     routing::{MethodRouter, get, post},
 };
 use serde::Deserialize;
 
 use super::{
-    Site, actions,
-    files::{APP, STYLE, THEME, TREE, TREE_WIDTH},
+    Site, actions, assets,
     forms::{self, Button, Fields, ImportForm, ObjectForm, Purpose, Settings},
     pages,
     place::Place,
@@ -54,12 +54,7 @@ pub fn routes() -> Router<Arc<Site>> {
         .route("/o/{id}/untag", post(untag))
         .route("/o/{id}/delete", post(delete))
         .route("/o/{id}/restore", post(restore))
-        .route(STYLE.path, get(async || STYLE.answer()))
-        .route(APP.path, get(async || APP.answer()))
-        .route(TREE.path, get(async || TREE.answer()))
-        .route(THEME.path, get(async || THEME.answer()))
-        .route(TREE_WIDTH.path, get(async || TREE_WIDTH.answer()))
-        .fallback(no_page)
+        .fallback(other)
 }
 
 /// What can follow the `?` in the address of a page.
@@ -138,8 +133,8 @@ async fn save_settings(visitor: Visitor, Form(settings): Form<Settings>) -> Resp
         .await
 }
 
-async fn no_page(visitor: Visitor) -> Response {
-    visitor.failed(&Error::NotFound)
+async fn other(uri: Uri, visitor: Visitor) -> Response {
+    assets::serve_assets(uri.path()).unwrap_or_else(|| visitor.failed(&Error::NotFound))
 }
 
 /// The form to add something, and what it does.

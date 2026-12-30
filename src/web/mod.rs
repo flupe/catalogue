@@ -5,8 +5,8 @@
 
 mod actions;
 mod address;
+mod assets;
 mod database;
-mod files;
 mod forms;
 mod livereload;
 mod login;

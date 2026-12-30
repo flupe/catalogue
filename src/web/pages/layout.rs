@@ -5,12 +5,7 @@ use maud::{DOCTYPE, Html, html};
 use super::icon::{gear, icon, moon, screen, sun, tray};
 use crate::{
     model::{Id, Kind, Person},
-    web::{
-        address,
-        files::{APP, STYLE, THEME, TREE, TREE_WIDTH},
-        place::Trail,
-        suggestions::Suggestions,
-    },
+    web::{address, assets, place::Trail, suggestions::Suggestions},
 };
 
 /// The contents of a page, without what they all share.
@@ -97,11 +92,12 @@ impl Page {
                     // Before the style is there, so that dark mode doesn't start with a flash.
                     meta name="color-scheme" content="light dark";
                     title { (self.title) " - catalogue" }
-                    link rel="stylesheet" href=(STYLE.address());
-                    script src=(THEME.address()) {}
+                    link rel="stylesheet" href=(assets::address("style.css"));
+                    script src=(assets::address("prelude.js")) {}
+                    script src=(assets::address("theme.js")) {}
                     @if let Some(suggestions) = suggestions {
                         (suggestions.render())
-                        script src=(APP.address()) defer {}
+                        script src=(assets::address("app.js")) defer {}
                     }
                 }
                 body {
@@ -116,14 +112,14 @@ impl Page {
                             nav id="tree" class=[self.tree_on_phones.then_some("on-phones")] aria-label="Hierarchy" {
                                 (tree)
                             }
-                            script src=(TREE.address()) {}
+                            script src=(assets::address("tree.js")) {}
                         }
                         div id="bottom" {
                             (account(header))
                             (themes())
                         }
                     }
-                    script src=(TREE_WIDTH.address()) {}
+                    script src=(assets::address("tree-width.js")) {}
                     main { div #page tabindex="-1" { (self.contents) } }
                 }
             }
