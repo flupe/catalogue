@@ -69,7 +69,7 @@ summary { cursor: pointer; color: var(--muted) }
   &:focus { outline: 0 } /* only for screen readers */
 }
 
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px }
+:focus-visible { outline: 2px solid var(--focus) }
 
 input, textarea, select {
   background: var(--page);
@@ -88,7 +88,7 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--link) }
 
 button, .button {
   display: inline-block;
-  padding: .375em 1.2em; /* whole pixels, or icons aren't exactly centered */
+  padding: 6px 1.2em; /* whole pixels, to center icons */
   border: 0;
   border-radius: 999px;
   background: var(--soft);
@@ -251,7 +251,7 @@ main {
     display: flex;
     margin-left: auto;
     margin-right: -.5em;
-    padding: .625em; /* as high as the other buttons */
+    padding: 10px; /* as high as the other buttons, whole for icon alignment */
   }
 }
 
@@ -308,6 +308,7 @@ main {
   margin-bottom: 1em;
   overflow: hidden auto;
   contain: inline-size; /* titles are cut, rather than making the pane wider */
+  isolation: isolate; /* its lines and arrows stay under menus and suggestions */
 
   ul { list-style: none; margin: 0; padding: 0 }
   > ul { padding-left: calc(var(--gap) + 23px) } /* the arrows are 23px before the titles */
@@ -617,6 +618,7 @@ main {
     right: auto;
     width: max-content;
     max-width: min(30em, 80vw);
+    grid-template-columns: fit-content(min(18em, 48vw)) minmax(0, 1fr);
     margin-top: .25em;
     border-top: 1px solid var(--line);
     border-radius: var(--round);
@@ -809,7 +811,8 @@ main {
     top: 100%;
 
     display: grid;
-    grid-template-columns: auto 1fr;
+    /* names have the width they need, but always leave some for the explanations */
+    grid-template-columns: fit-content(60%) minmax(0, 1fr);
     gap: 0 1em;
 
     margin: 0;
@@ -834,7 +837,10 @@ main {
     &[aria-selected=true] { background: var(--selected) }
   }
 
-  .bubble { justify-self: start }
+  .bubble { justify-self: start; max-width: 100% }
+
+  /* cut rather than on several lines */
+  .bubble, .explainer { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 
   .explainer { color: var(--muted); font-style: italic }
 }
@@ -905,6 +911,21 @@ main {
   #tree { grid-row: 3 }
   main { grid-row: 4 }
   #theme { grid-row: 5 }
+
+  /* as wide as the screen, so wider than the field: they are two boxes */
+  #search {
+    .suggestions {
+      right: auto;
+      width: calc(100vw - 2rem);
+      margin-top: .5em;
+      border-top: 1px solid var(--line);
+      border-radius: var(--round);
+    }
+    input:has(+ .suggestions:not([hidden])) {
+      border-radius: var(--round);
+      outline: 2px solid var(--focus);
+    }
+  }
 
   /* large enough for a finger */
   .tags .remove { width: 2.25em; line-height: 2.25 }

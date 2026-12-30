@@ -159,6 +159,7 @@ function complete(input) {
       // text, never innerHTML: titles are written by users.
       bubble.append(...shownParts(item))
       span.textContent   = item.about
+      li.title = item.about ? `${item.shown}\n${item.about}` : item.shown // when it's cut
 
       li.append(bubble)
       li.append(span)
