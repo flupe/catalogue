@@ -165,6 +165,7 @@ created-by:me after:30d
 | `child:TAG`                  | anything tagged with the tag                      |
 | `under:QUERY`                | the results of the query, and anything under them |
 | `child:QUERY`                | the results of the query                          |
+| `under:(FORMULA)`            | what matches the formula, and anything under that |
 | `kind:KIND`                  | bookmarks, tags or queries                        |
 | `url:PREFIX`                 | bookmarks by domain and optional path             |
 | `before:DATE`, `after:DATE`  | creation date of the object                       |
@@ -175,6 +176,9 @@ created-by:me after:30d
 
 - The results of an open query placed under a tag are matched by `under:TAG`,
   but not by `child:TAG`. Those of a closed query are matched by neither.
+- `under:(kind:tag owned-by:public)` is what is in any public tag, at any depth,
+  and these tags themselves. Without `kind:tag`, it would also contain all the
+  bookmarks that belong to `public`, even those without any tag.
 - `url:example.org` includes subdomains. A path can be added, e.g.
   `url:github.com/sqlite`. There is no `https://`, unlike in bookmarks.
 - A DATE is `2026-12-25`, `25/12/2026`, or an age: `30d`, `6m` or `1y`.

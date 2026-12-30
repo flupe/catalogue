@@ -31,6 +31,10 @@ impl Writer<'_> {
             Expr::Not(a) => {
                 return html! { span.operator { "not" } " " (self.inside(formula, a, end)) };
             }
+            Expr::Under(a) => {
+                let end = format!("){end}");
+                return html! { span.field { "under:" } "(" (self.write(a, &end)) };
+            }
             Expr::And(..) => "and",
             Expr::Or(..) => "or",
         };
@@ -51,7 +55,9 @@ impl Writer<'_> {
     /// Writes a part of `parent`, with parentheses if it needs them.
     fn inside(&self, parent: &Formula, part: &Formula, end: &str) -> Html {
         let needs_parentheses = match (parent, part) {
-            (_, Expr::Is(_) | Expr::Not(_)) | (Expr::Or(..), Expr::And(..)) => false,
+            (_, Expr::Is(_) | Expr::Not(_) | Expr::Under(_)) | (Expr::Or(..), Expr::And(..)) => {
+                false
+            }
             (_, Expr::And(..) | Expr::Or(..)) => true,
         };
         html! {

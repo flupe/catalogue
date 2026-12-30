@@ -25,6 +25,7 @@ fn reads_and_writes() {
         "url:\"x.org/a_(b)\" and url:github.com/sqlite",
         "after:2026-12-25 and before:30d or after:6m and before:1y",
         "created-by:~peio and owned-by:@cinema and readable-by:users",
+        "under:(kind:tag or child:public/movies) and not under:(not under:(kind:query))",
         "owned-by:public and owned-by:@public and owned-by:@users",
     ];
     let different = [
@@ -32,6 +33,7 @@ fn reads_and_writes() {
         ("kind:tag kind:query", "kind:tag and kind:query"),
         ("not(kind:tag)kind:query", "not kind:tag and kind:query"),
         ("((kind:tag))", "kind:tag"),
+        ("UNDER:( (kind:tag) )", "under:(kind:tag)"),
         ("after:25/12/2026", "after:2026-12-25"),
         ("url:X.org/", "url:x.org"),
         ("url:\"x.org/a b\"", "url:x.org/a%20b"),
@@ -54,6 +56,8 @@ fn errors() {
         ("(kind:tag or", 12, "expected a condition"),
         ("or kind:tag", 0, "expected a condition"),
         ("(kind:tag", 9, "a closing parenthesis"),
+        ("under:(kind:tag", 15, "a closing parenthesis"),
+        ("under:()", 7, "expected a condition"),
         ("kind:tag)", 8, "expected"),
         ("url:\"x.org", 10, "a closing quote"),
         ("kind:tag é", 9, "did you mean under:é?"),
@@ -63,7 +67,10 @@ fn errors() {
         ("owned-by:lucas", 0, "invalid person"),
         ("owned-by:~", 0, "invalid person"),
         ("owned-by:@", 0, "invalid person"),
-        ("owned-by:", 0, "invalid person"),
+        ("owned-by:", 0, "nothing after"),
+        ("kind:tag under: movies", 9, "without a space"),
+        ("child:(kind:tag)", 6, "only under: can have parentheses"),
+        ("typo:", 0, "unknown condition"),
         ("created-by:@cinema", 0, "not groups"),
         ("under:movies/old", 0, "invalid person"),
         ("under:public/a/b", 0, "invalid name"),
@@ -85,6 +92,7 @@ fn deep_nesting() {
     assert!(nested(MAX_NESTING - 1).is_ok());
     assert!(nested(MAX_NESTING).is_err());
     assert!(parse(&"(".repeat(MAX_LENGTH)).is_err());
+    assert!(parse(&"under:(".repeat(MAX_LENGTH / 7)).is_err());
     assert!(parse(&"not ".repeat(MAX_LENGTH / 4)).is_err());
     assert!(parse(&"kind:tag ".repeat(MAX_LENGTH / 9)).is_ok());
 }

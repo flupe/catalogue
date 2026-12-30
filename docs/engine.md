@@ -49,6 +49,7 @@ set of objects:
 - `child:C`: what is tagged with C, or the results of C if it's a query;
 - `under:C`: the same, then the children of each tag and open query found, until
   there is nothing new;
+- `under:(a)`: the set of a, then the children in the same way;
 - the others, like `kind:tag`: a set that the graph already has, or a few of
   its indexes, for addresses and dates.
 

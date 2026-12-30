@@ -3,12 +3,12 @@
 //! ```text
 //! disjunction = conjunction { "or" conjunction }
 //! conjunction = operand { ["and"] operand }
-//! operand     = "not" operand | "(" disjunction ")" | word
+//! operand     = "not" operand | ["under:"] "(" disjunction ")" | word
 //! ```
 
 use winnow::{
     LocatingSlice, ModalParser, ModalResult, Parser, Stateful,
-    ascii::multispace0,
+    ascii::{Caseless, multispace0},
     combinator::{alt, cut_err, delimited, eof, fail, not, preceded, repeat, terminated},
     error::{ContextError, StrContext, StrContextValue},
     stream::Location,
@@ -78,13 +78,21 @@ fn operand(input: &mut Input) -> ModalResult<Expr<Word>> {
 fn operand_inside(input: &mut Input) -> ModalResult<Expr<Word>> {
     alt((
         preceded(keyword("not"), cut_err(operand)).map(Expr::negate),
-        delimited(
-            symbol('('),
-            cut_err(disjunction),
-            cut_err(symbol(')')).context(expected("a closing parenthesis")),
-        ),
-        word.map(Expr::Is).context(expected("a condition")),
+        preceded(Caseless("under:"), in_parentheses).map(Expr::under),
+        in_parentheses,
+        word.map(Expr::Is),
+        // Not added to the errors above, which are more precise.
+        fail.context(expected("a condition")),
     ))
+    .parse_next(input)
+}
+
+fn in_parentheses(input: &mut Input) -> ModalResult<Expr<Word>> {
+    delimited(
+        symbol('('),
+        cut_err(disjunction),
+        cut_err(symbol(')')).context(expected("a closing parenthesis")),
+    )
     .parse_next(input)
 }
 
@@ -108,6 +116,12 @@ fn word(input: &mut Input) -> ModalResult<Word> {
         cut_err('"').context(expected("a closing quote")),
     );
     let parts: Vec<&str> = repeat(1.., alt((quoted, bare))).parse_next(input)?;
+    if parts.last().is_some_and(|part| part.ends_with(':')) {
+        let message = "a value: only under: can have parentheses";
+        cut_err(not('('))
+            .context(expected(message))
+            .parse_next(input)?;
+    }
     multispace0.parse_next(input)?;
     Ok(Word {
         position,

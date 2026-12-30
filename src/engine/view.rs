@@ -4,7 +4,6 @@ use std::{
     cell::RefCell,
     cmp::Reverse,
     collections::HashMap,
-    convert::Infallible,
     ops::Bound::{Excluded, Unbounded},
 };
 
@@ -167,16 +166,33 @@ impl<'a> View<'a> {
     /// Finds what satisfies the conditions that don't depend on the queries. This is only
     /// done once for each condition, even for several formulas.
     pub fn prepare(&self, formula: &Formula) -> Prepared {
-        let Ok(prepared) = formula.try_map(&mut |condition| {
-            let known = self.known.borrow().get(condition).cloned();
-            Ok::<_, Infallible>(known.unwrap_or_else(|| {
-                let part = self.part(condition);
-                let mut known = self.known.borrow_mut();
-                known.insert(condition.clone(), part.clone());
-                part
-            }))
-        });
-        prepared
+        match formula {
+            Expr::Is(condition) => {
+                let known = self.known.borrow().get(condition).cloned();
+                Expr::Is(known.unwrap_or_else(|| {
+                    let part = self.part(condition);
+                    let mut known = self.known.borrow_mut();
+                    known.insert(condition.clone(), part.clone());
+                    part
+                }))
+            }
+            Expr::Not(a) => self.prepare(a).negate(),
+            Expr::And(a, b) => self.prepare(a).and(self.prepare(b)),
+            Expr::Or(a, b) => self.prepare(a).or(self.prepare(b)),
+            Expr::Under(a) => {
+                let a = self.prepare(a);
+                let mut is_found = true;
+                a.for_each(&mut |part| is_found &= matches!(part, Part::Found(_)));
+                if is_found {
+                    let none = Results::new();
+                    let found = self.with_inside(self.satisfying(&a, &none, &none), &none);
+                    if !self.opens_query(&found) {
+                        return Expr::Is(Part::Found(found));
+                    }
+                }
+                a.under()
+            }
+        }
     }
 
     fn part(&self, condition: &Condition) -> Part {
@@ -188,8 +204,7 @@ impl<'a> View<'a> {
             Condition::Child(id) => Part::Found(self.children(*id, &Results::new())),
             Condition::Under(id) => {
                 let found = self.under(*id, &Results::new());
-                let opened = ids(&(&found & &self.graph.opened));
-                if opened.into_iter().any(is_query) {
+                if self.opens_query(&found) {
                     Part::Under(*id)
                 } else {
                     Part::Found(found)
@@ -197,6 +212,13 @@ impl<'a> View<'a> {
             }
             Condition::Has(property) => Part::Found(&self.visible & &self.graph.having(property)),
         }
+    }
+
+    /// Is there an open query in these objects? What is inside then depends on its results.
+    fn opens_query(&self, objects: &Set) -> bool {
+        let opened = ids(&(objects & &self.graph.opened));
+        let kind = |id| self.graph.objects[&id].object.kind();
+        opened.into_iter().any(|id| kind(id) == Kind::Query)
     }
 
     /// The visible objects that satisfy a formula, given the results of the saved
@@ -211,6 +233,7 @@ impl<'a> View<'a> {
             Expr::Not(a) => &self.visible - &self.satisfying(a, inside_not, results),
             Expr::And(a, b) => &satisfying(a) & &satisfying(b),
             Expr::Or(a, b) => &satisfying(a) | &satisfying(b),
+            Expr::Under(a) => self.with_inside(satisfying(a), results),
             Expr::Is(Part::Child(id)) => self.children(*id, results),
             Expr::Is(Part::Under(id)) => self.under(*id, results),
             Expr::Is(Part::Found(found)) => found.clone(),
@@ -225,9 +248,13 @@ impl<'a> View<'a> {
     }
 
     /// What a tag or query contains, at any depth.
-    fn under(&self, start: Id, results: &Results) -> Set {
-        let mut found = Set::new();
-        let mut to_open = vec![start];
+    fn under(&self, id: Id, results: &Results) -> Set {
+        self.with_inside(self.children(id, results), results)
+    }
+
+    /// These objects, and what they contain, at any depth.
+    fn with_inside(&self, mut found: Set, results: &Results) -> Set {
+        let mut to_open = ids(&(&found & &self.graph.opened));
         while let Some(id) = to_open.pop() {
             // Tags can contain each other, so only open what is new.
             let new = &self.children(id, results) - &found;

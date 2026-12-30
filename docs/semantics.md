@@ -38,6 +38,9 @@ From the point of view of P, among the objects that P can read:
 - x is a **child** of a query Q if x is in `results(Q)`.
 - x is **under** C if x is a child of C, or a child of a tag or *open* query
   that is itself under C.
+- x is **under** a formula, like in `under:(kind:tag)`, if x satisfies it, or is
+  a child of a tag or *open* query that is itself under it. It's the same as
+  `under:Q`, where Q is a query of P that has this formula.
 
 `child:C` and `under:C` mean exactly this:
 

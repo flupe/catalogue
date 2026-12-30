@@ -18,7 +18,7 @@ pub use condition::{Condition, Property};
 pub use url_prefix::UrlPrefix;
 pub use when::When;
 
-/// Leaves of type `T`, combined with `and`, `or` and `not`.
+/// Leaves of type `T`, combined with `and`, `or`, `not` and `under:(...)`.
 ///
 /// The same structure is used with different leaves: the words of the text, then their
 /// meaning ([`Condition`]), then what the engine needs to run them. [`Expr::try_map`]
@@ -30,6 +30,9 @@ pub enum Expr<T> {
     Not(Box<Self>),
     And(Box<Self>, Box<Self>),
     Or(Box<Self>, Box<Self>),
+    /// What satisfies the formula, and what is inside, at any depth. It's the same as
+    /// [`Condition::Under`] with a saved query.
+    Under(Box<Self>),
 }
 
 /// A formula that has been read successfully: a search, or the content of a query.
@@ -63,6 +66,10 @@ impl<T> Expr<T> {
         Self::Or(Box::new(self), Box::new(other))
     }
 
+    pub fn under(self) -> Self {
+        Self::Under(Box::new(self))
+    }
+
     /// Replaces each leaf, until the first error.
     pub fn try_map<U, E>(&self, f: &mut impl FnMut(&T) -> Result<U, E>) -> Result<Expr<U>, E> {
         Ok(match self {
@@ -70,6 +77,7 @@ impl<T> Expr<T> {
             Self::Not(a) => a.try_map(f)?.negate(),
             Self::And(a, b) => a.try_map(f)?.and(b.try_map(f)?),
             Self::Or(a, b) => a.try_map(f)?.or(b.try_map(f)?),
+            Self::Under(a) => a.try_map(f)?.under(),
         })
     }
 
@@ -77,7 +85,7 @@ impl<T> Expr<T> {
     pub fn for_each(&self, f: &mut impl FnMut(&T)) {
         match self {
             Self::Is(leaf) => f(leaf),
-            Self::Not(a) => a.for_each(f),
+            Self::Not(a) | Self::Under(a) => a.for_each(f),
             Self::And(a, b) | Self::Or(a, b) => {
                 a.for_each(f);
                 b.for_each(f);
@@ -158,6 +166,7 @@ impl Formula {
         let (own_level, text) = match self {
             Self::Is(condition) => return condition.write(name),
             Self::Not(a) => return format!("not {}", a.write(Level::Not, name)),
+            Self::Under(a) => return format!("under:({})", a.write(Level::Or, name)),
             // "a and (b and c)" keeps its parentheses, to be read back the same.
             Self::And(a, b) => (
                 Level::And,

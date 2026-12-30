@@ -84,7 +84,7 @@ INSERT INTO object (id, kind, title, owner, creator, created, key, formula, open
   (23, 'query', 'Everything from sqlite.org', 'public', 'peio', '2026-01-02',
     'sqlite-site', 'url:sqlite.org', 1),
   (24, 'query', 'Bookmarks in no shared category', '~lucas', 'lucas', '2026-01-02',
-    'unsorted', 'kind:bookmark and not (under:1 or under:4 or under:40 or under:41)', 0),
+    'unsorted', 'kind:bookmark and not under:(kind:tag and owned-by:public)', 0),
   (25, 'query', 'From my private tag', '~lucas', 'lucas', '2026-01-02', 'presents',
     'under:7', 0),
   (26, 'query', 'Everything that isn''t here', 'public', 'lucas', '2026-01-02',

@@ -163,6 +163,53 @@ fn open_and_closed_queries() {
     }
 }
 
+/// It's the same as with a query that has this formula.
+#[test]
+fn under_a_formula() {
+    let w = World::new();
+    w.tag("public", "horror", &["brazil"]);
+    w.put("horror", "movies");
+    w.check(
+        "public",
+        "under:(kind:tag)",
+        "alien brazil movies horror",
+        "",
+    );
+    w.check("public", "under:(url:alien.org)", "alien", "");
+    w.check(
+        "public",
+        "kind:bookmark not under:(kind:tag)",
+        "casablanca",
+        "",
+    );
+
+    // Through an open query, but not through a closed one.
+    w.query("public", "closed", "url:casablanca.org");
+    w.put("closed", "horror");
+    w.check(
+        "public",
+        "kind:bookmark under:(kind:tag)",
+        "alien brazil",
+        "",
+    );
+    w.open_query("public", "open", "url:casablanca.org");
+    w.put("open", "horror");
+    w.check("public", "kind:bookmark not under:(kind:tag)", "", "");
+
+    // It contradicts itself, like `not under:movies` would.
+    w.set("open", "kind:bookmark not under:(kind:tag)");
+    w.check("public", "child:open", "", "casablanca");
+    for formula in ["kind:tag", "child:open", "kind:query or url:alien.org"] {
+        w.query("public", "same", formula);
+        let search = |formula: &str| {
+            let answer = w.search("public", formula).unwrap();
+            (answer.results, answer.undecided)
+        };
+        assert_eq!(search(&format!("under:({formula})")), search("under:same"));
+        w.run("DELETE FROM object WHERE title = ?", "same");
+    }
+}
+
 #[test]
 fn loop_without_exclusion() {
     let w = World::new();

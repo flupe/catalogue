@@ -57,6 +57,10 @@ impl Condition {
             (true, _) => Err("\"me\" is only possible when signed in".to_owned()),
         };
         Ok(Self::Has(match field.to_ascii_lowercase().as_str() {
+            "under" | "child" | "kind" | "url" | "before" | "after" | "created-by" | "owned-by"
+            | "readable-by" if value.is_empty() => {
+                return Err(format!("nothing after \"{field}:\"; its value must follow, without a space"));
+            }
             "under" => return Ok(Self::Under(object()?)),
             "child" => return Ok(Self::Child(object()?)),
             "kind" => Property::Kind(value.parse().map_err(|e| format!("{e}"))?),
