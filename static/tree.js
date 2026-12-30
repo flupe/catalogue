@@ -1,29 +1,35 @@
-// Remembers which folders of the tree are open, and how far it was scrolled.
-// This runs before the page is displayed, so that nothing moves.
+// remember which folders of the tree are open, and how far the tree was scrolled.
+// this runs before the first frame, so nothing jumps
 {
-  const tree = document.querySelector("#tree")
-  const open = JSON.parse(localStorage.getItem("open-folders") ?? "{}") // by path
-  const save = () => localStorage.setItem("open-folders", JSON.stringify(open))
+  const KEY = "open-folders"
+  const tree = $("#tree")
 
-  for (const folder of tree.querySelectorAll("details")) {
+  const opened = JSON.parse(localStorage.getItem(KEY) ?? "{}") // by path
+  const save   = () => localStorage.setItem(KEY, JSON.stringify(opened))
+
+  for (const folder of tree.$$("details")) {
     const path = folder.dataset.path
-    // those on the way to the current page are always open, and stay open afterwards
-    if ("onPath" in folder.dataset) open[path] = true
-    else folder.open = open[path] ?? folder.open
 
-    folder.querySelector("summary").addEventListener("click", () => {
-      open[path] = !folder.open // it hasn't changed yet
+    // those on the way to the current page are always open, and stay open afterwards
+    if ("onPath" in folder.dataset) opened[path] = true
+    else folder.open = opened[path] ?? folder.open
+
+    folder.$("summary").on("click", () => {
+      opened[path] = !folder.open // it hasn't changed yet
       save()
     })
   }
+
   save()
 
   tree.scrollTop = sessionStorage.getItem("tree-scroll") ?? 0
-  addEventListener("pagehide", () => sessionStorage.setItem("tree-scroll", tree.scrollTop))
+  on("pagehide", () => sessionStorage.setItem("tree-scroll", tree.scrollTop))
 
-  // if the current folder is out of sight
-  const current = tree.querySelector("[aria-current]")?.getBoundingClientRect()
+  // if the current position is out of sight
+  const current = tree.$("[aria-current]")?.getBoundingClientRect()
   const visible = tree.getBoundingClientRect()
-  if (current?.top < visible.top) tree.scrollTop -= visible.top - current.top
+
+  // we scroll to put it into view
+  if (current?.top    < visible.top   ) tree.scrollTop -= visible.top - current.top
   if (current?.bottom > visible.bottom) tree.scrollTop += current.bottom - visible.bottom
 }

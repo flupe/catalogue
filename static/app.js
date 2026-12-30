@@ -1,11 +1,3 @@
-const $  = document.querySelector.bind(document)
-const $$ = document.querySelectorAll.bind(document)
-
-// hacks, for convenience
-Element.prototype.$ = function(s) { return this.querySelector(s)    }
-Element.prototype.$$ = function(s) { return this.querySelectorAll(s) }
-EventTarget.prototype.on = function(...args) { this.addEventListener.apply(this, args) }
-
 // All the data visible to the visitor, used for completion
 const known = JSON.parse($("#suggestions").textContent)
 

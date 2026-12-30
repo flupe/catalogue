@@ -112,12 +112,12 @@ impl Page {
                             nav id="tree" class=[self.tree_on_phones.then_some("on-phones")] aria-label="Hierarchy" {
                                 (tree)
                             }
-                            script src=(assets::address("tree.js")) {}
                         }
                         div id="bottom" {
                             (account(header))
                             (themes())
                         }
+                        @if tree.is_some() { script src=(assets::address("tree.js")) {} }
                     }
                     script src=(assets::address("tree-width.js")) {}
                     main { div #page tabindex="-1" { (self.contents) } }

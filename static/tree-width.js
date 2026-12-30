@@ -1,29 +1,46 @@
-// Changes the width of the pane with the mouse, and remembers it for all the pages.
-// The style keeps it between what its content needs and half of the window.
-// This runs before the page is displayed, so that nothing moves.
+// script to set the width of the sidepane using the pointer
+// custom width is saved in the local storage
+// script runs before the first frame, so nothing jumps
 {
-  const name = "tree-width"
-  const setWidth = width => document.body.style.setProperty(`--${name}`, width)
-  setWidth(localStorage.getItem(name) ?? "")
+  // used for local-storage, and as a CSS variable
+  const KEY = "tree-width"
 
-  const side = document.querySelector("#side")
-  // The line on its right. A double click restores the first width.
+  // the sidebar element
+  const side = $("#side")
+
+  // set the CSS width property for the sidebar
+  const setWidth = width => document.body.style.setProperty(`--${KEY}`, width)
+
+  // The line resize guide
   const line = document.createElement("div")
-  line.id = "resizer"
+  line.id    = "resizer"
   line.title = "Drag to resize"
-  line.addEventListener("pointerdown", event => {
-    event.preventDefault() // selects no text
-    line.setPointerCapture(event.pointerId)
-    const start = side.offsetWidth - event.clientX
-    line.onpointermove = event => setWidth(`${start + event.clientX}px`)
+
+  let resizing = false
+  let start    = 0
+
+  line.on("pointerdown", e => {
+    e.preventDefault()
+    line.setPointerCapture(e.pointerId)
+    resizing = true
+    start = side.offsetWidth - e.clientX
   })
-  line.addEventListener("lostpointercapture", () => {
-    line.onpointermove = null
-    localStorage.setItem(name, `${side.offsetWidth}px`)
+
+  line.on("pointermove", ({ clientX }) => {
+    if (resizing) setWidth(`${start + clientX}px`)
   })
-  line.addEventListener("dblclick", () => {
+
+  line.on("lostpointercapture", () => {
+    resizing = false
+    localStorage.setItem(KEY, `${side.offsetWidth}px`)
+  })
+
+  // double-clicking on the line removes the custom width
+  line.on("dblclick", () => {
     setWidth("")
-    localStorage.removeItem(name)
+    localStorage.removeItem(KEY)
   })
+
   side.append(line)
+  setWidth(localStorage.getItem(KEY) ?? "")
 }
