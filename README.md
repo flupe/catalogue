@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # Catalogue
 
 A collaborative online bookmark index.
@@ -30,6 +32,12 @@ and refine the global hierarchy together.
 - To learn more about how the code is structured and 
   how to run it locally, see [Development](docs/development.md).
 - To see how to deploy it, see [Deployment](docs/deployment.md).
+
+## License
+
+
+Licensed under the GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`).
+See [LICENSE](LICENSE).
 
 ---
 
