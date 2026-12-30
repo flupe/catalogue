@@ -2,10 +2,12 @@
 // any of this would make any reasonable js developer scream in horror
 // but eh
 
+{
+  // shorthands, for convenience
+  Element.prototype.$      = Element.prototype.querySelector
+  Element.prototype.$$     = Element.prototype.querySelectorAll
+  EventTarget.prototype.on = EventTarget.prototype.addEventListener
+}
+
 const $  = document.querySelector.bind(document)
 const $$ = document.querySelectorAll.bind(document)
-
-// hacks, for convenience
-Element.prototype.$ = function(s) { return this.querySelector(s)    }
-Element.prototype.$$ = function(s) { return this.querySelectorAll(s) }
-EventTarget.prototype.on = function(...args) { this.addEventListener.apply(this, args) }
