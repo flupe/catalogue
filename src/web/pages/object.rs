@@ -286,7 +286,7 @@ fn query(viewer: &Viewer, formula: &Formula, open: bool) -> Html {
         dt.formula-label { "Formula:" }
         dd {
             @if is_complete {
-                div.with-search {
+                div.with-link {
                     (pretty(viewer, formula))
                     @if viewer.person.is_user() { a href=(address::search(&text)) { "Search" } }
                 }

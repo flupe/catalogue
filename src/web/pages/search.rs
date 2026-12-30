@@ -4,6 +4,7 @@ use maud::{Html, html};
 
 use super::{
     Page,
+    formula::formula as pretty,
     results::{broken, results},
 };
 use crate::{
@@ -19,7 +20,10 @@ pub fn search(viewer: &Viewer, text: &str, page: usize) -> Page {
     let contents = match viewer.parse(text) {
         Err(error) => html! { div.warning { (syntax_error(text, &error)) } },
         Ok(formula) => html! {
-            p { a href=(address::new_query(text)) { "Save as a query" } }
+            div.with-link {
+                (pretty(viewer, &formula))
+                a href=(address::new_query(text)) { "Save as a query" }
+            }
             (answer(viewer, text, &formula, page))
         },
     };

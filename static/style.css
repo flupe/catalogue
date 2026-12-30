@@ -638,15 +638,15 @@ main {
   .tags { margin: .5em 0 1em; padding-left: 1.2em } /* under the label, after the arrow */
 }
 
-/* The formula of a query, and a link to search for it */
-.with-search {
+/* A formula, and a link to search for it or to save it */
+.with-link {
   display: flex;
   flex-wrap: wrap;
   gap: 0 .75em;
 }
 
 /* level with the first line in the box, which has a border */
-.formula-label, .with-search > a {
+.formula-label, .with-link > a {
   align-self: start;
   padding: .25em 0;
   margin-top: 1px;
