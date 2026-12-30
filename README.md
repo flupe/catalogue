@@ -35,6 +35,10 @@ and refine the global hierarchy together.
 
 ## Todo
 
+- [ ] Narrowing the current view by tags.
+- [ ] More query components: `is-tagged:`, `over:`, `parent:`.
+- [ ] Ability to use the search as a fast navigation:
+      typing a tag or query name brings you to their page directly.
 - [ ] Snapshots: either full HTML archive, or its reader version.
 - [ ] Full-text search:
   - [ ] On object titles and descriptions for a start
