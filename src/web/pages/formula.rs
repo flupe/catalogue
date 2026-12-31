@@ -80,6 +80,7 @@ impl Writer<'_> {
                         Property::Url(prefix) => (prefix),
                         Property::Before(when) | Property::After(when) => (when),
                         Property::CreatedBy(user) => (self.person(&Person::User(user.clone()))),
+                        Property::Is(tag_or_query) => (self.mention(*tag_or_query)),
                         Property::OwnedBy(person) | Property::ReadableBy(person) => (self.person(person)),
                     },
                 }

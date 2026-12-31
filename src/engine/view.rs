@@ -309,6 +309,11 @@ impl Graph {
                     .map(|(_, id)| *id as u64)
                     .collect()
             }
+            Property::Is(tag_or_query) => {
+                let mut set = Set::new();
+                set.insert(*tag_or_query as u64);
+                set
+            },
             Property::After(when) => {
                 let end = (when.date(self.today), Id::MAX);
                 let after = self.dates.range((Excluded(end), Unbounded));

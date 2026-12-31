@@ -30,6 +30,7 @@ const conditions = [
   ["child:", "directly inside a tag or query"],
   ["kind:", "bookmark, tag or query"],
   ["url:", "domain, with an optional path"],
+  ["is:", "a specific tag or query"],
   ["after:", dates],
   ["before:", dates],
   ["created-by:", "a user"],
@@ -45,6 +46,7 @@ const values = { // what can follow each condition
   "created-by": [...me, ...persons],
   "owned-by": [...me, ...persons, ...groups],
   "readable-by": [...me, ...persons, ...groups],
+  "is": [...tags, ...queries],
 }
 
 // What starts with [typed] comes first, then what has a word that does.

@@ -32,6 +32,8 @@ pub enum Property {
     OwnedBy(Person),
     /// Readable by a specific person.
     ReadableBy(Person),
+    /// Exact match of tag or query (and NOT bookmark)
+    Is(Id),
 }
 
 impl Condition {
@@ -68,6 +70,7 @@ impl Condition {
                 ));
             }
             "under" => return Ok(Self::Under(object()?)),
+            "is"    => return Ok(Self::Has(Property::Is(object()?))),
             "child" => return Ok(Self::Child(object()?)),
             "kind" => Property::Kind(value.parse().map_err(|e| format!("{e}"))?),
             "url" => Property::Url(UrlPrefix::parse(value).ok_or_else(|| {
@@ -99,6 +102,7 @@ impl Condition {
                 Property::CreatedBy(_)  => "created-by",
                 Property::OwnedBy(_)    => "owned-by",
                 Property::ReadableBy(_) => "readable-by",
+                Property::Is(_)         => "is",
             },
         }
     }
@@ -112,6 +116,7 @@ impl Condition {
                 Property::Url(prefix) => prefix.to_string(),
                 Property::Before(when) | Property::After(when) => when.to_string(),
                 Property::CreatedBy(user) => format!("~{user}"),
+                Property::Is(tag_or_query) => name(*tag_or_query),
                 Property::OwnedBy(person) | Property::ReadableBy(person) => person.to_string(),
             },
         };
