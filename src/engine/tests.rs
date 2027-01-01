@@ -231,6 +231,22 @@ fn under_a_formula() {
 }
 
 #[test]
+fn is_one_object() {
+    let w = World::new();
+    w.tag("public", "horror", &["alien"]);
+    w.put("horror", "movies");
+    w.check("public", "is:movies", "movies", "");
+    w.check("public", "under:movies not is:horror", "alien", "");
+    w.check("public", "under:(is:horror)", "alien horror", "");
+    // It's a mention, so it must be visible, even inside a `not`.
+    w.tag("~lucas", "secret", &[]);
+    w.query("public", "others", "kind:tag not is:secret");
+    w.check("~lucas", "is:secret", "secret", "");
+    assert!(w.is_malformed("public", "not is:secret"));
+    assert!(w.is_malformed("~lucas", "child:others"));
+}
+
+#[test]
 fn loop_without_exclusion() {
     let w = World::new();
     w.query("public", "foo", "under:foo");

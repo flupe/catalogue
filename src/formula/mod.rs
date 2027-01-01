@@ -140,7 +140,7 @@ impl Formula {
     pub fn mentions(&self) -> BTreeSet<Id> {
         let mut ids = BTreeSet::new();
         self.for_each(&mut |condition| {
-            if let Condition::Under(id) | Condition::Child(id) = condition {
+            if let Condition::Under(id) | Condition::Child(id) | Condition::Is(id) = condition {
                 ids.insert(*id);
             }
         });

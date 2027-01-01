@@ -88,7 +88,11 @@ INSERT INTO object (id, kind, title, owner, creator, created, key, formula, open
   (25, 'query', 'From my private tag', '~lucas', 'lucas', '2026-01-02', 'presents',
     'under:7', 0),
   (26, 'query', 'Everything that isn''t here', 'public', 'lucas', '2026-01-02',
-    'paradox', 'not under:26', 0);
+    'paradox', 'not under:26', 0),
+  -- The home of public contains all the categories, so it doesn't count as one.
+  (27, 'query', 'Movies in no other category', 'public', 'lucas', '2026-01-02',
+    'only-movies', 'kind:bookmark and under:4 and not under:(kind:tag and '
+    || 'owned-by:public and not (is:4 or is:30))', 0);
 
 INSERT INTO reader (object, person) VALUES
   (5, 'public'), (13, 'public'), (17, 'public'), (19, 'public'), (24, 'public'),
@@ -99,6 +103,7 @@ INSERT INTO tagging (tag, target, creator, created) VALUES
   (2, 11, 'lucas', '2026-03-04'), (3, 23, 'peio', '2026-01-02'),
   (4, 12, 'peio', '2026-05-01'), (4, 5, 'peio', '2026-01-02'),
   (4, 21, 'lucas', '2026-01-02'), (4, 22, 'peio', '2026-01-02'),
+  (4, 27, 'lucas', '2026-01-02'),
   (5, 13, 'peio', '2026-06-01'), (6, 14, 'lucas', '2026-07-01'),
   (6, 19, 'lucas', '2026-05-20'),
   (7, 16, 'lucas', '2026-01-02'), (7, 17, 'lucas', '2026-01-02'),

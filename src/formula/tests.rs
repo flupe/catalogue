@@ -19,6 +19,7 @@ fn reads_and_writes() {
     let same = [
         "under:public/movies",
         "not child:~lucas/films",
+        "is:public/movies or is:~lucas/films",
         "kind:tag or kind:query and not (kind:bookmark or kind:tag)",
         "kind:tag and (kind:query and kind:tag)",
         "(kind:tag or kind:query) and url:example.org",

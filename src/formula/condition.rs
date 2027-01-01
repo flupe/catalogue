@@ -13,6 +13,8 @@ pub enum Condition {
     /// Directly inside this tag or query.
     Child(Id),
     Has(Property),
+    /// Exact match of tag or query (and NOT bookmark)
+    Is(Id),
 }
 
 /// What only depends on the object, and not on what contains it.
@@ -32,8 +34,6 @@ pub enum Property {
     OwnedBy(Person),
     /// Readable by a specific person.
     ReadableBy(Person),
-    /// Exact match of tag or query (and NOT bookmark)
-    Is(Id),
 }
 
 impl Condition {
@@ -62,7 +62,7 @@ impl Condition {
         };
         Ok(Self::Has(match field.to_ascii_lowercase().as_str() {
             "under" | "child" | "kind" | "url" | "before" | "after" | "created-by" | "owned-by"
-            | "readable-by"
+            | "readable-by" | "is"
                 if value.is_empty() =>
             {
                 return Err(format!(
@@ -70,7 +70,7 @@ impl Condition {
                 ));
             }
             "under" => return Ok(Self::Under(object()?)),
-            "is"    => return Ok(Self::Has(Property::Is(object()?))),
+            "is" => return Ok(Self::Is(object()?)),
             "child" => return Ok(Self::Child(object()?)),
             "kind" => Property::Kind(value.parse().map_err(|e| format!("{e}"))?),
             "url" => Property::Url(UrlPrefix::parse(value).ok_or_else(|| {
@@ -94,6 +94,7 @@ impl Condition {
         match self {
             Self::Under(_) => "under",
             Self::Child(_) => "child",
+            Self::Is(_)    => "is",
             Self::Has(property) => match property {
                 Property::Kind(_)       => "kind",
                 Property::Url(_)        => "url",
@@ -102,7 +103,6 @@ impl Condition {
                 Property::CreatedBy(_)  => "created-by",
                 Property::OwnedBy(_)    => "owned-by",
                 Property::ReadableBy(_) => "readable-by",
-                Property::Is(_)         => "is",
             },
         }
     }
@@ -110,13 +110,12 @@ impl Condition {
     /// `name` gives the full name of a tag or query.
     pub(super) fn write(&self, name: &impl Fn(Id) -> String) -> String {
         let value = match self {
-            Self::Under(id) | Self::Child(id) => name(*id),
+            Self::Under(id) | Self::Child(id) | Self::Is(id) => name(*id),
             Self::Has(property) => match property {
                 Property::Kind(kind) => kind.to_string(),
                 Property::Url(prefix) => prefix.to_string(),
                 Property::Before(when) | Property::After(when) => when.to_string(),
                 Property::CreatedBy(user) => format!("~{user}"),
-                Property::Is(tag_or_query) => name(*tag_or_query),
                 Property::OwnedBy(person) | Property::ReadableBy(person) => person.to_string(),
             },
         };
