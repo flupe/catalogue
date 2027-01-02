@@ -156,7 +156,7 @@ fn readers(viewer: &Viewer, object: &Object) -> Html {
 fn description(viewer: &Viewer, entry: &Entry) -> Result<Html> {
     let description = viewer.description(entry)?;
     Ok(html! {
-        @if !description.is_empty() { div.description { (markdown(&description)) } }
+        @if !description.is_empty() { div.description { (markdown(viewer, &entry.object.owner, &description)) } }
     })
 }
 

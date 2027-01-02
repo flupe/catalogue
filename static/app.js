@@ -9,10 +9,13 @@ const known = JSON.parse($("#suggestions").textContent)
 const suggestion = (kind, text, about = "", shown = text) => ({ kind, text, about, shown })
 
 const persons = known.persons.map(name => suggestion("person", name))
+
 const groups  = known.groups.map(name =>
   suggestion("group", name, { public: "everyone", users: "everyone signed in" }[name])
 )
-const tags    = known.tags.map(tag => suggestion("tag", tag.name, tag.title, tag.full_name))
+
+const tags = known.tags.map(tag => suggestion("tag", tag.name, tag.title, tag.full_name))
+
 const queries = known.queries.map(query =>
   suggestion("query", query.name, query.title, query.full_name)
 )
@@ -167,10 +170,7 @@ function complete(input) {
       li.append(span)
 
       // not "click": the field would lose the focus first, which closes the list
-      li.on("mousedown", event => {
-        event.preventDefault()
-        accept(i)
-      })
+      li.on("mousedown", e => { e.preventDefault(); accept(i) })
 
       return li
     }))

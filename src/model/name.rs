@@ -17,8 +17,8 @@ pub struct Key(String);
 pub struct InvalidKey(String);
 
 impl Key {
-    /// The name of the tag where the things of each person or group start. The site
-    /// creates it, and shows what it contains on the home page.
+    /// The name of the tag where the things of each person or group start.
+    /// The site creates it, and shows what it contains on the home page.
     pub fn home() -> Self {
         Self("home".to_owned())
     }

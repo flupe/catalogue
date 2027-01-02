@@ -74,7 +74,7 @@ impl Writer<'_> {
             span.condition {
                 span.field { (condition.field()) ":" }
                 @match condition {
-                    Condition::Under(id) | Condition::Child(id) | Condition::Is(id) => (self.mention(*id)),
+                    Condition::Under(id) | Condition::Child(id) | Condition::Is(id) => (mention(self.viewer, Some(*id))),
                     Condition::Has(property) => @match property {
                         Property::Kind(kind) => (kind_name(*kind)),
                         Property::Url(prefix) => (prefix),
@@ -88,25 +88,25 @@ impl Writer<'_> {
         }
     }
 
-    /// The name of a tag or query. The owner is a link to their home, as elsewhere.
-    fn mention(&self, id: Id) -> Html {
-        let Some(Entry { object, .. }) = self.viewer.get(id) else {
-            return html! { "(unknown)" };
-        };
-        let Object { title, owner, .. } = object;
-        html! {
-            span.bubble {
-                (icon(object.kind()))
-                span class=(owner_color(owner)) { (person(self.viewer, owner)) "/" }
-                @if let Some(key) = object.key() {
-                    a href=(address::object(&id.into())) title=(title) { (key) }
-                }
-            }
-        }
-    }
-
     fn person(&self, someone: &Person) -> Html {
         html! { span class=(owner_color(someone)) { (person(self.viewer, someone)) } }
+    }
+}
+
+/// The name of a tag or query. The owner is a link to their home, as elsewhere.
+pub fn mention(viewer: &Viewer, id: Option<Id>) -> Html {
+    let Some(Entry { id, object, .. }) = id.and_then(|id| viewer.get(id)) else {
+        return html! { "(unknown)" };
+    };
+    let Object { title, owner, .. } = object;
+    html! {
+        span.bubble {
+            (icon(object.kind()))
+            span class=(owner_color(owner)) { (person(viewer, owner)) "/" }
+            @if let Some(key) = object.key() {
+                a href=(address::object(&(*id).into())) title=(title) { (key) }
+            }
+        }
     }
 }
 

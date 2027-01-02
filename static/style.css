@@ -685,6 +685,11 @@ main {
 .description {
   margin: 1.5em 0;
 
+  /* [~lucas/movies] */
+  .bubble { line-height: 1.4; font-size: .875em }
+  .bubble a { color: inherit }
+  .bubble .icon { margin-right: .3em; vertical-align: -.125em }
+
   h1, h2, h3, h4, h5, h6 { font-size: 1.1em; margin: 1.5em 0 .5em }
 
   ul, ol { padding-left: 2em }
